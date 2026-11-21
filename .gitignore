@@ -6,6 +6,7 @@ models/warm.wav
 words.txt
 snippets.txt
 history.txt
+dictation.log
 stats.csv
 
 # Built helpers (everyone builds their own)

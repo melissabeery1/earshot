@@ -109,6 +109,28 @@ local function tidy(t)
   return t
 end
 
+-- Step log: one line per step in dictation.log, so "it didn't work" shows where it stopped.
+-- Only the steps and timings, never the words. Trimmed to the last 400 lines at each load.
+local TRACE = HERE .. "/dictation.log"
+do
+  local f = io.open(TRACE, "r")
+  if f then
+    local lines = {}
+    for l in f:lines() do lines[#lines + 1] = l end
+    f:close()
+    if #lines > 400 then
+      local w = io.open(TRACE, "w")
+      for i = #lines - 399, #lines do w:write(lines[i], "\n") end
+      w:close()
+    end
+  end
+end
+local function trace(msg)
+  local f = io.open(TRACE, "a")
+  if f then f:write(os.date("%Y-%m-%d %H:%M:%S  ") .. msg .. "\n"); f:close() end
+end
+M.trace = trace
+
 local function paste(text)
   local before = hs.pasteboard.getContents()
   hs.pasteboard.setContents(text)
@@ -188,12 +210,14 @@ function transcribe(WAV)
       working = false
       hide()
       os.remove(WAV)                                                 -- the words are back, so the voice clip goes
+      trace("server answered: status " .. tostring(status) .. ", " .. #(text or "") .. " characters")
       if status ~= 200 then
         startServer()
         hs.alert.show("Dictation is starting up. Try again in a few seconds.")
         return
       end
       text = tidy(text or "")
+      trace(text == "" and "nothing to type (silence, or only filler)" or ("typing " .. select(2, text:gsub("%S+", "")) .. " words into " .. ((hs.application.frontmostApplication() or {}).name and hs.application.frontmostApplication():name() or "?")))
       if text == "" then return end
       local saved = snippet(text)
       if saved then paste(saved); return end
@@ -222,7 +246,7 @@ local function startRecorder()
     function(_, out)
       for line in (out or ""):gmatch("[^\n]+") do
         local clip = line:match("^done (.+)$")
-        if clip then working = true; transcribe(clip)
+        if clip then working = true; trace("clip ready, sending to the speech server"); transcribe(clip)
         elseif line:match("^error") then hide(); hs.alert.show("Dictation couldn't use the microphone") end
       end
       return true
@@ -240,6 +264,7 @@ local function begin()
   started = hs.timer.secondsSinceEpoch()
   rec = true
   clipNo = clipNo + 1
+  trace("Fn down: listening (recorder " .. ((recorder and recorder:isRunning()) and "running" or "NOT running") .. ")")
   tell("start " .. TMP .. "dictation-" .. clipNo .. ".wav")
   showTimer = hs.timer.doAfter(MIN_HOLD, function() show("● Listening"); if M.listening then M.listening(true) end end)   -- a quick tap never flashes the pill
 end
@@ -253,6 +278,7 @@ local function finish(cancel)
   cancelled = cancel or (not latched and held < MIN_HOLD)
   latched, stopOnRelease = false, false
   lastHeld = held
+  trace(string.format("Fn up after %.1f s: %s", held, cancelled and (cancel and "cancelled (another key, or Escape)" or "too short, ignored") or "stop and send"))
   if cancelled then hide(); tell("cancel") else tell("stop") end
   rec = nil
 end
@@ -265,7 +291,18 @@ local function latch()                                               -- second t
   latchTimer = hs.timer.doAfter(300, function() finish(false) end)
 end
 
+local lastFn = nil
 M.tap = hs.eventtap.new({ hs.eventtap.event.types.flagsChanged, hs.eventtap.event.types.keyDown }, function(e)
+  if e:getType() ~= hs.eventtap.event.types.keyDown then              -- log each Fn change, even ones that do nothing
+    local f = e:getFlags()
+    if (f.fn or false) ~= lastFn then
+      lastFn = f.fn or false
+      local mods = {}
+      for _, k in ipairs({ "cmd", "alt", "ctrl", "shift" }) do if f[k] then mods[#mods + 1] = k end end
+      trace("key: Fn " .. (lastFn and "pressed" or "released") .. (#mods > 0 and (" with " .. table.concat(mods, "+")) or "")
+        .. (rec and " (was listening)" or "") .. (working and " (still writing the last one)" or ""))
+    end
+  end
   if e:getType() == hs.eventtap.event.types.keyDown then
     if rec and latched and e:getKeyCode() == hs.keycodes.map.escape then finish(true)   -- Escape throws it away
     elseif rec and not latched then finish(true) end                 -- Fn plus another key is a shortcut, not dictation

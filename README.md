@@ -341,6 +341,7 @@ Then choose **Restart dictation** in the menu.
 | What you see | What to do |
 |---|---|
 | Nothing happens when you hold Fn | Wait 5 seconds and try again: dictation turns the Fn listener back on by itself if macOS switched it off. Still nothing? Check Accessibility for Hammerspoon, then Restart dictation |
+| It works sometimes and not others | Open `dictation.log` in the Earshot folder. Each try is logged step by step (Fn pressed, listening, sent, words back, typed into which app; never your words), so the last lines show where it stopped |
 | Stuck on "Writing…" | Wait 20 seconds: if the speech server froze, dictation restarts it and says so. Then try again |
 | Hammerspoon is frozen and won't quit | Press Option-Command-Escape, choose Hammerspoon and click Force Quit, then open it again. If it keeps happening, open the Hammerspoon console and look at the last lines before the freeze |
 | "Dictation is starting up" | The speech model takes a few seconds to load after login |
