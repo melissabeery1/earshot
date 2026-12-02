@@ -7,7 +7,9 @@
 #    readable only by your account. Nothing else stores or shows it.
 
 unset ANTHROPIC_BASE_URL
-~/.local/bin/claude setup-token || { echo "setup-token didn't finish. Run this script again."; exit 1; }
+CLAUDE=$(command -v claude || ls ~/.local/bin/claude 2>/dev/null)
+[[ -z "$CLAUDE" ]] && { echo "Claude Code isn't installed. Get it at https://claude.com/claude-code, then run this again."; exit 1; }
+"$CLAUDE" setup-token || { echo "setup-token didn't finish. Run this script again."; exit 1; }
 echo
 read -rs "token?Paste the token you just copied, then press Return (it won't show): "
 echo

@@ -2,7 +2,7 @@
 --
 -- When a call app starts using the microphone, a small panel asks "Record this meeting?". Recording keeps
 -- two tracks on one clock, both from meetcap: your microphone (me.wav) and what the Mac plays (them.wav), so the
--- transcript can say Me and Them. It stops when you click stop, or after four quiet minutes on the call.
+-- transcript can say Me and Them. It stops when you click stop. After 10 minutes with nobody talking it counts down 2 more, with Keep recording.
 -- meeting_finish.py then transcribes on this Mac and writes transcript.md. Notes come from Claude when you
 -- ask (Recent meetings > Write notes with Claude copies a ready message). Audio is kept 30 days.
 
@@ -11,7 +11,9 @@ local SETTINGS = hs.json.read(HERE .. "/settings.json") or {}
 local MEET    = (SETTINGS.meetings_folder or "~/Earshot Meetings"):gsub("^~", os.getenv("HOME"))
 local MEETCAP = HERE .. "/meetcap/meetcap"
 local PYTHON  = HERE .. "/.venv/bin/python"       -- has numpy, for taking the speaker echo out of your mic
-local QUIET_STOP = 240          -- seconds of silence from the other side before it stops by itself
+local QUIET_STOP = 600          -- seconds with nobody talking, on either side, before it offers to stop
+local STOP_WARN  = 120          -- then it counts down this long, with a Keep recording button (long enough to walk back)
+local MIC_ON     = 0.015        -- mic loudness that counts as you talking (the pitch timer's ME_ON)
 local ASK_AFTER  = 6            -- seconds a call app holds the mic before you're asked
 
 local M = {}
@@ -48,6 +50,8 @@ local CSS = [[
   .row { display: flex; gap: 8px; margin-top: 12px; } .row button { flex: 1; } button { font: 600 14px -apple-system, sans-serif; border-radius: 99px;
   padding: 7px 16px; cursor: pointer; border: 1px solid #2B1626; } .go { background: #2B1626; color: #FFFFFF; }
   .no { background: transparent; color: inherit; border-color: #8E878C; }
+  .keep { display: block; margin-top: 10px; font-size: 13px; } .keep input { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }
+  .keep span { opacity: .7; }
   .q { margin: 10px 0 2px; font-weight: 700; } .q span { font-weight: 400; color: inherit; opacity: .75; }
   .scale { display: flex; gap: 4px; } .n { flex: 1; padding: 6px 0; border-radius: 8px; border: 1px solid #C9C4C7;
   background: #F6F5F4; color: #17151A; font-weight: 700; } .n.on { background: #2B1626 !important; color: #FFFFFF !important; border-color: #2B1626 !important; }
@@ -76,22 +80,33 @@ end
 local function send(js) return "window.webkit.messageHandlers.panel.postMessage(" .. js .. ")" end
 
 -- Record this meeting? With an optional line: what does you want from the call?
-local function ask(onRecord, asked)
+-- What Claude gets after a call, for the "Keep this call on my Mac" line. Nil when nothing goes to Claude anyway.
+local function cloudSteps()
+  local s = {}
+  if SETTINGS.call_reviews ~= false then s[#s + 1] = "review" end
+  if SETTINGS.follow_ups ~= false and hs.fs.attributes(HERE .. "/meeting_followups.py") then s[#s + 1] = "follow-ups" end
+  return #s > 0 and table.concat(s, " or ") or nil
+end
+
+local function ask(onRecord, asked, webinar)
   local ev = M.eventNow and M.eventNow()
+  local cloud = cloudSteps()
   local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and (hs.json.read(MEET .. "/prep.json") or {})[ev.id] or {}
   local preGoal = (pre.goal or ""):gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;")
   M.pendingEvent = ev
-  webPanel(360, 196, [[
-    <h1>]] .. (asked and "A call started. Record this meeting?" or "Record a meeting") .. [[</h1>
+  webPanel(360, cloud and 288 or 232, [[
+    <h1>]] .. (asked and "A call started. Record this meeting?" or "Record a meeting and get a scorecard") .. [[</h1>
     <p class="hint">]] .. (preGoal ~= "" and "From your prep. Change it if you need to; the review judges the call against it."
       or "Optional: what do you want from this call? The review will judge it against this.") .. [[</p>
     <input id="g" placeholder="e.g. get Sam's take on our pricing" maxlength="160" value="]] .. preGoal .. [["
-      onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value}") .. [[}">
-    <div class="row"><button class="go" onclick="]] .. send("{go:true,goal:g.value}") .. [[">Record</button>
+      onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[}">]] .. (cloud and ([[
+    <label class="keep"><input type="checkbox" id="k"> Keep this call on my Mac. <span>Nothing goes to Claude, so no ]] .. cloud .. [[.</span></label>]]) or "") .. [[
+    <label class="keep"><input type="checkbox" id="w"]] .. (webinar and " checked" or "") .. [[> Webinar or long break. <span>Don't stop on its own.</span></label>
+    <div class="row"><button class="go" onclick="]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[">Record</button>
       <button class="no" onclick="]] .. send("{go:false}") .. [[">]] .. (asked and "Not now" or "Cancel") .. [[</button></div>]],
     function(b)
       closePanel()
-      if b.go then onRecord((b.goal or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+      if b.go then onRecord(((b.goal or ""):gsub("^%s+", ""):gsub("%s+$", "")), b["local"] == true, b.nostop == true) end
     end, "Record this meeting?")
   if asked then hs.timer.doAfter(90, function() if not active then closePanel() end end) end
 end
@@ -428,22 +443,29 @@ local function setIcon(on)
   if D and D.menu then D.menu:setIcon(on and M.recIcon or D.faceIdle, false) end
 end
 
-local finish
+local finish, quietPanel
 
-function M.start(goal)
+function M.start(goal, localOnly, noStop)
   if active then return end
   closePanel()
   goal = type(goal) == "string" and goal or ""
   local app = callApp()
-  local folder = MEET .. "/" .. os.date("%Y-%m-%d %H%M ") .. app
+  -- Every recording gets its own folder: a second call in the same minute gets " 2" on the end, never the first one's.
+  local base = MEET .. "/" .. os.date("%Y-%m-%d %H%M ") .. app
+  local folder, n = base, 1
+  while hs.fs.attributes(folder) do n = n + 1; folder = base .. " " .. n end
   hs.fs.mkdir(MEET); hs.fs.mkdir(folder)
+  if not hs.fs.attributes(folder, "mode") then
+    hs.alert.show("Couldn't make a folder for this call in " .. MEET .. ", so nothing is being recorded.", 8)
+    return
+  end
   local meta = io.open(folder .. "/meeting.json", "w")
   local ev = M.pendingEvent or (M.eventNow and M.eventNow())
   M.pendingEvent = nil
   local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and (hs.json.read(MEET .. "/prep.json") or {})[ev.id] or {}
   if meta then meta:write(hs.json.encode({ started = os.time(), app = app, goal = goal, notes = pre.notes or "",
-    event = ev and ev.title or "", people = ev and ev.people or {} })); meta:close() end
-  active = { folder = folder, started = os.time(), lastSound = os.time() }
+    event = ev and ev.title or "", people = ev and ev.people or {}, local_only = localOnly == true })); meta:close() end
+  active = { folder = folder, started = os.time(), lastSound = os.time(), noStop = noStop == true }
   local function exited() finish() end
   -- meetcap records both tracks on one clock.
   active.sys = hs.task.new(MEETCAP, function(_, code, _, err)
@@ -459,6 +481,8 @@ function M.start(goal)
         if lvl and lvl > 0.003 and active then active.lastSound = os.time() end
         local th, me = line:match("^lv ([%d%.]+) ([%d%.]+)")
         if th then pitch.level(tonumber(th), tonumber(me)) end
+        -- You talking counts too, so a long stretch of you presenting to a muted room never stops the recording.
+        if th and active and (tonumber(th) > 0.003 or tonumber(me) > MIC_ON) then active.lastSound = os.time() end
       end
       return true
     end, { folder .. "/them.wav", folder .. "/me.wav" })
@@ -504,7 +528,9 @@ function M.goalFor(folder)
     function(text)
       meta.goal = text
       hs.json.write(meta, path, true, true)
-      if hs.fs.attributes(folder .. "/transcript.md") then
+      if meta.local_only then
+        hs.alert.show("Goal saved. This call is kept on your Mac, so there's no review to redo.", 4)
+      elseif hs.fs.attributes(folder .. "/transcript.md") then
         hs.task.new(PYTHON, nil, { HERE .. "/meeting_review.py", folder, "--notify" }):start()
         hs.alert.show("Goal saved. Redoing the review; a notification will say when it's ready.", 4)
       end
@@ -528,6 +554,25 @@ function M.pitchReplay(src, from, seconds, out)
 end
 M.ask = function(asked) ask(M.start, asked) end
 
+-- Nobody has spoken for a while: stop in 30 seconds unless you say otherwise.
+function quietPanel()
+  webPanel(350, 170, [[
+    <h1>Nobody has spoken for ]] .. QUIET_STOP // 60 .. [[ minutes</h1>
+    <p class="hint">Stopping in <b id="s">]] .. string.format("%d:%02d", STOP_WARN // 60, STOP_WARN % 60) .. [[</b>. Everything so far is saved.</p>
+    <div class="row"><button class="go" onclick="]] .. send("{keep:true}") .. [[">Keep recording</button>
+      <button class="no" onclick="]] .. send("{keep:false}") .. [[">Stop now</button></div>
+    <script>var n = ]] .. STOP_WARN .. [[; setInterval(function () { if (n > 0) { n--;
+      document.getElementById('s').textContent = Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); } }, 1000);</script>]],
+    function(b)
+      closePanel()
+      if not active then return end
+      active.warned = nil
+      if b.keep then active.lastSound = os.time() else M.stop() end
+    end, "Still recording")
+end
+M.quietPanel = function() quietPanel() end
+M.QUIET_STOP, M.STOP_WARN = QUIET_STOP, STOP_WARN                    -- for the checks
+
 function M.stop()
   if not active or active.stopping then return end
   active.stopping = true
@@ -543,12 +588,19 @@ finish = function()
   setIcon(false)
   hs.alert.show("Meeting saved. Writing the transcript…", 3)
   selfCheck(folder)
-  hs.task.new(PYTHON, function(code, out)
+  hs.task.new(PYTHON, function(code, out, err)
     if code == 0 then
-      local path = (out or ""):gsub("%s+$", "")
-      hs.notify.new(function() hs.execute("open '" .. path .. "'") end,
-        { title = "Meeting transcript ready", informativeText = "Click to open. Notes: face menu > Recent meetings.",
+      -- meeting_finish.py prints the transcript's path, then which sides came through.
+      local path, sides = (out or ""):match("^([^\n]+)\n?([^\n]*)")
+      local both = not sides or sides == "" or sides:match("^Both") ~= nil
+      hs.notify.new(function() hs.execute("open '" .. (path or folder) .. "'") end,
+        { title = both and "Meeting transcript ready" or "Transcript ready, but only one side was recorded",
+          informativeText = both and "Click to open. Notes: face menu > Recent meetings." or sides,
           withdrawAfter = 0 }):send()
+    elseif (err or ""):find("Nothing was recorded", 1, true) then
+      hs.notify.new(function() hs.execute("open 'x-apple.systempreferences:com.apple.preference.security'") end,
+        { title = "Nothing was recorded", withdrawAfter = 0,
+          informativeText = "Neither your microphone nor the call's sound came through. Click to check Privacy & Security." }):send()
     else
       hs.alert.show("The transcript didn't finish. The recording is safe in your Meetings folder.", 6)
     end
@@ -559,9 +611,19 @@ end
 M.watch = hs.timer.doEvery(2, function()
   local now = os.time()
   if active then
-    if not active.stopping and now - active.started > 60 and now - active.lastSound > QUIET_STOP then
-      hs.alert.show("The call went quiet, so I stopped recording.", 4)
-      M.stop()
+    if not active.stopping and not active.noStop and now - active.started > 60 and now - active.lastSound > QUIET_STOP then
+      if not active.warned then
+        active.warned = now
+        quietPanel()
+      elseif now - active.warned >= STOP_WARN then
+        active.warned = nil
+        closePanel()
+        hs.alert.show("Nobody spoke for " .. QUIET_STOP // 60 .. " minutes, so I stopped recording.", 5)
+        M.stop()
+      end
+    elseif active.warned then                                         -- someone spoke: carry on
+      active.warned = nil
+      closePanel()
     end
     return
   end
@@ -581,7 +643,7 @@ M.watch = hs.timer.doEvery(2, function()
   if ev and M.offerNow(ev, now, readPrep()[ev.id]) then
     M.offered[ev.id] = true
     prompted = true
-    ask(M.start, true)
+    ask(M.start, true, true)                                         -- a webinar: don't stop on its own, ticked
   end
 end)
 
@@ -631,7 +693,9 @@ local function recent()
       -- the call review page (meeting_review.py): feedback pinned to moments, with play buttons.
       hs.fs.attributes(folder .. "/review.html") and
         { title = "Call review", fn = function() hs.execute("open '" .. folder .. "/review.html'") end }
-        or { title = "Make the call review (a few minutes)", fn = function()
+        or { title = ((hs.json.read(folder .. "/meeting.json") or {}).local_only
+              and "Make the call review (sends the transcript to Claude)" or "Make the call review (a few minutes)"),
+            fn = function()
           hs.task.new(HERE .. "/.venv/bin/python", nil, { HERE .. "/meeting_review.py", folder, "--notify" }):start()
           hs.alert.show("Reviewing the call. A notification will say when it's ready.")
         end },
@@ -721,6 +785,37 @@ M.reviewWatch = hs.pathwatcher.new(MEET, function(paths)
   end
 end):start()
 
+-- Audio is kept 30 days. Only Earshot's own audio files, and only in folders Earshot made (each holds a meeting.json),
+-- so nothing else in the meetings folder is ever touched. The live copy a crash can leave behind goes after a day.
+local AUDIO = { "me.wav", "them.wav", "me_clean.wav", "call.m4a" }
+function M.cleanup(now)
+  now = now or os.time()
+  local ok, iter, dir = pcall(hs.fs.dir, MEET)
+  if not ok or not iter then return 0 end
+  local gone = 0
+  for name in iter, dir do
+    local folder = MEET .. "/" .. name
+    if name:match("^%d%d%d%d%-%d%d%-%d%d %d%d%d%d ") and hs.fs.attributes(folder .. "/meeting.json")
+        and not (active and active.folder == folder) then
+      for _, f in ipairs(AUDIO) do
+        local a = hs.fs.attributes(folder .. "/" .. f)
+        if a and a.mode == "file" and now - a.modification > 30 * 86400 and os.remove(folder .. "/" .. f) then gone = gone + 1 end
+      end
+      local raw = hs.fs.attributes(folder .. "/them-live.raw")
+      if raw and now - raw.modification > 86400 and os.remove(folder .. "/them-live.raw") then gone = gone + 1 end
+      -- Follow-ups that couldn't reach Reminders last time are tried again (only those, so none is added twice).
+      local fu = hs.fs.attributes(folder .. "/followups.json") and hs.json.read(folder .. "/followups.json")
+      for _, x in ipairs(fu and fu.items or {}) do
+        if x.in_reminders == false then
+          hs.task.new(PYTHON, nil, { HERE .. "/meeting_followups.py", folder }):start()
+          break
+        end
+      end
+    end
+  end
+  return gone
+end
 hs.fs.mkdir(MEET)
-hs.execute("find '" .. MEET .. "' \\( -name '*.wav' -o -name 'call.m4a' \\) -mtime +30 -delete")   -- audio is kept 30 days (your pick)
+M.cleanup()
+M.cleanTimer = hs.timer.doEvery(6 * 3600, function() M.cleanup() end)
 return M

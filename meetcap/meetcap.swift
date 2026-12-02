@@ -113,7 +113,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         config.excludesCurrentProcessAudio = true
         config.sampleRate = Int(RATE)
         config.channelCount = 1
-        config.captureMicrophone = me != nil          // the default input device, same as the call uses
+        config.captureMicrophone = me != nil          // the default input device, same as the call uses (macOS 15 and later)
         // Audio is all that's wanted; the smallest, slowest video keeps the cost near zero.
         config.width = 2
         config.height = 2

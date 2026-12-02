@@ -1,8 +1,9 @@
 """Your follow-ups from a call, added to Apple Reminders.
 
     .venv/bin/python meeting_followups.py "<call folder>"           read the call, add your follow-ups
+                                                                    (run again: retries any that didn't reach Reminders)
     .venv/bin/python meeting_followups.py "<call folder>" --dry     print what it would add, add nothing
-    .venv/bin/python meeting_followups.py "<call folder>" --again   read a call that was already read
+    .venv/bin/python meeting_followups.py "<call folder>" --again   read the call afresh, add only new ones
 
 meeting_finish.py runs this after the call review. Claude reads transcript.md and lists only what you said you'd
 do, or were asked to do and agreed to. The other person's jobs, general advice and anything finished during the
@@ -92,49 +93,67 @@ def add_reminder(list_name, title, note, due):
                    capture_output=True, timeout=60)
 
 
+def save(folder, list_name, items, heading):
+    """followups.json (each item says whether it reached Reminders) and followups.md beside the transcript."""
+    with open(os.path.join(folder, "followups.json"), "w") as f:
+        json.dump({"read": datetime.now().isoformat(timespec="seconds"), "list": list_name, "items": items}, f, indent=1)
+    with open(os.path.join(folder, "followups.md"), "w") as f:
+        f.write(f"# Your follow-ups from {heading}\n\n" + ("".join(
+            f"- [ ] **{x['title'].strip()}**" + (f" (by {x['due']})" if x.get("due") else "") + f". {x.get('why', '').strip()}\n"
+            for x in items) or "None this time.\n"))
+
+
 def main(folder, dry=False, again=False):
+    """Run again on a call and only the follow-ups that didn't reach Reminders are tried again. With --again, Claude
+    reads the call afresh and only follow-ups not already listed are added, so nothing is ever added twice."""
     folder = os.path.abspath(folder)
-    done = os.path.join(folder, "followups.json")
-    if os.path.exists(done) and not again and not dry:
-        return
     if not os.path.exists(os.path.join(folder, "transcript.md")):
         sys.exit("No transcript.md in " + folder)
     try:
         meta = json.load(open(os.path.join(folder, "meeting.json")))
     except (OSError, ValueError):
         meta = {}
+    try:
+        saved = json.load(open(os.path.join(folder, "followups.json")))
+    except (OSError, ValueError):
+        saved = None
     started = datetime.fromtimestamp(meta.get("started", os.path.getmtime(folder)))
-    items = ask_claude(folder, meta, started.strftime("%Y-%m-%d"))
     title = meta.get("event") or "a call"
     when = started.strftime("%a %-d %b %Y")
-    list_name = settings().get("reminders_list") or "Earshot"
-    missed = 0
+    list_name = (saved or {}).get("list") or settings().get("reminders_list") or "Earshot"
+    items = list((saved or {}).get("items") or [])
+    if saved is None or again or dry:
+        have = {x["title"].strip().lower() for x in items}
+        items += [x for x in ask_claude(folder, meta, started.strftime("%Y-%m-%d"))
+                  if x["title"].strip().lower() not in have]
+    elif all(x.get("in_reminders") for x in items):
+        return                                                   # already read, and all of them are in Reminders
+    added = missed = 0
     for x in items:
-        x["note"] = f"From your call on {when} ({title}). {x.get('why', '').strip()}"
+        x.setdefault("note", f"From your call on {when} ({title}). {x.get('why', '').strip()}")
+        if x.get("in_reminders"):
+            continue
         if dry:
             print(f"- {x['title']}" + (f" (due {x['due']})" if x.get("due") else "") + f"\n  {x['note']}")
             continue
         try:
             add_reminder(list_name, x["title"].strip(), x["note"], x.get("due") or "")
             x["in_reminders"] = True
+            added += 1
         except (subprocess.SubprocessError, OSError) as err:
             x["in_reminders"] = False
             missed += 1
             print("Couldn't add to Reminders:", x["title"], getattr(err, "stderr", "") or err, file=sys.stderr)
+        save(folder, list_name, items, f"{title}, {when}")                            # after each one, so a crash never doubles one up
     if dry:
-        print(f"{len(items)} follow-up(s). Nothing was added (--dry).")
+        print(f"{sum(not x.get('in_reminders') for x in items)} follow-up(s) to add. Nothing was added (--dry).")
         return
-    with open(done, "w") as f:
-        json.dump({"read": datetime.now().isoformat(timespec="seconds"), "list": list_name, "items": items}, f, indent=1)
-    # Also as followups.md beside the transcript, so they're never lost if Reminders couldn't be reached.
-    with open(os.path.join(folder, "followups.md"), "w") as f:
-        f.write(f"# Your follow-ups from {title}, {when}\n\n" + ("".join(
-            f"- [ ] **{x['title'].strip()}**" + (f" (by {x['due']})" if x.get("due") else "") + f". {x.get('why', '').strip()}\n"
-            for x in items) or "None this time.\n"))
-    if items:
-        n = len(items)
+    save(folder, list_name, items, f"{title}, {when}")
+    if added or missed:
+        n = added + missed
         msg = (f"{n} follow-up{'s' if n > 1 else ''} from your call, in Reminders ({list_name})." if not missed else
-               f"{n} follow-up{'s' if n > 1 else ''} from your call. Reminders couldn't be reached, so they're in followups.md.")
+               f"{added} of {n} follow-ups reached Reminders. The rest are in followups.md, and are tried again "
+               "next time follow-ups run on this call.")
         subprocess.run(["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Earshot"',
                         "-e", "end run", msg], capture_output=True)
 

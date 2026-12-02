@@ -309,6 +309,28 @@ def clock(ms):
     return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
+def has_sound(path):
+    """Whether a track holds sound: (seconds long, louder than digital silence anywhere). Read a minute at a time,
+    so a long call doesn't fill the memory. A muted or blocked side comes through as exact zeros."""
+    try:
+        with wave.open(path) as w:
+            seconds, peak = w.getnframes() / w.getframerate(), 0
+            while peak <= 30:
+                chunk = w.readframes(w.getframerate() * 60)
+                if not chunk:
+                    break
+                peak = max(peak, int(np.abs(np.frombuffer(chunk, np.int16).astype(np.int32)).max()))
+        return seconds, peak > 30                         # 30 of 32768 is -61 dB: any live mic or call is louder
+    except (OSError, EOFError, wave.Error, ValueError):
+        return 0, False
+
+
+SIDES = {"both": "Both sides were recorded.",
+         "me": "Only your microphone came through. If someone else spoke, the call's sound wasn't recorded: "
+               "allow Screen & System Audio Recording for Hammerspoon.",
+         "them": "Only the call's sound came through, not your microphone. Check Microphone access for Hammerspoon."}
+
+
 def paragraphs(segs, gap=2500, longest=60000):
     """One side's lines as paragraphs, for reading. Lines close together join up, so the other side saying "yeah"
     no longer cuts a sentence in two, and a long stretch breaks at the first sentence end after a minute, so a
@@ -344,12 +366,25 @@ def main(folder):
         pass
     event = (meta.get("event") or "").strip()
     me_wav, them_wav = os.path.join(folder, "me.wav"), os.path.join(folder, "them.wav")
-    them = transcribe(folder, them_wav, "Them", event)
-    one_clock = (os.path.exists(me_wav) and os.path.exists(them_wav)
+    # Check what was really captured before anything else, so a failed recording never reads as a silent call.
+    got = {who: has_sound(path) for who, path in (("me", me_wav), ("them", them_wav))}
+    sound = {who for who, (secs, loud) in got.items() if secs >= 1 and loud}
+    side = "both" if sound == {"me", "them"} else (sound.pop() if sound else "")
+    with open(os.path.join(folder, "capture.json"), "w") as f:
+        json.dump({who: {"seconds": round(secs, 1), "sound": loud} for who, (secs, loud) in got.items()}, f)
+    if not side:
+        sys.exit("Nothing was recorded: neither your microphone nor the call's sound came through. Check Microphone "
+                 "and Screen & System Audio Recording for Hammerspoon in System Settings › Privacy & Security.")
+    if side == "me":
+        them_wav = ""                                       # silent: nothing to transcribe or take out of the mic
+    if side == "them":
+        me_wav = ""
+    them = transcribe(folder, them_wav, "Them", event) if them_wav else []
+    one_clock = bool(me_wav and them_wav and os.path.exists(me_wav) and os.path.exists(them_wav)
                  and abs(os.path.getsize(me_wav) - os.path.getsize(them_wav)) < RATE * 2 * 3)   # within 3 seconds
     if one_clock and them:
         me_wav, _ = remove_echo(folder)
-    me = transcribe(folder, me_wav, "Me", event)
+    me = transcribe(folder, me_wav, "Me", event) if me_wav else []
     heard = sum(len(s["text"].split()) for s in me)
     me, cut = strip_echo(me, them, 3000) if one_clock else strip_echo_by_order(me, them)
     # A lone "yeah" or "mm-hmm" in the middle of someone else's sentence stays out of the way.
@@ -379,7 +414,7 @@ def main(folder):
     # The calendar event's title when one was on, so a webinar isn't just "Meeting".
     lines = [f"# {event or 'Meeting, ' + when}", "",
              f"*{when + ' · ' if event else ''}{meta.get('app', 'Call')} · {length} long · "
-             "recorded and transcribed on this Mac*", ""]
+             "recorded and transcribed on this Mac*", ""] + ([f"*{SIDES[side]}*", ""] if side != "both" else [])
     if not shown:
         lines.append("Nothing was said, or the recording was silent.")
     for t in shown:
@@ -403,6 +438,8 @@ def main(folder):
     # says when each is ready.
     settings = json.load(open(os.path.join(HERE, "settings.json")))
     steps = []
+    if meta.get("local_only"):                                # "Keep this call on my Mac": nothing goes to Claude
+        settings = {"call_reviews": False, "follow_ups": False}
     if settings.get("call_reviews", True):
         steps.append('"$0" "$1" "$3" --notify > "$3/review.log" 2>&1')
     if settings.get("follow_ups", True):
@@ -412,6 +449,7 @@ def main(folder):
                           os.path.join(HERE, "meeting_followups.py"), folder],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     print(path)
+    print(SIDES[side])
 
 
 if __name__ == "__main__":

@@ -1,20 +1,28 @@
-# Earshot
+<img src="docs/banner.png" alt="Earshot: dictation, a meeting recorder and a listening coach for your Mac. Free, open source, and your voice never leaves your Mac." width="100%">
 
-![macOS 14+ on Apple Silicon](https://img.shields.io/badge/macOS_14+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-2B1626) ![Your voice stays on your Mac](https://img.shields.io/badge/your_voice-stays_on_your_Mac-16653F)
-
-**Dictation, a meeting recorder and a listening coach for your Mac.**
+![macOS 15+ on Apple Silicon](https://img.shields.io/badge/macOS_15+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-2B1626) ![Set up by Claude in one sentence](https://img.shields.io/badge/set_up-in_one_sentence-16653F)
 
 **Free. Private. Your voice never leaves your Mac.**
 
 The cloud dictation apps every AI acolyte touts send your voice to their servers to turn it into text. That doesn't happen here. Earshot does it on your Mac, and then it does something they don't. It tells you how you came across on your calls, and it remembers what you promised.
 
-**Private by default. A coach by design.**
+**Your voice stays on your Mac. The coaching is your call, every call.**
 
 ![Earshot during a call: the card with your goal and questions at the edge of the screen, the pitch timer at the top](docs/hero.gif)
 
 Hold Fn and talk, and your words appear wherever you're typing. Record a call, and when it ends you get the transcript, a scorecard of how well you listened, and the things you said you'd do, already in Apple Reminders.
 
-**[Install it](#install)** · **[See everything it does](#what-it-does)** · **[Read how it was built](#how-it-was-built)**
+### Install it in one sentence
+
+Open [Claude Code](https://claude.com/claude-code) and say:
+
+```text
+Set up Earshot from github.com/melissabeery1/earshot
+```
+
+Claude installs everything and walks you through the few switches only you can flip, or you can [install it yourself](#install) in two commands.
+
+**[See everything it does](#what-it-does)** · **[Read how it was built](#how-it-was-built)**
 
 ## Why switch
 
@@ -31,7 +39,11 @@ Hold Fn and talk, and your words appear wherever you're typing. Record a call, a
 
 *Prices are the paid plans of popular apps in each group, checked December 2026. Their free tiers come with limits. Earshot's call review runs on your own Claude plan, with no extra bill. Everything else runs on your Mac.*
 
-**Built in three weeks by a non-engineer and Claude.** It started as a swap for two subscriptions, a dictation app and an AI meeting notetaker, about $30 a month together. It outgrew both. [How it was built](#how-it-was-built) shows how it was tested and tuned on real calls.
+<img src="docs/melissa.png" alt="Melissa Beery" width="132" align="left">
+
+**Made by [Melissa Beery](https://melissabeery.com), with Claude, in three weeks.** Two decades producing at DreamWorks Animation, Marvel and Netflix, and not an engineer. Earshot started as a swap for two subscriptions, a dictation app and an AI meeting notetaker, about $30 a month together. It outgrew both. [How it was built](#how-it-was-built) shows how it was tested and tuned on real calls.
+
+<br clear="left">
 
 ## What's new
 
@@ -100,7 +112,9 @@ Hold Fn and talk, and your words appear wherever you're typing. Record a call, a
 
 - When a call app starts using the microphone, a small panel asks "Record this meeting?". Your goal is already in it if you prepped the call, and you can type one if you didn't.
 - It records **two tracks on one clock**: your microphone, and what the Mac plays (the other people). The transcript says who said what because the two sides never mix.
-- It stops when you click, or after four minutes of silence on the call.
+- It stops when you click. If nobody talks on either side for 10 minutes, a panel counts down two minutes with a **Keep recording** button, so a silent stretch or a break never ends it by surprise. Tick **Webinar or long break** and it only stops when you say so.
+- After the call it checks that both sides were really recorded. If one side or both are missing, it tells you, and says which permission to check.
+- Every recording gets its own folder, even two calls in the same minute.
 - **Webinars and livestreams** never use your mic, so nothing would notice them. Instead, at a calendar event's start time, the same panel offers to record once. It counts timed events of up to four hours, plus any event you prepped. It leaves out all-day events, daily repeats, flights and anything on a calendar named Family.
 - Transcription runs on your Mac with Whisper. If you're on speakers, the other side's voices are taken out of your track.
 
@@ -160,7 +174,7 @@ Every measure in the grade comes from published research or large sets of record
 | Follow-up questions | Huang, Yeomans, Brooks, Minson & Gino (2017), *JPSP* | Peer reviewed | Questions that share key words with what the other person just said. Two per 10 minutes is this tool's bar |
 | Reflections per question | MITI, the Motivational Interviewing Treatment Integrity code | Clinical coding manual | Claude counts them the way a MITI coder would. One per question is the starting level |
 | Talk share, 43% to 57% | Gong's analysis of recorded sales calls | Industry data, not peer reviewed | From the audio of each side |
-| Longest monologue under 2.5 minutes | Gong | Industry data, not peer reviewed | From the audio |
+| Longest monologue under 2.5 minutes | Gong | Industry data, not peer reviewed | From the audio. A stretch ends when they speak, or after 5 seconds of silence |
 | Pause before answering, about 0.2 seconds | Stivers et al. (2009), *PNAS* | Peer reviewed | From the audio (context only, no pass or fail) |
 | Talking over vs talking together | Tannen, cooperative overlap | Linguistics research | An overlap only counts against you if the other person stops |
 | Answering open questions in about a minute | Elevator-pitch practice, and Gong's monologue data | Practice target | The pitch timer, live |
@@ -181,8 +195,9 @@ Links:
 - **Your voice never leaves your Mac.** Recording, transcription and the pitch timer are all local. No audio is sent anywhere.
 - **Dictation clips are deleted** as soon as their words are typed.
 - **The pitch timer's live copy of the call** is deleted when the call ends.
-- **Meeting audio is deleted after 30 days.** Transcripts and reviews stay, as plain files in one folder.
+- **Meeting audio is deleted after 30 days.** Transcripts and reviews stay, as plain files in one folder. Only Earshot's own audio files, in folders Earshot made, are ever deleted, so pointing it at a folder that already has other recordings is safe.
 - **Your calendar is read only on your Mac**, by a small helper app. It reads titles, times, guest names and video links for the next two weeks, and it never writes to your calendar.
+- **Keep any call entirely on your Mac.** Tick **Keep this call on my Mac** on the Record panel and nothing from that call goes to Claude: no review, no follow-ups. You still get the transcript and the scorecard.
 - **The Claude steps use the cloud: the call review, Get ideas and your follow-ups.** Text only, never audio, goes to Claude through the Claude Code command line, on your own Claude subscription. There's no API key and no extra bill. A review uses roughly 20,000 to 40,000 tokens of your plan. Follow-ups use less, as they read the transcript alone.
 - **Follow-ups go to Apple Reminders on your Mac,** and from there to wherever your Reminders sync (iCloud, if you use it).
 - **Your self-ratings are never sent,** so the review grades you independently.
@@ -195,23 +210,36 @@ This tool records other people. Recording laws differ by country and by state, a
 
 ## Install
 
+### The easy way: ask Claude
+
+Open [Claude Code](https://claude.com/claude-code) and say `Set up Earshot from github.com/melissabeery1/earshot`. Claude follows [SETUP.md](SETUP.md). It runs the installer, opens each macOS permission page and tells you what to click, and adds your names to the word list. Most of the wait is the 575 MB speech model downloading.
+
+### With the installer
+
+```bash
+git clone https://github.com/melissabeery1/earshot.git ~/earshot
+cd ~/earshot && ./install.sh
+```
+
+It checks your Mac, installs Whisper, ffmpeg, Python 3.13 and Hammerspoon with Homebrew, builds the three helpers, downloads the models and loads Earshot in Hammerspoon. Run it again any time and finished steps are skipped. `./install.sh --dry` shows every step without changing anything. Then give the permissions (step 7 below) and the review its sign-in (step 6).
+
 ### Requirements
 
-- A Mac with Apple Silicon, on macOS 14 or later. It was built on an M4 MacBook Air with 32 GB of memory.
+- A Mac with Apple Silicon, on macOS 15 (Sequoia) or later. The call recorder captures your microphone through a part of macOS that arrived in 15. It was built on an M4 MacBook Air with 32 GB of memory.
 - [Hammerspoon](https://www.hammerspoon.org), free. In its preferences, tick "Launch Hammerspoon at login".
-- [Homebrew](https://brew.sh), then `brew install whisper-cpp ffmpeg`.
+- [Homebrew](https://brew.sh), then `brew install whisper-cpp ffmpeg python@3.13`.
 - Xcode Command Line Tools, for `swiftc`: `xcode-select --install`.
-- Python 3.
+- Python 3.12 or later. The one that comes with macOS is too old, so the installer gets 3.13 from Homebrew.
 - For the review step: [Claude Code](https://claude.com/claude-code) and a Claude subscription.
 
-### Steps
+### Step by step, by hand
 
 1. **Get the code and build the three small helpers:**
 
    ```bash
-   git clone <this repo> ~/earshot
+   git clone https://github.com/melissabeery1/earshot.git ~/earshot
    cd ~/earshot
-   python3 -m venv .venv && .venv/bin/pip install numpy
+   /opt/homebrew/bin/python3.13 -m venv .venv && .venv/bin/pip install numpy
    swiftc -O dictrec/dictrec.swift -o dictrec/dictrec
    swiftc -O meetcap/meetcap.swift -o meetcap/meetcap
    mkdir -p "calcheck/Meeting Prep.app/Contents/MacOS"
@@ -284,6 +312,7 @@ Every call gets a folder like `2026-01-15 1000 Call/` in your meetings folder (`
 | `me.wav`, `them.wav`, `me_clean.wav`, `call.m4a` | The audio (deleted after 30 days) |
 | `transcript.md` | Me and Them in paragraphs of about a minute, with timestamps, titled with the calendar event |
 | `turns.json`, `me.json`, `them.json` | The transcript with exact timings, used for the scorecard and the clips |
+| `capture.json` | How long each side's recording is, and whether it has any sound |
 | `coach.md`, `coach.json` | The scorecard |
 | `selfcheck.json` | Your own ratings |
 | `pitches.json` | Each open question and how long your answer took |
@@ -337,12 +366,15 @@ In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your
 | `meeting_ideas.py` | Get ideas: an opener, things to touch on, questions and the habit to watch, for the prep panel and the card |
 | `meeting_history.py` | Builds the All my calls page and asks Claude what keeps coming up across calls |
 | `save-review-token.sh` | Gives the review its own long-lived Claude sign-in |
+| `install.sh` | Sets everything up, and skips what's already done |
+| `SETUP.md`, `CLAUDE.md` | The steps Claude follows when you ask it to set Earshot up |
 | `pitch_replay.py` | Replays part of a recorded call in real time, to test the pitch timer |
 | `settings.json` | Where meetings are kept, the answer target, and which parts are on |
 | `icons/` | The menu bar icons: idle, listening, and recording a call |
 | `make_icons.py` | Makes your own icons, in your colours or from your photo |
 | `words.example.txt`, `snippets.example.txt`, `fixes.example.txt` | Starting points for your word list, snippets and spelling fixes |
 | `models/` | The speech models and the warm-up clip (see `models/README.md`) |
+| `docs/` | The pictures in this README |
 
 ### Things you can tune
 
@@ -355,7 +387,7 @@ In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your
 | `settings.json`: `meetings_folder` | Where calls, reviews and the history page are kept |
 | `pitch.lua`: `THEM_ON`, `ME_ON` | How loud counts as talking on each side. Measured on a real call: 0.02 and 0.015 |
 | `pitch.lua`: `OPEN`, `CLOSED` | The phrases that make a question open, and the ones that rule it out |
-| `meetings.lua`: `QUIET_STOP` | Seconds of silence before a recording stops by itself (240) |
+| `meetings.lua`: `QUIET_STOP`, `STOP_WARN` | Seconds with nobody talking before the stop countdown (600), and how long it counts down (120) |
 | `meeting_coach.py` | The benchmark bars (talk share, monologue, follow-ups) |
 | `meeting_review.py`: `SCHEMA`, `PROMPT` | What the review contains and how Claude is asked for it |
 
@@ -444,6 +476,7 @@ Then choose **Restart dictation** in the menu.
 | "Dictation is starting up" | The speech model takes a few seconds to load after login |
 | Dictation types nonsense | Check which mic it's using: it's built to use the Mac's own. Bluetooth headset mics are muffled and confuse Whisper |
 | The other side of a call is silent | Allow Screen & System Audio Recording for Hammerspoon. FaceTime can't be captured |
+| "Nothing was recorded" after a call | Neither side came through. Allow Microphone and Screen & System Audio Recording for Hammerspoon, then restart it |
 | "Call review couldn't run" | The review's sign-in has expired or is missing: run `./save-review-token.sh` again |
 | A review is refused as "too long" | Make sure reviews run lean (`--strict-mcp-config --disable-slash-commands`, as in the code). A Claude Code setup with many plugins and connected apps can otherwise add hundreds of thousands of tokens |
 | Upcoming calls is empty | Allow Calendars for Meeting Prep, and add your Google account under Internet Accounts |

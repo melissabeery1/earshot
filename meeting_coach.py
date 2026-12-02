@@ -30,6 +30,7 @@ from datetime import datetime
 import numpy as np
 
 FRAME = 0.03                                                       # seconds per loudness reading
+QUIET_BREAK = 5000          # ms of silence on both sides that ends a stretch: reading a shot quietly isn't talking
 
 BACKCHANNEL = {"yeah", "yep", "yes", "mm-hmm", "mhm", "hmm", "right", "okay", "ok", "totally", "sure", "nice",
                "wow", "oh", "cool", "great", "exactly", "same", "uh-huh", "good", "awesome", "true", "no", "of",
@@ -186,10 +187,11 @@ def analyse(turns, folder):
     gaps.sort()
     median_gap = gaps[len(gaps) // 2] if gaps else 0
 
-    # Stretches: your talk joined across their "yeah"s; it ends when they actually take the floor.
+    # Stretches: your talk joined across their "yeah"s; it ends when they actually take the floor, or when
+    # nobody talks for 5 seconds.
     stretches = []
     for a, b in my_turns:
-        if stretches and busy(their_turns, stretches[-1]["end"], a) < 1200:
+        if stretches and a - stretches[-1]["end"] < QUIET_BREAK and busy(their_turns, stretches[-1]["end"], a) < 1200:
             stretches[-1]["end"] = b
         else:
             stretches.append({"start": a, "end": b})
