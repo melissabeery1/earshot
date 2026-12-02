@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, claude_env, lean_dir, names_only   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, lean_dir, names_only   # noqa: E402
 from meeting_history import MEET   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
@@ -82,7 +82,7 @@ def main():
         out = json.loads(run.stdout).get("structured_output")
     except (ValueError, subprocess.SubprocessError, OSError) as err:
         out, run = None, None
-        print(json.dumps({"error": f"Couldn't reach Claude ({type(err).__name__})."}))
+        print(json.dumps({"error": NO_CLAUDE if isinstance(err, FileNotFoundError) else f"Couldn't reach Claude ({type(err).__name__})."}))
         return
     if not out:
         msg = (run.stdout or run.stderr or "")[-300:] if run else ""

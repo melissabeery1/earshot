@@ -21,7 +21,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, claude_env, lean_dir, names_only   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, lean_dir, names_only   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
     "items": {"type": "array", "maxItems": 5, "items": {"type": "object", "properties": {
@@ -98,6 +98,8 @@ def ask_claude(folder, meta, day):
                              input=prompt, capture_output=True, text=True, timeout=240, env=claude_env(), cwd=lean_dir())
     except subprocess.TimeoutExpired:
         raise RuntimeError("Finding your follow-ups timed out after 4 minutes. Try again from Recent meetings.")
+    except FileNotFoundError:
+        raise RuntimeError(NO_CLAUDE)
     out = json.loads(run.stdout or "{}").get("structured_output")
     if not isinstance(out, dict):
         raise RuntimeError("Claude didn't send follow-ups back. " + (run.stdout or run.stderr or "")[-300:].strip())

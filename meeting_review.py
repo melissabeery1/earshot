@@ -24,12 +24,25 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CLAUDE = os.path.expanduser("~/.local/bin/claude")
+def find_claude():
+    """The claude command, found the way the installer finds it. Hammerspoon starts these scripts with a short PATH,
+    so the usual places are tried first: the official installer, then Homebrew (Apple Silicon, then Intel)."""
+    for p in ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"):
+        p = os.path.expanduser(p)
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return shutil.which("claude")
+
+
+CLAUDE = find_claude() or "claude"           # one place; the other scripts import it
+NO_CLAUDE = ("Claude Code isn't installed, and the review, follow-ups and Get ideas need it. Install it from "
+             "https://claude.com/claude-code, then try again.")
 # the review's own long-lived sign-in (made with `claude setup-token`, saved by you, readable only by
 # your account). The command line's normal sign-in is shared with the Claude app, and whenever one refreshed it the
 # other was signed out, so reviews kept failing. Nothing here prints or logs the token.
@@ -197,6 +210,8 @@ def ask_claude(folder):
                              text=True, timeout=900, env=claude_env(), cwd=lean_dir())
     except subprocess.TimeoutExpired:
         raise SystemExit("The review timed out after 15 minutes. Try again from Recent meetings.")
+    except FileNotFoundError:
+        raise SystemExit(NO_CLAUDE)
     try:
         out = json.loads(run.stdout)
     except ValueError:
