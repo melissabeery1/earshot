@@ -59,7 +59,10 @@ for ev in store.events(matching: pred) where !ev.isAllDay {
     let people = (ev.attendees ?? []).filter { !$0.isCurrentUser }.compactMap { $0.name ?? $0.url.absoluteString.replacingOccurrences(of: "mailto:", with: "") }
     let video = link(ev.location) ?? link(ev.notes) ?? link(ev.url?.absoluteString)
     out.append([
-        "id": ev.calendarItemExternalIdentifier ?? ev.eventIdentifier ?? "",
+        // A repeating event's occurrences share one calendar id, so each occurrence gets its own: id@start.
+        // "series" keeps the shared id, so prep saved before this change is still found.
+        "id": (ev.calendarItemExternalIdentifier ?? ev.eventIdentifier ?? "") + "@" + String(Int(ev.startDate.timeIntervalSince1970)),
+        "series": ev.calendarItemExternalIdentifier ?? ev.eventIdentifier ?? "",
         "title": ev.title ?? "(no title)",
         "start": iso.string(from: ev.startDate),
         "end": iso.string(from: ev.endDate),

@@ -23,6 +23,17 @@ local _ = hs.json, hs.webview, hs.dialog, hs.notify, hs.pathwatcher   -- load th
 local active                    -- the meeting being recorded: { folder, mic, sys, started, lastSound, open }
 local prompted, micSince, panel = false, nil, nil
 
+-- Prep for one occurrence of an event. Occurrences of a repeating event are keyed id@start (from Meeting Prep), so
+-- this week's weekly call has its own prep. Prep saved before that, under the bare id, is used only for the
+-- occurrence it was made for (its saved start matches), so it's never lost and never spills onto next week.
+local function prepOf(all, ev)
+  if not ev or type(all) ~= "table" then return nil end
+  if all[ev.id] then return all[ev.id] end
+  local old = ev.series and ev.series ~= ev.id and all[ev.series]
+  if old and old.start and old.start == ev.start then return old end
+end
+M.prepOf = prepOf                                                    -- for the checks
+
 -- Which call app is open, for the transcript header. Browsers count too (Google Meet).
 local APPS = { { "zoom.us", "Zoom" }, { "Microsoft Teams", "Teams" }, { "MSTeams", "Teams" }, { "Webex", "Webex" },
   { "FaceTime", "FaceTime" }, { "Slack", "Slack" }, { "Discord", "Discord" } }
@@ -91,7 +102,7 @@ end
 local function ask(onRecord, asked, webinar)
   local ev = M.eventNow and M.eventNow()
   local cloud = cloudSteps()
-  local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and (hs.json.read(MEET .. "/prep.json") or {})[ev.id] or {}
+  local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and prepOf(hs.json.read(MEET .. "/prep.json") or {}, ev) or {}
   local preGoal = (pre.goal or ""):gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;")
   M.pendingEvent = ev
   webPanel(360, cloud and 288 or 232, [[
@@ -213,7 +224,7 @@ function thinking() {
 
 function M.prepFor(ev)
   local all = readPrep()
-  local p = all[ev.id] or {}
+  local p = prepOf(all, ev) or {}
   local function esc(x) return (x or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub('"', "&quot;") end
   local who = (#(ev.people or {}) > 0) and (" with " .. table.concat(ev.people, ", ")) or ""
   local head = ev.adhoc
@@ -255,7 +266,7 @@ function M.prepFor(ev)
       local fresh = readPrep()
       local title = ev.adhoc and ((b.title or "") ~= "" and b.title or "A call") or ev.title
       local cardIdeas = ideas and { opener = ideas.opener, questions = ideas.questions, watch_for = ideas.watch_for }
-        or (fresh[ev.id] or {}).card                                -- no new ideas this time: keep the last ones
+        or (prepOf(fresh, ev) or {}).card                                -- no new ideas this time: keep the last ones
       fresh[ev.id] = { goal = b.goal or "", notes = b.notes or "", about = b.about or "", title = title,
                        start = ev.start, saved = os.time(), card = cardIdeas }
       writePrep(fresh)
@@ -314,12 +325,14 @@ function M.refreshCalendar()
     if type(data) ~= "table" or data.error then return end
     M.events = data
     local state = hs.json.read(MEET .. "/upcoming-seen.json") or {}
-    local first = next(state) == nil
+    -- First run, or the first since ids became id@start: note what's there without a nudge for each.
+    local first = true
+    for k in pairs(state) do if tostring(k):find("@", 1, true) then first = false; break end end
     local fresh = {}
     for _, ev in ipairs(upcoming()) do
       if not state[ev.id] then
         state[ev.id] = ev.start
-        if not first and not readPrep()[ev.id] then fresh[#fresh + 1] = ev end
+        if not first and not prepOf(readPrep(), ev) then fresh[#fresh + 1] = ev end
       end
     end
     -- One booking gets its own nudge; a crowd (say, a calendar just connected) gets one summary instead.
@@ -334,7 +347,7 @@ function M.refreshCalendar()
     -- An hour before a call with prep, a reminder of what you want from it.
     local now = os.time()
     for _, ev in ipairs(upcoming()) do
-      local t, p = evTime(ev), readPrep()[ev.id]
+      local t, p = evTime(ev), prepOf(readPrep(), ev)
       M.reminded = M.reminded or {}
       if t and p and (p.goal or "") ~= "" and t - now > 0 and t - now <= 3600 and not M.reminded[ev.id] then
         M.reminded[ev.id] = true
@@ -352,7 +365,7 @@ local function upcomingMenu()
   local items, prep = {}, readPrep()
   for i, ev in ipairs(upcoming()) do
     if i > 12 then break end
-    local p = prep[ev.id]
+    local p = prepOf(prep, ev)
     local mark = (p and (p.goal or "") ~= "") and "✓ " or "    "
     local tag = ev.invited and "  (video)" or ""                    -- a link or guests on the invite
     items[#items + 1] = { title = mark .. when(ev) .. " · " .. ev.title .. tag, fn = function() M.prepFor(ev) end }
@@ -462,7 +475,7 @@ function M.start(goal, localOnly, noStop)
   local meta = io.open(folder .. "/meeting.json", "w")
   local ev = M.pendingEvent or (M.eventNow and M.eventNow())
   M.pendingEvent = nil
-  local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and (hs.json.read(MEET .. "/prep.json") or {})[ev.id] or {}
+  local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and prepOf(hs.json.read(MEET .. "/prep.json") or {}, ev) or {}
   if meta then meta:write(hs.json.encode({ started = os.time(), app = app, goal = goal, notes = pre.notes or "",
     event = ev and ev.title or "", people = ev and ev.people or {}, local_only = localOnly == true })); meta:close() end
   active = { folder = folder, started = os.time(), lastSound = os.time(), noStop = noStop == true }
@@ -669,7 +682,7 @@ M.watch = hs.timer.doEvery(2, function()
   -- Turn it off with "webinar_offer": false in settings.json.
   if SETTINGS.webinar_offer == false or panel then return end
   local ev = M.eventNow and M.eventNow()
-  if ev and M.offerNow(ev, now, readPrep()[ev.id]) then
+  if ev and M.offerNow(ev, now, prepOf(readPrep(), ev)) then
     M.offered[ev.id] = true
     prompted = true
     ask(M.start, true, true)                                         -- a webinar: don't stop on its own, ticked
