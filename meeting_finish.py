@@ -368,9 +368,9 @@ def main(folder):
         pass
     if not meta_ok:
         meta = {}
-    # Nothing goes to Claude unless the call's own details were read and it wasn't marked "Keep this call on my
-    # Mac". If meeting.json can't be read, the choice can't be known, so it stays on the Mac.
-    keep_local = not meta_ok or bool(meta.get("local_only"))
+    # Nothing goes to Claude unless the call's details were read and say you chose to allow it. If meeting.json
+    # can't be read, or has no choice saved, the choice can't be known, so it stays on the Mac.
+    keep_local = not meta_ok or meta.get("local_only") is not False
     event = (meta.get("event") or "").strip()
     me_wav, them_wav = os.path.join(folder, "me.wav"), os.path.join(folder, "them.wav")
     # Check what was really captured before anything else, so a failed recording never reads as a silent call.

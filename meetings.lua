@@ -23,6 +23,37 @@ local _ = hs.json, hs.webview, hs.dialog, hs.notify, hs.pathwatcher   -- load th
 local active                    -- the meeting being recorded: { folder, mic, sys, started, lastSound, open }
 local prompted, micSince, panel = false, nil, nil
 
+-- What you chose for a recorded call: "local" (Keep this call on my Mac), "send", or "unknown" when its details
+-- can't be read or no choice was saved. The same rule as meeting_review.py: only "send" goes to Claude by itself.
+local function privacy(folder)
+  local ok, meta = pcall(hs.json.read, folder .. "/meeting.json")
+  if not ok or type(meta) ~= "table" or type(meta.local_only) ~= "boolean" then return "unknown" end
+  return meta.local_only and "local" or "send"
+end
+-- Which sides were really recorded (capture.json, written with the transcript): "both", "me", "them" or "none".
+-- "both" for a call from before that check.
+local function sides(folder)
+  local ok, got = pcall(hs.json.read, folder .. "/capture.json")
+  if not ok or type(got) ~= "table" then return "both" end
+  local function heard(w) return type(got[w]) == "table" and got[w].sound and (tonumber(got[w].seconds) or 0) >= 1 end
+  if heard("me") and heard("them") then return "both" end
+  return heard("me") and "me" or (heard("them") and "them" or "none")
+end
+M.privacy, M.sides = privacy, sides                                  -- for the checks
+local ONE_SIDE = { me = "only your microphone was recorded", them = "only the other side was recorded",
+  none = "nothing was recorded" }
+
+-- Sending a call to Claude from the menu. A call kept on your Mac goes only through a menu item that says it sends
+-- the transcript. If the choice can't be found, you're asked first, every time.
+local function sendOK(folder, what)
+  local p = privacy(folder)
+  if p == "send" then return true, false end
+  if p == "local" then return true, true end
+  local answer = hs.dialog.blockAlert("I couldn't find your privacy choice for this call.",
+    "Send the transcript and supporting notes to Claude " .. what .. "?", "Send to Claude", "Keep it on my Mac")
+  return answer == "Send to Claude", true
+end
+
 -- Prep for one occurrence of an event. Occurrences of a repeating event are keyed id@start (from Meeting Prep), so
 -- this week's weekly call has its own prep. Prep saved before that, under the bare id, is used only for the
 -- occurrence it was made for (its saved start matches), so it's never lost and never spills onto next week.
@@ -561,8 +592,14 @@ function M.goalFor(folder)
     function(text)
       meta.goal = text
       hs.json.write(meta, path, true, true)
-      if meta.local_only then
+      local p, side = privacy(folder), sides(folder)
+      if ONE_SIDE[side] then
+        hs.alert.show("Goal saved. There's no review to redo: " .. ONE_SIDE[side] .. ".", 4)
+      elseif p == "local" then
         hs.alert.show("Goal saved. This call is kept on your Mac, so there's no review to redo.", 4)
+      elseif p == "unknown" then
+        hs.alert.show("Goal saved. This call's privacy choice couldn't be found, so nothing was sent. "
+          .. "To send it, choose Make the call review.", 6)
       elseif hs.fs.attributes(folder .. "/transcript.md") then
         hs.task.new(PYTHON, nil, { HERE .. "/meeting_review.py", folder, "--notify" }):start()
         hs.alert.show("Goal saved. Redoing the review; a notification will say when it's ready.", 4)
@@ -766,26 +803,34 @@ local function recent()
       -- the call review page (meeting_review.py): feedback pinned to moments, with play buttons.
       hs.fs.attributes(folder .. "/review.html") and
         { title = "Call review", fn = function() hs.execute("open '" .. folder .. "/review.html'") end }
-        or { title = ((hs.json.read(folder .. "/meeting.json") or {}).local_only
+        or (ONE_SIDE[sides(folder)] and                 -- half a conversation can't be graded fairly
+          { title = "No call review: " .. ONE_SIDE[sides(folder)], disabled = true })
+        or { title = (privacy(folder) ~= "send"
               and "Make the call review (sends the transcript to Claude)" or "Make the call review (a few minutes)"),
             fn = function()
-          -- your deliberate choice to send a "Keep this call on my Mac" call anyway: --send
+          -- your deliberate choice to send a call that isn't marked for Claude: --send
+          local ok, send = sendOK(folder, "for a review")
+          if not ok then return end
           local args = { HERE .. "/meeting_review.py", folder, "--notify" }
-          if (hs.json.read(folder .. "/meeting.json") or {}).local_only then table.insert(args, "--send") end
+          if send then table.insert(args, "--send") end
           hs.task.new(HERE .. "/.venv/bin/python", nil, args):start()
           hs.alert.show("Reviewing the call. A notification will say when it's ready.")
         end },
       -- your follow-ups (meeting_followups.py): found again, or retried if some didn't reach Reminders.
       (SETTINGS.follow_ups ~= false and hs.fs.attributes(HERE .. "/meeting_followups.py")) and
-        { title = (hs.fs.attributes(folder .. "/followups.json") and "Find my follow-ups again" or "Find my follow-ups")
-            .. ((hs.json.read(folder .. "/meeting.json") or {}).local_only and " (sends the transcript to Claude)" or ""),
+        ((sides(folder) == "them" or sides(folder) == "none") and
+          { title = "No follow-ups: your microphone wasn't recorded", disabled = true }
+        or { title = (hs.fs.attributes(folder .. "/followups.json") and "Find my follow-ups again" or "Find my follow-ups")
+            .. (privacy(folder) ~= "send" and " (sends the transcript to Claude)" or ""),
           fn = function()
+            local ok, send = sendOK(folder, "to find your follow-ups")
+            if not ok then return end
             local args = { HERE .. "/meeting_followups.py", folder }
             if hs.fs.attributes(folder .. "/followups.json") then table.insert(args, "--again") end
-            if (hs.json.read(folder .. "/meeting.json") or {}).local_only then table.insert(args, "--send") end
+            if send then table.insert(args, "--send") end
             hs.task.new(PYTHON, nil, args):start()
             hs.alert.show("Finding your follow-ups. A notification will say when they're in Reminders.")
-          end }
+          end })
         or { title = "Follow-ups (off in settings.json)", disabled = true },
       -- rate a past call, or give it a goal afterwards (the review is redone with the goal).
       { title = (hs.fs.attributes(folder .. "/selfcheck.json") and "Rate my listening again" or "Rate my listening"),

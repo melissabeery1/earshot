@@ -43,15 +43,50 @@ def find_claude():
 CLAUDE = find_claude() or "claude"           # one place; the other scripts import it
 KEPT_LOCAL = ("This call was marked Keep this call on my Mac, so it wasn't sent to Claude. To send it anyway, choose "
               "Make the call review in Recent meetings.")
+NO_CHOICE = ("This call's privacy choice couldn't be found, so it stayed on your Mac. To send it to Claude, choose "
+             "Make the call review in Recent meetings.")
+
+
+def privacy(folder):
+    """What you chose for this call: "local" (Keep this call on my Mac), "send", or "unknown" when meeting.json
+    can't be read or has no choice saved. One rule everywhere: unless the choice is known to be "send", nothing
+    about the call goes to Claude without --send, which only your own click in the menu passes."""
+    try:
+        meta = json.load(open(os.path.join(folder, "meeting.json")))
+    except (OSError, ValueError):
+        return "unknown"
+    if not isinstance(meta, dict) or not isinstance(meta.get("local_only"), bool):
+        return "unknown"
+    return "local" if meta["local_only"] else "send"
 
 
 def kept_local(folder):
-    """True when the call was marked "Keep this call on my Mac". Checked right before anything about that call is
-    sent to Claude, so no script, run by hand or by another, can send it by accident."""
+    """True unless you chose to let this call go to Claude. Checked right before anything about that call is sent,
+    so no script, run by hand or by another, can send it by accident."""
+    return privacy(folder) != "send"
+
+
+def why_local(folder):
+    return KEPT_LOCAL if privacy(folder) == "local" else NO_CHOICE
+
+
+ONE_SIDE = {"me": "Only your microphone was recorded, so there's no listening grade for this call.",
+            "them": "Only the other side was recorded, so there's no listening grade for this call.",
+            "none": "Nothing was recorded on this call, so there's no listening grade."}
+
+
+def sides(folder):
+    """Which sides of the call were really recorded, from capture.json (written when the transcript is made):
+    "both", "me", "them" or "none". "" for a call from before that check, which is treated as both."""
     try:
-        return bool(json.load(open(os.path.join(folder, "meeting.json"))).get("local_only"))
-    except (OSError, ValueError, AttributeError):
-        return False
+        got = json.load(open(os.path.join(folder, "capture.json")))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(got, dict):
+        return ""
+    heard = [w for w in ("me", "them")
+             if isinstance(got.get(w), dict) and got[w].get("sound") and (got[w].get("seconds") or 0) >= 1]
+    return "both" if len(heard) == 2 else (heard[0] if heard else "none")
 
 
 NO_CLAUDE = ("Claude Code isn't installed, and the review, follow-ups and Get ideas need it. Install it from "
@@ -195,8 +230,11 @@ TRANSCRIPT (transcript.md):
 
 
 def ask_claude(folder, send=False):
+    side = sides(folder)
+    if side in ONE_SIDE:                       # half a conversation can't be graded fairly, whichever way you ask
+        raise SystemExit(ONE_SIDE[side])
     if kept_local(folder) and not send:
-        raise SystemExit(KEPT_LOCAL)
+        raise SystemExit(why_local(folder))
     transcript = open(os.path.join(folder, "transcript.md")).read()
     coach_path = os.path.join(folder, "coach.md")
     coach = open(coach_path).read() if os.path.exists(coach_path) else "(none)"

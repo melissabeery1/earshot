@@ -21,7 +21,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, kept_local, lean_dir, names_only   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, kept_local, lean_dir, names_only, privacy, sides   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
     "items": {"type": "array", "maxItems": 5, "items": {"type": "object", "properties": {
@@ -75,9 +75,12 @@ def shorten(text):
 
 def ask_claude(folder, meta, day, send=False):
     """Your follow-ups from the call, and whether the transcript had to be shortened to fit."""
+    if sides(folder) in ("them", "none"):
+        raise RuntimeError("Your microphone wasn't recorded on this call, so your promises weren't heard.")
     if kept_local(folder) and not send:
-        raise RuntimeError("This call was marked Keep this call on my Mac, so it wasn't sent to Claude. To send it "
-                           "anyway, choose Find my follow-ups in Recent meetings.")
+        raise RuntimeError(("This call was marked Keep this call on my Mac" if privacy(folder) == "local" else
+                            "This call's privacy choice couldn't be found") + ", so it stayed on your Mac. To send it "
+                           "to Claude, choose Find my follow-ups in Recent meetings.")
     transcript, shortened = shorten(open(os.path.join(folder, "transcript.md")).read())
     what = meta.get("event") or meta.get("goal") or "a call"
     prompt = "\n".join([
