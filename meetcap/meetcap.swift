@@ -104,9 +104,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func start() async throws {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        guard let display = content.displays.first else {
-            throw NSError(domain: "meetcap", code: 1, userInfo: [NSLocalizedDescriptionKey: "no display"])
-        }
+        guard let display = content.displays.first else { throw NoDisplay() }
         let filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
         let config = SCStreamConfiguration()
         config.capturesAudio = true
@@ -168,10 +166,44 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         }
     }
 
+    // macOS stopped the capture partway (the screen locked, a display changed, permission was taken away).
+    // The files are closed first, so everything recorded up to now stays playable.
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        FileHandle.standardError.write("meetcap stopped: \(error.localizedDescription)\n".data(using: .utf8)!)
         lock.withLock { them.close(); me?.close() }
-        exit(2)
+        if isPermission(error) { fail(.permission, "permission denied while recording: \(error.localizedDescription)") }
+        fail(.stoppedMidCall, "stopped mid-call: \(error.localizedDescription)")
+    }
+}
+
+// Why meetcap ended, as its exit code, so Hammerspoon can say the right thing. 0 is a normal stop.
+enum Exit: Int32 {
+    case permission = 10        // Screen & System Audio Recording isn't allowed
+    case noDisplay = 11         // nothing to capture from
+    case couldNotStart = 12     // any other reason it couldn't begin
+    case stoppedMidCall = 20    // macOS ended the capture partway; what was recorded is kept
+}
+
+func fail(_ why: Exit, _ message: String) -> Never {
+    FileHandle.standardError.write("meetcap \(message)\n".data(using: .utf8)!)
+    exit(why.rawValue)
+}
+
+func isPermission(_ error: Error) -> Bool {
+    let e = error as NSError
+    return (e.domain == SCStreamErrorDomain && e.code == SCStreamError.Code.userDeclined.rawValue)
+        || e.localizedDescription.lowercased().contains("declined")
+        || e.localizedDescription.lowercased().contains("not authorized")
+}
+
+struct NoDisplay: Error {}
+
+extension Capture {
+    static func reason(_ error: Error) -> (Exit, String) {
+        if error is NoDisplay { return (.noDisplay, "could not start: no display to capture from") }
+        if isPermission(error) || !CGPreflightScreenCaptureAccess() {
+            return (.permission, "could not start: permission denied (Screen & System Audio Recording)")
+        }
+        return (.couldNotStart, "could not start: \(error.localizedDescription)")
     }
 }
 
@@ -194,8 +226,9 @@ for sig in [SIGINT, SIGTERM] {
 
 Task {
     do { try await capture.start() } catch {
-        FileHandle.standardError.write("meetcap could not start: \(error.localizedDescription)\n".data(using: .utf8)!)
-        exit(1)
+        await capture.stop()                  // close the files, so they're valid even if empty
+        let (code, message) = Capture.reason(error)
+        fail(code, message)
     }
 }
 dispatchMain()

@@ -468,10 +468,26 @@ function M.start(goal, localOnly, noStop)
   active = { folder = folder, started = os.time(), lastSound = os.time(), noStop = noStop == true }
   local function exited() finish() end
   -- meetcap records both tracks on one clock.
-  active.sys = hs.task.new(MEETCAP, function(_, code, _, err)
+  -- meetcap's exit code says why it ended (see the Exit list in meetcap.swift): 0 a normal stop, 10 permission
+  -- denied, 11 no display, 12 couldn't start, 20 macOS ended the capture partway. Only a real permission problem
+  -- sends you to System Settings. Whatever was recorded is always turned into a transcript.
+  active.sys = hs.task.new(MEETCAP, function(code, _, err)
       if code ~= 0 and code ~= 15 and active and not active.stopping then
-        hs.alert.show("To hear the other side, allow Hammerspoon under Screen & System Audio Recording, then record again.", 8)
-        hs.execute("open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'")
+        err = err or ""
+        if code == 10 or err:find("permission denied", 1, true) then
+          hs.alert.show("To hear the other side, allow Hammerspoon under Screen & System Audio Recording, then record again.", 8)
+          hs.execute("open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'")
+        elseif code == 20 then
+          local at = os.date("%I:%M %p"):gsub("^0", "")
+          hs.notify.new(nil, { title = "Recording ended at " .. at,
+            informativeText = "macOS stopped the capture (the screen may have locked, or a display changed). "
+              .. "Everything recorded up to then is kept, and its transcript is on the way.",
+            soundName = hs.notify.defaultNotificationSound, withdrawAfter = 0 }):send()
+        elseif code == 11 then
+          hs.alert.show("There's no display to record from, so the recording couldn't start.", 6)
+        else
+          hs.alert.show("The recording couldn't start: " .. (err:gsub("^meetcap ", ""):gsub("%s+$", "")), 8)
+        end
       end
       exited()
     end,
