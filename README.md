@@ -33,7 +33,7 @@ Claude installs everything and walks you through the few switches only you can f
 | Type by voice in any app | Yes | No | **Yes** |
 | A transcript of every call | No | Yes | **Yes** |
 | A bot joins your call | No | Often | **Never** |
-| A grade on how well you listened | No | No | **Yes, scored against published research** |
+| A grade on how well you listened | No | No | **Yes, built on published measures** |
 | A live countdown that keeps your answers under a minute | No | No | **Yes** |
 | Your promises in Apple Reminders | No | Some | **Automatic** |
 
@@ -147,7 +147,7 @@ Claude installs everything and walks you through the few switches only you can f
 4. **A call review page**, written by Claude from the transcript:
    - an overall grade, whether you got what you came for, and what kind of call it was
    - your own rating next to the review's, so you can see the gap
-   - your listening on a published research scale, with the moment behind each score
+   - your listening, on the three parts of a published listening scale, with the moment behind each score
    - three things that worked and three to change, each with the exact words to try next time
    - four follow-up questions you could have asked, built on what the other person said
    - your timed answers to open questions, from the pitch timer
@@ -167,11 +167,11 @@ Claude installs everything and walks you through the few switches only you can f
 
 ## The research behind the grade
 
-Every measure in the grade comes from published research or large sets of recorded calls, and the table says how strong the evidence is for each. The science tab on your history page shows the same, with links to the studies.
+Every measure in the grade is borrowed from published research or large sets of recorded calls, and the table says how strong the evidence is for each. The grade itself is Earshot's own way of putting them together: a coaching guide, not a validated test. The science tab on your history page shows the same, with links to the studies.
 
 | Measure | Source | Evidence | How it's measured here |
 |---|---|---|---|
-| Overall grade: sensing, processing, responding | Bodie (2011), the Active-Empathic Listening Scale | Validated rating scale | Claude rates each part 1 to 7 from the transcript, quoting the moment. The average becomes a letter: 6 is an A, 5 a B, 4 a C |
+| Overall grade: sensing, processing, responding | Bodie (2011), the Active-Empathic Listening Scale | Validated as a questionnaire, not for this use | Claude rates each part 1 to 7 from the transcript, quoting the moment. The average becomes a letter: 6 is an A, 5 a B, 4 a C |
 | Follow-up questions | Huang, Yeomans, Brooks, Minson & Gino (2017), *JPSP* | Peer reviewed | Questions that share key words with what the other person just said. Two per 10 minutes is this tool's bar |
 | Reflections per question | MITI, the Motivational Interviewing Treatment Integrity code | Clinical coding manual | Claude counts them the way a MITI coder would. One per question is the starting level |
 | Talk share, 43% to 57% | Gong's analysis of recorded sales calls | Industry data, not peer reviewed | From the audio of each side |
@@ -551,12 +551,12 @@ Measuring from the audio fixed it. Each side has its own track on one clock, so 
 
 **Lesson:** when two signals disagree, measure the one nearer to reality.
 
-### 5. A grade grounded in research
+### 5. A grade built on published measures
 
-The grade had to stand on published research. There's no single test that grades a call automatically. The validated listening scales are filled in by a trained observer or the other person. So Earshot combines:
+The grade had to borrow from published research, not invent its own yardstick. There's no single test that grades a call automatically. The validated listening scales are filled in by a trained observer or the other person. So Earshot combines:
 
 - **things a computer can count from audio,** each matched to a published benchmark
-- **a validated scale** (Bodie's Active-Empathic Listening Scale) **rated by Claude acting as the observer**, with a quoted moment behind every score
+- **a published listening scale** (Bodie's Active-Empathic Listening Scale) **rated by Claude acting as the observer**, with a quoted moment behind every score. The scale was validated for people rating each other, not for an AI reading a transcript, so treat the scores as coaching, not a measurement
 
 Reflections per question are counted by Claude, because word matching misses the best ones. "Branching out your ecosystem" is a perfect reflection that shares no words with what the other person said.
 
