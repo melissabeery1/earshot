@@ -103,7 +103,17 @@ say_step "Meetings folder: $MEET"
 # ---- Hammerspoon
 say_step "Loading Earshot in Hammerspoon"
 INIT=~/.hammerspoon/init.lua
-if grep -qF "$HERE/dictation.lua" "$INIT" 2>/dev/null; then print "    Already in $INIT."
+# Any line that already loads Earshot counts, however its path is written (~, os.getenv("HOME") or in full),
+# so an older setup is never loaded twice.
+FOUND=$(grep -nE '^[^-]*dofile\(.*(dictation|meetings)\.lua' "$INIT" 2>/dev/null | head -1)
+if [[ -n "$FOUND" ]]; then
+  if grep -qF "$HERE/dictation.lua" "$INIT" || [[ "$HERE" == "$HOME/earshot" && "$FOUND" == *'"/earshot/'* ]]; then
+    print "    Already in $INIT."
+  else
+    print "    $INIT already loads Earshot from somewhere else (line ${FOUND%%:*}):"
+    print "        ${FOUND#*:}"
+    print "    Left as is, so it isn't loaded twice. To use this copy instead, change that line to $HERE."
+  fi
 else
   run mkdir -p ~/.hammerspoon
   [[ -f "$INIT" ]] && run cp "$INIT" "$INIT.before-earshot"
