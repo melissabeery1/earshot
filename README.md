@@ -70,7 +70,7 @@ Claude installs everything and walks you through the few switches only you can f
 
 <img src="docs/melissa.png" alt="Melissa Beery" width="132" align="left">
 
-**Made by [Melissa Beery](https://melissabeery.com), with Claude, in three weeks.** About two decades in animation and VFX at DreamWorks, Marvel and Netflix, and a producer since 2017. Earshot started as a swap for two subscriptions, a dictation app and an AI meeting notetaker, about $30 a month together. It outgrew both. [How it was built](#how-it-was-built) shows how it was tested and tuned on real calls.
+**Built by [Melissa Beery](https://melissabeery.com) in three weeks, with Claude.** 20+ years in animation and VFX at DreamWorks, Marvel and Netflix, and a producer since 2017. She was paying $30 a month for a dictation app and an AI notetaker. She built Earshot to replace both, and it does more than either. [How it was built](#how-it-was-built) shows how she tested and tuned it on real calls.
 
 <br clear="left">
 
