@@ -2,8 +2,6 @@
 
 ![macOS 15+ on Apple Silicon](https://img.shields.io/badge/macOS_15+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-2B1626) ![Set up by Claude in one sentence](https://img.shields.io/badge/set_up-in_one_sentence-16653F)
 
-**A free alternative to Wispr Flow, and a personal coach for every call you take.**
-
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -243,7 +241,7 @@ This tool records other people. Recording laws differ by country and by state, a
 
 ### The easy way: ask Claude
 
-Open [Claude Code](https://claude.com/claude-code) and say `Set up Earshot from github.com/melissabeery1/earshot`. Claude follows [SETUP.md](SETUP.md). It runs the installer, opens each macOS permission page and tells you what to click, and adds your names to the word list. Most of the wait is the 575 MB speech model downloading.
+Open [Claude Code](https://claude.com/claude-code) and say `Set up Earshot from github.com/melissabeery1/earshot`. Claude follows [SETUP.md](SETUP.md). It runs the installer, opens each macOS permission page and tells you what to click, and adds your names to the word list. Most of the wait is the speech model downloading (574 MB).
 
 ### With the installer
 
@@ -252,7 +250,7 @@ git clone https://github.com/melissabeery1/earshot.git ~/earshot
 cd ~/earshot && ./install.sh
 ```
 
-It checks your Mac, installs Whisper, ffmpeg, Python 3.13 and Hammerspoon with Homebrew, builds the three helpers, downloads the models and loads Earshot in Hammerspoon. Run it again any time and finished steps are skipped. `./install.sh --dry` shows every step without changing anything. Then give the permissions (step 7 below) and the review its sign-in (step 6).
+It checks your Mac, installs Whisper, ffmpeg, Python 3.13 and Hammerspoon with Homebrew, builds the three helpers, downloads the models and loads Earshot in Hammerspoon. Run it again any time and finished steps are skipped. `./install.sh --dry` shows every step without changing anything. Then give the review its sign-in (step 6 below) and the permissions (step 7).
 
 ### Requirements
 
@@ -507,10 +505,9 @@ Then choose **Restart dictation** in the menu.
 | "Dictation is starting up" | The speech model takes a few seconds to load after login |
 | Dictation types nonsense | Check which mic it's using: it's built to use the Mac's own. Bluetooth headset mics are muffled and confuse Whisper |
 | The other side of a call is silent | Allow Screen & System Audio Recording for Hammerspoon. FaceTime can't be captured |
-| "Call review couldn't run" or "Follow-ups couldn't run" | The notification says why. The same reason is saved as `review-problem.txt` or `followups-problem.txt` in the call's folder. Try again from Recent meetings |
+| "Call review couldn't run" or "Follow-ups couldn't run" | Read the notification first. The same reason is saved as `review-problem.txt` or `followups-problem.txt` in the call's folder. If it says the sign-in has expired or is missing, run `./save-review-token.sh` again. Otherwise, try again from Recent meetings |
 | "Recording ended at…" in the middle of a call | macOS stopped the capture, usually because the screen locked or a display changed. What was recorded is kept and transcribed. Start a new recording to carry on |
 | "Nothing was recorded" after a call | Neither side came through. Allow Microphone and Screen & System Audio Recording for Hammerspoon, then restart it |
-| "Call review couldn't run" | The review's sign-in has expired or is missing: run `./save-review-token.sh` again |
 | A review is refused as "too long" | Make sure reviews run lean (`--strict-mcp-config --disable-slash-commands`, as in the code). A Claude Code setup with many plugins and connected apps can otherwise add hundreds of thousands of tokens |
 | Upcoming calls is empty | Allow Calendars for Meeting Prep, and add your Google account under Internet Accounts |
 | The pitch timer never appears | Check it's on in the menu, and that the call is being recorded. Try the replay test above |
