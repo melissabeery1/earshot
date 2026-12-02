@@ -201,7 +201,7 @@ MEASURES = [
     {"name": "Talking over vs talking together", "kind": "Linguistics research", "used": "Scorecard (context)",
      "what": "Not every overlap is an interruption. Talking along with someone to show enthusiasm is cooperative; it "
              "only takes the floor when they stop.",
-     "found": "Tannen named this cooperative overlap in your study of friends talking over dinner. Whether an overlap "
+     "found": "Tannen named this cooperative overlap in her study of friends talking over dinner. Whether an overlap "
               "feels rude depends on the relationship and on each person's style.",
      "how": "From the sound: when you start while they're talking, it counts as taking the floor only if they go quiet "
             "in the next two seconds.",
