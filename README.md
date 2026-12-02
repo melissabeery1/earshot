@@ -1,16 +1,23 @@
-<img src="docs/banner.png" alt="Earshot: dictation, a meeting recorder and a listening coach for your Mac. Free, open source, and your voice never leaves your Mac." width="100%">
+<img src="docs/banner.png" alt="Earshot: a personal coach for your calls, built on published research. Free, open source, and your voice never leaves your Mac." width="100%">
 
 ![macOS 15+ on Apple Silicon](https://img.shields.io/badge/macOS_15+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-2B1626) ![Set up by Claude in one sentence](https://img.shields.io/badge/set_up-in_one_sentence-16653F)
 
-**Free. Private. Your voice never leaves your Mac.**
+**A personal coach for every call you take. Built on published research. Free, and your voice never leaves your Mac.**
 
-Earshot tells you how you came across on your calls, and it remembers what you promised. Cloud dictation apps send your voice to their servers to turn it into text. That doesn't happen here. Earshot does it on your Mac.
+Earshot records your calls and coaches you on them. After each one you get a grade on how well you listened, using measures from published research: how much you talked, the follow-up questions you asked, whether you showed people you understood them. Every point is tied to the moment it happened, with a play button and the exact words to try next time.
+
+And it remembers. Across your calls it tracks what keeps coming up and what's getting better, picks the one habit to work on next, and puts it on a card beside your next call.
 
 **Your voice stays on your Mac. The coaching is your call, every call.**
 
 ![Earshot during a call: the card with your goal and questions at the edge of the screen, the pitch timer at the top](docs/hero.gif)
 
-Hold Fn and talk, and your words appear wherever you're typing. Record a call, and when it ends you get the transcript, a scorecard of how well you listened, and the things you said you'd do, already in Apple Reminders.
+- **Before the call:** your goal, an opener and questions to ask, drawn from what you're working on and any past call with the same people.
+- **During the call:** your plan on a card beside the call, and a countdown that tells you when an answer is running long.
+- **After the call:** the transcript, your grade, three things that worked and three to change, the follow-up questions you missed, and what you promised, already in Apple Reminders.
+- **All day:** hold Fn and talk, and your words appear wherever you're typing.
+
+Cloud notetakers send your voice to their servers. Earshot records, transcribes and measures every call on your Mac. Only the transcript's text goes to Claude for the review, on your own Claude plan, and any call can stay off it.
 
 ### Install it in one sentence
 
@@ -34,6 +41,8 @@ Claude installs everything and walks you through the few switches only you can f
 | A transcript of every call | No | Yes | **Yes** |
 | A bot joins your call | No | Often | **Never** |
 | A grade on how well you listened | No | No | **Yes, built on published measures** |
+| The exact words to try next time | No | No | **Yes** |
+| Coaching that remembers your habits from call to call | No | No | **Yes** |
 | A live countdown that keeps your answers under a minute | No | No | **Yes** |
 | Your promises in Apple Reminders | No | Some | **Automatic** |
 
@@ -84,18 +93,6 @@ Claude installs everything and walks you through the few switches only you can f
 - [Credits and licence](#credits-and-licence)
 
 ## What it does
-
-### Dictation (hold Fn and talk)
-
-**Talk instead of typing, in any app. Your words land about 1.5 seconds after you let go.**
-
-- Hold **Fn**, speak, let go. The text is pasted at your cursor and your clipboard is put back.
-- **Double-tap Fn** for hands-free mode. Tap once more to finish, or press Escape to throw it away. It stops by itself after five minutes.
-- Ums and uhs come out. Say "comma", "period", "question mark", "exclamation point", "new line" or "new paragraph" and you get the mark. "A period of time" is left alone.
-- **Snippets:** say "my website" on its own and a saved link is typed instead.
-- **Your word list:** names Whisper gets wrong, spelled right from then on. Highlight a wrong word, then choose "Add the highlighted word" from the menu.
-- **History:** every dictation is saved on your Mac. Control-Option-H searches it and pastes one again.
-- About 1.5 seconds from letting go to text, on an Apple Silicon Mac. It always listens through the Mac's built-in microphone, even with Bluetooth headphones on.
 
 ### Prep before the call
 
@@ -164,6 +161,18 @@ Claude installs everything and walks you through the few switches only you can f
 ### My learnings
 
 **Your coaching notes, in files you keep.** Every reviewed call also gets `learnings.md`: the one habit to work on with a line to practise, what worked, what to change with the words to try, the follow-up questions you could have asked, and the numbers. `Learnings.md` in the meetings folder pulls them together: your focus right now, what keeps coming up, what's getting better, the trend call by call, and a playbook of lines that worked and lines to try. Both rebuild after every review from the review itself, so they cost nothing extra. Download them from the review pages, open them from the menu, or hand them to Claude before a call.
+
+### Dictation (hold Fn and talk)
+
+**Talk instead of typing, in any app. Your words land about 1.5 seconds after you let go.**
+
+- Hold **Fn**, speak, let go. The text is pasted at your cursor and your clipboard is put back.
+- **Double-tap Fn** for hands-free mode. Tap once more to finish, or press Escape to throw it away. It stops by itself after five minutes.
+- Ums and uhs come out. Say "comma", "period", "question mark", "exclamation point", "new line" or "new paragraph" and you get the mark. "A period of time" is left alone.
+- **Snippets:** say "my website" on its own and a saved link is typed instead.
+- **Your word list:** names Whisper gets wrong, spelled right from then on. Highlight a wrong word, then choose "Add the highlighted word" from the menu.
+- **History:** every dictation is saved on your Mac. Control-Option-H searches it and pastes one again.
+- About 1.5 seconds from letting go to text, on an Apple Silicon Mac. It always listens through the Mac's built-in microphone, even with Bluetooth headphones on.
 
 ## The research behind the grade
 
