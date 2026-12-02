@@ -74,9 +74,12 @@ def ask_claude(folder, meta, day):
         "TRANSCRIPT",
         transcript,
     ])
-    run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "sonnet", "--output-format", "json",
-                          "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(SCHEMA)],
-                         input=prompt, capture_output=True, text=True, timeout=240, env=claude_env(), cwd=lean_dir())
+    try:
+        run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "sonnet", "--output-format", "json",
+                              "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(SCHEMA)],
+                             input=prompt, capture_output=True, text=True, timeout=240, env=claude_env(), cwd=lean_dir())
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Finding your follow-ups timed out after 4 minutes. Try again from Recent meetings.")
     out = json.loads(run.stdout or "{}").get("structured_output")
     if not isinstance(out, dict):
         raise RuntimeError("Claude didn't send follow-ups back. " + (run.stdout or run.stderr or "")[-300:].strip())
@@ -158,9 +161,34 @@ def main(folder, dry=False, again=False):
                         "-e", "end run", msg], capture_output=True)
 
 
+def run(folder, dry=False, again=False):
+    """main(), but any failure leaves followups-problem.txt with a plain reason, which Hammerspoon turns into a
+    "Follow-ups couldn't run" notification. A run that works clears it."""
+    problem = os.path.join(os.path.abspath(folder), "followups-problem.txt")
+    try:
+        main(folder, dry, again)
+    except BaseException as err:
+        if isinstance(err, KeyboardInterrupt) or (isinstance(err, SystemExit) and not err.code):
+            raise
+        if isinstance(err, SystemExit):
+            reason = str(err.code)
+        elif isinstance(err, RuntimeError):
+            reason = str(err)
+        elif isinstance(err, OSError):
+            reason = f"A file the follow-ups need couldn't be read or written: {str(err)[:200]}"
+        else:
+            reason = f"Follow-ups hit an unexpected problem ({type(err).__name__}: {str(err)[:200]})."
+        if not dry and os.path.isdir(os.path.dirname(problem)):
+            with open(problem, "w") as f:
+                f.write(reason + "\n")
+        raise SystemExit(reason) from err
+    if not dry and os.path.exists(problem):
+        os.remove(problem)
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     if not settings().get("follow_ups", True) and "--dry" not in sys.argv:
         sys.exit(0)
-    main(sys.argv[1], "--dry" in sys.argv, "--again" in sys.argv)
+    run(sys.argv[1], "--dry" in sys.argv, "--again" in sys.argv)

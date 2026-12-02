@@ -703,6 +703,18 @@ local function recent()
           hs.task.new(HERE .. "/.venv/bin/python", nil, { HERE .. "/meeting_review.py", folder, "--notify" }):start()
           hs.alert.show("Reviewing the call. A notification will say when it's ready.")
         end },
+      -- your follow-ups (meeting_followups.py): found again, or retried if some didn't reach Reminders.
+      (SETTINGS.follow_ups ~= false and hs.fs.attributes(HERE .. "/meeting_followups.py")) and
+        { title = (hs.fs.attributes(folder .. "/followups.json") and "Find my follow-ups again" or "Find my follow-ups")
+            .. ((hs.json.read(folder .. "/meeting.json") or {}).local_only and " (sends the transcript to Claude)" or ""),
+          fn = function()
+            local args = { HERE .. "/meeting_followups.py", folder }
+            if hs.fs.attributes(folder .. "/followups.json") then table.insert(args, "--again") end
+            if (hs.json.read(folder .. "/meeting.json") or {}).local_only then table.insert(args, "--send") end
+            hs.task.new(PYTHON, nil, args):start()
+            hs.alert.show("Finding your follow-ups. A notification will say when they're in Reminders.")
+          end }
+        or { title = "Follow-ups (off in settings.json)", disabled = true },
       -- rate a past call, or give it a goal afterwards (the review is redone with the goal).
       { title = (hs.fs.attributes(folder .. "/selfcheck.json") and "Rate my listening again" or "Rate my listening"),
         fn = function() selfCheck(folder) end },
@@ -770,7 +782,8 @@ function M.reviewReady(folder)
     end
   end, { title = "Call review ready" .. (letter ~= "" and (" · " .. letter) or ""),
          subTitle = r.call_title or "", informativeText = r.verdict or "Click to open it.",
-         hasActionButton = true, actionButtonTitle = "All calls", withdrawAfter = 0 })
+         hasActionButton = true, actionButtonTitle = "All calls", soundName = hs.notify.defaultNotificationSound,
+         withdrawAfter = 0 })
   local img = hs.image.imageFromPath(HERE .. "/icons/idle.png")
   if img then n:contentImage(img) end
   n:send()
@@ -781,10 +794,18 @@ M.reviewWatch = hs.pathwatcher.new(MEET, function(paths)
     if p:match("/review%-new$") and hs.fs.attributes(p) then
       os.remove(p)
       M.reviewReady((p:gsub("/review%-new$", "")))
-    elseif p:match("/review%-problem%.txt$") and hs.fs.attributes(p) and not M.seenProblems[p] then
-      M.seenProblems[p] = true
-      local f = io.open(p); local why = f and f:read("*a") or ""; if f then f:close() end
-      hs.notify.new(nil, { title = "Call review couldn't run", informativeText = why, withdrawAfter = 0 }):send()
+    else
+      -- A review or follow-ups that failed leave a reason beside the transcript. Each new one is shown once, with
+      -- the Mac's own notification sound, so a failure is never silent.
+      local kind = p:match("/(review)%-problem%.txt$") or p:match("/(followups)%-problem%.txt$")
+      local a = kind and hs.fs.attributes(p)
+      local seen = a and (p .. "@" .. a.modification)
+      if seen and not M.seenProblems[seen] then
+        M.seenProblems[seen] = true
+        local f = io.open(p); local why = f and f:read("*a") or ""; if f then f:close() end
+        hs.notify.new(nil, { title = kind == "review" and "Call review couldn't run" or "Follow-ups couldn't run",
+          informativeText = why, soundName = hs.notify.defaultNotificationSound, withdrawAfter = 0 }):send()
+      end
     end
   end
 end):start()

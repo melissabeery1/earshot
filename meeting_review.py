@@ -177,10 +177,13 @@ def ask_claude(folder):
     if notes:                                   # your prep notes from before the call (Upcoming calls in the menu)
         goal_line += (f' Their prep notes from before the call: "{notes}". Check whether they asked the questions and '
                       "covered the points they planned, and mention any they missed in goal_check or the follow-ups.")
-    run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "opus", "--output-format", "json",
-                          "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(SCHEMA)],
-                         input=PROMPT.format(coach=coach, transcript=transcript, goal_line=goal_line), capture_output=True, text=True,
-                         timeout=900, env=claude_env(), cwd=lean_dir())
+    try:
+        run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "opus", "--output-format", "json",
+                              "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(SCHEMA)],
+                             input=PROMPT.format(coach=coach, transcript=transcript, goal_line=goal_line), capture_output=True,
+                             text=True, timeout=900, env=claude_env(), cwd=lean_dir())
+    except subprocess.TimeoutExpired:
+        raise SystemExit("The review timed out after 15 minutes. Try again from Recent meetings.")
     try:
         out = json.loads(run.stdout)
     except ValueError:
@@ -781,16 +784,35 @@ def write_page(folder, review):
     return path
 
 
+def why(err):
+    """A short, plain reason for review-problem.txt, whatever went wrong."""
+    if isinstance(err, SystemExit):
+        return str(err.code if err.code is not None else "The review stopped.")
+    if isinstance(err, subprocess.TimeoutExpired):
+        return "A step of the review timed out. Try again from Recent meetings."
+    if isinstance(err, KeyError):
+        return f"Claude's review came back without a part the page needs ({err}). Try again from Recent meetings."
+    if isinstance(err, ValueError):
+        return f"The review's answer couldn't be read ({str(err)[:200]}). Try again from Recent meetings."
+    if isinstance(err, OSError):
+        return f"A file the review needs couldn't be read or written: {str(err)[:200]}"
+    return f"The review hit an unexpected problem ({type(err).__name__}: {str(err)[:200]})."
+
+
 def main(folder, page_only=False, tell=False):
     problem = os.path.join(folder, "review-problem.txt")
     try:
         review = json.load(open(os.path.join(folder, "review.json"))) if page_only else ask_claude(folder)
-    except SystemExit as err:
+        mix_audio(folder)
+        path = write_page(folder, review)
+    except BaseException as err:            # every failure leaves a reason; Hammerspoon turns it into a notification
+        if isinstance(err, KeyboardInterrupt):
+            raise
         with open(problem, "w") as f:
-            f.write(str(err) + "\n")
-        raise
-    mix_audio(folder)
-    path = write_page(folder, review)
+            f.write(why(err) + "\n")
+        if isinstance(err, SystemExit):
+            raise
+        raise SystemExit(why(err)) from err
     if os.path.exists(problem):
         os.remove(problem)
     # The history page (calls.html) rebuilds with every review; the patterns across calls only when new.

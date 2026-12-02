@@ -476,6 +476,7 @@ Then choose **Restart dictation** in the menu.
 | "Dictation is starting up" | The speech model takes a few seconds to load after login |
 | Dictation types nonsense | Check which mic it's using: it's built to use the Mac's own. Bluetooth headset mics are muffled and confuse Whisper |
 | The other side of a call is silent | Allow Screen & System Audio Recording for Hammerspoon. FaceTime can't be captured |
+| "Call review couldn't run" or "Follow-ups couldn't run" | The notification says why. The same reason is saved as `review-problem.txt` or `followups-problem.txt` in the call's folder. Try again from Recent meetings |
 | "Nothing was recorded" after a call | Neither side came through. Allow Microphone and Screen & System Audio Recording for Hammerspoon, then restart it |
 | "Call review couldn't run" | The review's sign-in has expired or is missing: run `./save-review-token.sh` again |
 | A review is refused as "too long" | Make sure reviews run lean (`--strict-mcp-config --disable-slash-commands`, as in the code). A Claude Code setup with many plugins and connected apps can otherwise add hundreds of thousands of tokens |
