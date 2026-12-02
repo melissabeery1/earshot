@@ -326,9 +326,10 @@ def has_sound(path):
 
 
 SIDES = {"both": "Both sides were recorded.",
-         "me": "Only your microphone came through. If someone else spoke, the call's sound wasn't recorded: "
-               "allow Screen & System Audio Recording for Hammerspoon.",
-         "them": "Only the call's sound came through, not your microphone. Check Microphone access for Hammerspoon."}
+         "me": "Only your microphone was recorded, so there's no listening grade for this call. If someone else "
+               "spoke, allow Screen & System Audio Recording for Hammerspoon.",
+         "them": "Only the call's sound was recorded, not your microphone, so there's no listening grade for this "
+                 "call. Check Microphone access for Hammerspoon."}
 
 
 def paragraphs(segs, gap=2500, longest=60000):
@@ -359,11 +360,17 @@ def paragraphs(segs, gap=2500, longest=60000):
 
 
 def main(folder):
-    meta = {}
+    meta, meta_ok = {}, False
     try:
         meta = json.load(open(os.path.join(folder, "meeting.json")))
+        meta_ok = isinstance(meta, dict)
     except (OSError, ValueError):
         pass
+    if not meta_ok:
+        meta = {}
+    # Nothing goes to Claude unless the call's own details were read and it wasn't marked "Keep this call on my
+    # Mac". If meeting.json can't be read, the choice can't be known, so it stays on the Mac.
+    keep_local = not meta_ok or bool(meta.get("local_only"))
     event = (meta.get("event") or "").strip()
     me_wav, them_wav = os.path.join(folder, "me.wav"), os.path.join(folder, "them.wav")
     # Check what was really captured before anything else, so a failed recording never reads as a silent call.
@@ -430,16 +437,25 @@ def main(folder):
                    "them_words": sum(len(s["text"].split()) for s in them)}, f)
 
     # The listening scorecard (coach.md), worked out on this Mac from the times.
-    subprocess.run([sys.executable, os.path.join(HERE, "meeting_coach.py"), folder],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # With one side missing there's nothing to measure listening against, so no scorecard and no review.
+    if side == "both":
+        subprocess.run([sys.executable, os.path.join(HERE, "meeting_coach.py"), folder],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # The call review (review.html): Claude reads the transcript and scorecard and writes feedback pinned to
     # moments. Then your follow-ups (meeting_followups.py): Claude lists what you agreed to do and adds each one to
     # Apple Reminders. Both take a few minutes, so they run on their own, one after the other, and a notification
     # says when each is ready.
-    settings = json.load(open(os.path.join(HERE, "settings.json")))
+    try:
+        settings = dict(json.load(open(os.path.join(HERE, "settings.json"))))
+    except (OSError, ValueError, TypeError):
+        settings = {}
     steps = []
-    if meta.get("local_only"):                                # "Keep this call on my Mac": nothing goes to Claude
+    if keep_local:                                            # nothing goes to Claude
         settings = {"call_reviews": False, "follow_ups": False}
+    if side != "both":                                        # no listening grade from half a conversation
+        settings["call_reviews"] = False
+    if side == "them":                                        # your promises weren't heard
+        settings["follow_ups"] = False
     if settings.get("call_reviews", True):
         steps.append('"$0" "$1" "$3" --notify > "$3/review.log" 2>&1')
     if settings.get("follow_ups", True):

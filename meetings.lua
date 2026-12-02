@@ -523,7 +523,11 @@ M.selfCheck = function(folder) selfCheck(folder) end
 -- A goal for a call that's already happened: saved in meeting.json, then the review is redone against it.
 function M.goalFor(folder)
   local path = folder .. "/meeting.json"
-  local meta = hs.json.read(path) or {}
+  local meta = hs.json.read(path)
+  if not meta then        -- unreadable: rewriting it would lose "Keep this call on my Mac", so leave it be
+    hs.alert.show("Couldn't read this call's details (meeting.json), so its goal can't be changed.", 5)
+    return
+  end
   goalPanel("What did you want from this call? The review will be redone against it (about a minute).", meta.goal,
     function(text)
       meta.goal = text

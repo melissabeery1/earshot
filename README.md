@@ -113,7 +113,7 @@ Claude installs everything and walks you through the few switches only you can f
 - When a call app starts using the microphone, a small panel asks "Record this meeting?". Your goal is already in it if you prepped the call, and you can type one if you didn't.
 - It records **two tracks on one clock**: your microphone, and what the Mac plays (the other people). The transcript says who said what because the two sides never mix.
 - It stops when you click. If nobody talks on either side for 10 minutes, a panel counts down two minutes with a **Keep recording** button, so a silent stretch or a break never ends it by surprise. Tick **Webinar or long break** and it only stops when you say so.
-- After the call it checks that both sides were really recorded. If one side or both are missing, it tells you, and says which permission to check.
+- After the call it checks that both sides were really recorded. If one side or both are missing, it tells you, says which permission to check, and skips the listening grade, since half a conversation can't be graded fairly.
 - Every recording gets its own folder, even two calls in the same minute.
 - **Webinars and livestreams** never use your mic, so nothing would notice them. Instead, at a calendar event's start time, the same panel offers to record once. It counts timed events of up to four hours, plus any event you prepped. It leaves out all-day events, daily repeats, flights and anything on a calendar named Family.
 - Transcription runs on your Mac with Whisper. If you're on speakers, the other side's voices are taken out of your track.
