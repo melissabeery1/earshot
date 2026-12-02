@@ -29,7 +29,7 @@ And it remembers. It tracks what keeps coming up, picks the one habit to work on
 
 **Your voice stays on your Mac. The coaching is your call, every call.**
 
-![Earshot during a call: the card with your goal and questions at the edge of the screen, the pitch timer at the top](docs/hero.gif)
+![A made-up sample call: Melissa answers a question while the pitch timer counts down, then asks the questions on her card beside the call](docs/hero.gif)
 
 - **Before the call:** your goal, an opener and questions to ask, drawn from what you're working on and any past call with the same people.
 - **During the call:** your plan on a card beside the call, and a countdown that tells you when an answer is running long.
@@ -70,6 +70,8 @@ Claude installs everything and walks you through the few switches only you can f
 
 **Built by [Melissa Beery](https://melissabeery.com) in three weeks, with Claude.** 20+ years in animation and VFX at DreamWorks, Marvel and Netflix, and a producer since 2017. She was paying $30 a month for a dictation app and an AI notetaker. She built Earshot to replace both, and it does more than either. [How it was built](BUILDING.md) shows how she tested and tuned it on real calls.
 
+**More from Melissa:** [melissabeery.com](https://melissabeery.com) · [her Substack](https://melissaibeery.substack.com)
+
 <br clear="left">
 
 ## What's new
@@ -96,13 +98,13 @@ Claude installs everything and walks you through the few switches only you can f
 - [Why switch](#why-switch)
 - [What's new](#whats-new)
 - [What it does](#what-it-does)
+- [Make it yours: your own menu bar icon](#make-it-yours-your-own-menu-bar-icon)
 - [The research behind the grade](#the-research-behind-the-grade)
 - [Privacy: what stays on your Mac](#privacy-what-stays-on-your-mac)
 - [Before you record anyone](#before-you-record-anyone)
 - [Install](#install)
 - [Using it day to day](#using-it-day-to-day)
 - [How it works](#how-it-works)
-- [Make it yours: your own menu bar icon](#make-it-yours-your-own-menu-bar-icon)
 - [Troubleshooting](#troubleshooting)
 - [How it was built](#how-it-was-built)
 - [Going fully local](#going-fully-local)
@@ -190,6 +192,43 @@ Claude installs everything and walks you through the few switches only you can f
 - **Your word list:** names Whisper gets wrong, spelled right from then on. Highlight a wrong word, then choose "Add the highlighted word" from the menu.
 - **History:** every dictation is saved on your Mac. Control-Option-H searches it and pastes one again.
 - About 1.5 seconds from letting go to text, on an Apple Silicon Mac. It always listens through the Mac's built-in microphone, even with Bluetooth headphones on.
+
+## Make it yours: your own menu bar icon
+
+The menu bar icon keeps its colours. Most menu bar icons are "template" images, which macOS turns black and white to match the bar. This one isn't: the code calls `setIcon(img, false)`, and `false` tells macOS to show the picture as it is. So your icon can be any colour, or your own face.
+
+There are three icons, in `icons/`:
+
+| File | When it shows |
+|---|---|
+| `idle.png` | Most of the time. It's also the picture on review notifications |
+| `listening.png` | While you dictate. The idle icon with a coloured ring |
+| `recording.png` | While a call is recording. A dark ring and a red dot |
+
+**Make all three in one line** with `make_icons.py` (it needs Pillow: `.venv/bin/pip install pillow`):
+
+```bash
+# a disc in your colours
+.venv/bin/python make_icons.py --color "#1B4F8F" --mark "#FFFFFF" --ring "#7FB8F0"
+
+# your photo, cropped to a circle
+.venv/bin/python make_icons.py --photo ~/Pictures/me.jpg
+
+# your photo in shades of one colour, which reads better at this size
+.venv/bin/python make_icons.py --photo ~/Pictures/me.jpg --tint "#F4C6D6" --ring "#E57BA6"
+```
+
+Then choose **Restart dictation** in the menu.
+
+| Option | What it sets |
+|---|---|
+| `--color`, `--mark` | The disc and its sound waves, when there's no photo |
+| `--photo` | A photo to use instead, cropped from just above the middle so a face sits well |
+| `--tint` | Turns the photo into shades of one colour |
+| `--ring` | The ring while you dictate |
+| `--rec-ring`, `--dot` | The ring and dot while a call records |
+
+**Drawing your own by hand** works too. Make three PNGs, 104 pixels square, with a transparent background, and keep the important part inside the middle 76 pixels so the ring and dot have room. The menu bar shows them at 26 points, which is why 104 pixels stays sharp on a Retina screen. Keep shapes bold: fine detail disappears at that size. Your icons are yours, so if you'd rather not share your face, add `icons/` to `.gitignore` in your copy.
 
 ## The research behind the grade
 
@@ -353,43 +392,6 @@ In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your
 ## How it works
 
 The diagram of every part, what each file does, the settings you can tune, and how to test it all without a live call are in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
-
-## Make it yours: your own menu bar icon
-
-The menu bar icon keeps its colours. Most menu bar icons are "template" images, which macOS turns black and white to match the bar. This one isn't: the code calls `setIcon(img, false)`, and `false` tells macOS to show the picture as it is. So your icon can be any colour, or your own face.
-
-There are three icons, in `icons/`:
-
-| File | When it shows |
-|---|---|
-| `idle.png` | Most of the time. It's also the picture on review notifications |
-| `listening.png` | While you dictate. The idle icon with a coloured ring |
-| `recording.png` | While a call is recording. A dark ring and a red dot |
-
-**Make all three in one line** with `make_icons.py` (it needs Pillow: `.venv/bin/pip install pillow`):
-
-```bash
-# a disc in your colours
-.venv/bin/python make_icons.py --color "#1B4F8F" --mark "#FFFFFF" --ring "#7FB8F0"
-
-# your photo, cropped to a circle
-.venv/bin/python make_icons.py --photo ~/Pictures/me.jpg
-
-# your photo in shades of one colour, which reads better at this size
-.venv/bin/python make_icons.py --photo ~/Pictures/me.jpg --tint "#F4C6D6" --ring "#E57BA6"
-```
-
-Then choose **Restart dictation** in the menu.
-
-| Option | What it sets |
-|---|---|
-| `--color`, `--mark` | The disc and its sound waves, when there's no photo |
-| `--photo` | A photo to use instead, cropped from just above the middle so a face sits well |
-| `--tint` | Turns the photo into shades of one colour |
-| `--ring` | The ring while you dictate |
-| `--rec-ring`, `--dot` | The ring and dot while a call records |
-
-**Drawing your own by hand** works too. Make three PNGs, 104 pixels square, with a transparent background, and keep the important part inside the middle 76 pixels so the ring and dot have room. The menu bar shows them at 26 points, which is why 104 pixels stays sharp on a Retina screen. Keep shapes bold: fine detail disappears at that size. Your icons are yours, so if you'd rather not share your face, add `icons/` to `.gitignore` in your copy.
 
 ## Troubleshooting
 
