@@ -1,12 +1,33 @@
-<img src="docs/banner.png" alt="Earshot: a personal coach for your calls, built on published research. Free, open source, and your voice never leaves your Mac." width="100%">
+<img src="docs/banner.png" alt="Earshot: a free alternative to Wispr Flow, and a personal coach for your calls. Open source, and your voice never leaves your Mac." width="100%">
 
 ![macOS 15+ on Apple Silicon](https://img.shields.io/badge/macOS_15+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-2B1626) ![Set up by Claude in one sentence](https://img.shields.io/badge/set_up-in_one_sentence-16653F)
 
-**A personal coach for every call you take. Built on published research. Free, and your voice never leaves your Mac.**
+**A free alternative to Wispr Flow, and a personal coach for every call you take.**
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Talk instead of typing
+
+Hold Fn, talk, let go. Your words appear wherever you're typing, about a second and a half later, in any app. Ums and uhs come out, "comma" becomes a comma, the names you add are spelled right, and every dictation is saved and searchable.
+
+Double-tap Fn to talk hands-free. Say "my website" and your saved link is typed for you.
+
+Wispr Flow costs $12 to $15 a month and turns your voice into text in the cloud. Earshot does it on your Mac, for free.
+
+</td>
+<td width="50%" valign="top">
+
+### Get better at every call
 
 Earshot records your calls and coaches you on them. After each one you get a grade on how well you listened, using measures from published research: how much you talked, the follow-up questions you asked, whether you showed people you understood them. Every point is tied to the moment it happened, with a play button and the exact words to try next time.
 
-And it remembers. Across your calls it tracks what keeps coming up and what's getting better, picks the one habit to work on next, and puts it on a card beside your next call.
+And it remembers. It tracks what keeps coming up, picks the one habit to work on next, and puts it on a card beside your next call.
+
+</td>
+</tr>
+</table>
 
 **Your voice stays on your Mac. The coaching is your call, every call.**
 
@@ -15,7 +36,6 @@ And it remembers. Across your calls it tracks what keeps coming up and what's ge
 - **Before the call:** your goal, an opener and questions to ask, drawn from what you're working on and any past call with the same people.
 - **During the call:** your plan on a card beside the call, and a countdown that tells you when an answer is running long.
 - **After the call:** the transcript, your grade, three things that worked and three to change, the follow-up questions you missed, and what you promised, already in Apple Reminders.
-- **All day:** hold Fn and talk, and your words appear wherever you're typing.
 
 Cloud notetakers send your voice to their servers. Earshot records, transcribes and measures every call on your Mac. Only the transcript's text goes to Claude for the review, on your own Claude plan, and any call can stay off it.
 
@@ -33,10 +53,10 @@ Claude installs everything and walks you through the few switches only you can f
 
 ## Why switch
 
-| | Cloud dictation apps | Cloud AI notetakers | Earshot |
+| | Wispr Flow | Cloud AI notetakers | Earshot |
 |---|:---:|:---:|:---:|
 | Your voice goes to someone else's servers | Yes | Yes | **Never** |
-| What it costs | About $12 to $15 a month | About $8 to $18 a month | **Free and open source** |
+| What it costs | $12 to $15 a month | About $8 to $18 a month | **Free and open source** |
 | Type by voice in any app | Yes | No | **Yes** |
 | A transcript of every call | No | Yes | **Yes** |
 | A bot joins your call | No | Often | **Never** |
@@ -46,7 +66,7 @@ Claude installs everything and walks you through the few switches only you can f
 | A live countdown that keeps your answers under a minute | No | No | **Yes** |
 | Your promises in Apple Reminders | No | Some | **Automatic** |
 
-*Prices are the paid plans of popular apps in each group, checked December 2026. Their free tiers come with limits. Earshot's call review runs on your own Claude plan, with no extra bill. Everything else runs on your Mac.*
+*Wispr Flow's price is its Pro plan, paid yearly or monthly. Notetaker prices are the paid plans of popular apps. Both checked December 2026. Their free tiers come with limits. Earshot's call review runs on your own Claude plan, with no extra bill. Everything else runs on your Mac.*
 
 <img src="docs/melissa.png" alt="Melissa Beery" width="132" align="left">
 
