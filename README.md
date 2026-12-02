@@ -4,7 +4,7 @@
 
 **Free. Private. Your voice never leaves your Mac.**
 
-The cloud dictation apps every AI acolyte touts send your voice to their servers to turn it into text. That doesn't happen here. Earshot does it on your Mac, and then it does something they don't. It tells you how you came across on your calls, and it remembers what you promised.
+Earshot tells you how you came across on your calls, and it remembers what you promised. Cloud dictation apps send your voice to their servers to turn it into text. That doesn't happen here. Earshot does it on your Mac.
 
 **Your voice stays on your Mac. The coaching is your call, every call.**
 
