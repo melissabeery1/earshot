@@ -35,6 +35,19 @@ CLAUDE = os.path.expanduser("~/.local/bin/claude")
 # other was signed out, so reviews kept failing. Nothing here prints or logs the token.
 TOKEN_FILE = os.path.expanduser("~/.config/call-review/claude-token")
 
+EMAIL = re.compile(r"[(<]?[\w.+-]+@[\w-]+(\.[\w-]+)+[)>]?")
+
+
+def names_only(people):
+    """A guest list with every email address taken out, for anything sent to Claude. A guest known only by their
+    email is left out. Matching past calls by email still happens, on this Mac."""
+    out = []
+    for p in people or []:
+        name = EMAIL.sub("", str(p)).strip(" ,;")
+        if name:
+            out.append(name)
+    return out
+
 
 # Only what the review needs: no connected apps (MCP servers), no skills, run from an empty folder so no project
 # notes load. With your full setup, a one-line request was ~260,000 tokens and was refused as too long.

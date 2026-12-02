@@ -10,6 +10,6 @@
   <key>CFBundleVersion</key><string>1</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
-  <key>NSCalendarsFullAccessUsageDescription</key><string>Reads your upcoming meetings so you can add a goal and prep notes before each call. Everything stays on this Mac.</string>
-  <key>NSCalendarsUsageDescription</key><string>Reads your upcoming meetings so you can add a goal and prep notes before each call. Everything stays on this Mac.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Reads your upcoming meetings so you can add a goal and prep notes before each call. Calendar details stay on this Mac, except when you press Get ideas, which sends that call's title, guest names and your notes to Claude.</string>
+  <key>NSCalendarsUsageDescription</key><string>Reads your upcoming meetings so you can add a goal and prep notes before each call. Calendar details stay on this Mac, except when you press Get ideas, which sends that call's title, guest names and your notes to Claude.</string>
 </dict></plist>

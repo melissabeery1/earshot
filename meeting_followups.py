@@ -21,7 +21,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, claude_env, lean_dir   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, claude_env, lean_dir, names_only   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
     "items": {"type": "array", "maxItems": 5, "items": {"type": "object", "properties": {
@@ -85,7 +85,7 @@ def ask_claude(folder, meta, day):
         'Be strict: a vague "let\'s stay in touch" is not one. At most 5. An empty list is a fine answer.',
         "Plain words, no em dashes.",
         "",
-        "Calendar names for the other people: " + (", ".join(map(str, meta.get("people") or [])) or "none") + ".",
+        "Calendar names for the other people: " + (", ".join(names_only(meta.get("people"))) or "none") + ".",
         *(["This call was long, so the middle of the transcript is left out (marked where it was cut). You have the "
            "start and the end, which runs to the last thing said. List follow-ups from what you have."] if shortened else []),
         "",

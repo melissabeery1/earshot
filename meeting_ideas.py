@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, claude_env, lean_dir   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, claude_env, lean_dir, names_only   # noqa: E402
 from meeting_history import MEET   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
@@ -71,7 +71,7 @@ def main():
         "to ask, a natural opener, and the one habit of theirs to watch on this call, taken from their learnings. "
         "Fit everything to what this call is about and what they want from it. Concrete and specific to this call, "
         "not generic advice. Plain words, short sentences, no em dashes, no flattery. Speak to them as 'you'.\n\n"
-        "THE CALL\n" + json.dumps(call, indent=1, ensure_ascii=False) + "\n\n"
+        "THE CALL\n" + json.dumps(dict(call, people=names_only(call.get("people"))), indent=1, ensure_ascii=False) + "\n\n"
         "THEIR LEARNINGS ACROSS PAST CALLS\n" + learnings + "\n\n"
         + ("PAST CALLS WITH THESE PEOPLE\n" + "\n\n---\n\n".join(before) if before else "No past reviewed call with these people.")
     )

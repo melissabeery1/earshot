@@ -199,6 +199,7 @@ Links:
 - **Meeting audio is deleted after 30 days.** Transcripts and reviews stay, as plain files in one folder. Only Earshot's own audio files, in folders Earshot made, are ever deleted, so pointing it at a folder that already has other recordings is safe.
 - **Your calendar is read only on your Mac**, by a small helper app. It reads titles, times, guest names and video links for the next two weeks, and it never writes to your calendar.
 - **Keep any call entirely on your Mac.** Tick **Keep this call on my Mac** on the Record panel and nothing from that call goes to Claude: no review, no follow-ups. You still get the transcript and the scorecard.
+- **Get ideas sends one upcoming call to Claude:** its title and description, your guests' names (never their email addresses), your goal and prep notes, and your learnings from past calls. Only when you press it.
 - **The Claude steps use the cloud: the call review, Get ideas and your follow-ups.** Text only, never audio, goes to Claude through the Claude Code command line, on your own Claude subscription. There's no API key and no extra bill. A review uses roughly 20,000 to 40,000 tokens of your plan. Follow-ups use less, as they read the transcript alone.
 - **Follow-ups go to Apple Reminders on your Mac,** and from there to wherever your Reminders sync (iCloud, if you use it).
 - **Your self-ratings are never sent,** so the review grades you independently.
