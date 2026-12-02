@@ -21,7 +21,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, lean_dir, names_only   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, kept_local, lean_dir, names_only   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
     "items": {"type": "array", "maxItems": 5, "items": {"type": "object", "properties": {
@@ -73,8 +73,11 @@ def shorten(text):
     return head + "\n\n[... the middle of the call is left out here ...]\n\n" + tail.lstrip(), True
 
 
-def ask_claude(folder, meta, day):
+def ask_claude(folder, meta, day, send=False):
     """Your follow-ups from the call, and whether the transcript had to be shortened to fit."""
+    if kept_local(folder) and not send:
+        raise RuntimeError("This call was marked Keep this call on my Mac, so it wasn't sent to Claude. To send it "
+                           "anyway, choose Find my follow-ups in Recent meetings.")
     transcript, shortened = shorten(open(os.path.join(folder, "transcript.md")).read())
     what = meta.get("event") or meta.get("goal") or "a call"
     prompt = "\n".join([
@@ -130,7 +133,7 @@ def save(folder, list_name, items, heading, shortened=False):
             for x in items) or "None this time.\n"))
 
 
-def main(folder, dry=False, again=False):
+def main(folder, dry=False, again=False, send=False):
     """Run again on a call and only the follow-ups that didn't reach Reminders are tried again. With --again, Claude
     reads the call afresh and only follow-ups not already listed are added, so nothing is ever added twice."""
     folder = os.path.abspath(folder)
@@ -152,7 +155,7 @@ def main(folder, dry=False, again=False):
     shortened = bool((saved or {}).get("shortened"))
     if saved is None or again or dry:
         have = {x["title"].strip().lower() for x in items}
-        found, shortened = ask_claude(folder, meta, started.strftime("%Y-%m-%d"))
+        found, shortened = ask_claude(folder, meta, started.strftime("%Y-%m-%d"), send)
         items += [x for x in found if x["title"].strip().lower() not in have]
     elif all(x.get("in_reminders") for x in items):
         return                                                   # already read, and all of them are in Reminders
@@ -188,12 +191,12 @@ def main(folder, dry=False, again=False):
                         "-e", "end run", msg], capture_output=True)
 
 
-def run(folder, dry=False, again=False):
+def run(folder, dry=False, again=False, send=False):
     """main(), but any failure leaves followups-problem.txt with a plain reason, which Hammerspoon turns into a
     "Follow-ups couldn't run" notification. A run that works clears it."""
     problem = os.path.join(os.path.abspath(folder), "followups-problem.txt")
     try:
-        main(folder, dry, again)
+        main(folder, dry, again, send)
     except BaseException as err:
         if isinstance(err, KeyboardInterrupt) or (isinstance(err, SystemExit) and not err.code):
             raise
@@ -218,4 +221,4 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     if not settings().get("follow_ups", True) and "--dry" not in sys.argv:
         sys.exit(0)
-    run(sys.argv[1], "--dry" in sys.argv, "--again" in sys.argv)
+    run(sys.argv[1], "--dry" in sys.argv, "--again" in sys.argv, "--send" in sys.argv)

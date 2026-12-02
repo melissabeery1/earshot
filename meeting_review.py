@@ -41,6 +41,19 @@ def find_claude():
 
 
 CLAUDE = find_claude() or "claude"           # one place; the other scripts import it
+KEPT_LOCAL = ("This call was marked Keep this call on my Mac, so it wasn't sent to Claude. To send it anyway, choose "
+              "Make the call review in Recent meetings.")
+
+
+def kept_local(folder):
+    """True when the call was marked "Keep this call on my Mac". Checked right before anything about that call is
+    sent to Claude, so no script, run by hand or by another, can send it by accident."""
+    try:
+        return bool(json.load(open(os.path.join(folder, "meeting.json"))).get("local_only"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 NO_CLAUDE = ("Claude Code isn't installed, and the review, follow-ups and Get ideas need it. Install it from "
              "https://claude.com/claude-code, then try again.")
 # the review's own long-lived sign-in (made with `claude setup-token`, saved by you, readable only by
@@ -181,7 +194,9 @@ TRANSCRIPT (transcript.md):
 """
 
 
-def ask_claude(folder):
+def ask_claude(folder, send=False):
+    if kept_local(folder) and not send:
+        raise SystemExit(KEPT_LOCAL)
     transcript = open(os.path.join(folder, "transcript.md")).read()
     coach_path = os.path.join(folder, "coach.md")
     coach = open(coach_path).read() if os.path.exists(coach_path) else "(none)"
@@ -827,10 +842,10 @@ def why(err):
     return f"The review hit an unexpected problem ({type(err).__name__}: {str(err)[:200]})."
 
 
-def main(folder, page_only=False, tell=False):
+def main(folder, page_only=False, tell=False, send=False):
     problem = os.path.join(folder, "review-problem.txt")
     try:
-        review = json.load(open(os.path.join(folder, "review.json"))) if page_only else ask_claude(folder)
+        review = json.load(open(os.path.join(folder, "review.json"))) if page_only else ask_claude(folder, send)
         mix_audio(folder)
         path = write_page(folder, review)
     except BaseException as err:            # every failure leaves a reason; Hammerspoon turns it into a notification
@@ -853,4 +868,4 @@ def main(folder, page_only=False, tell=False):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], "--page" in sys.argv, "--notify" in sys.argv)
+    main(sys.argv[1], "--page" in sys.argv, "--notify" in sys.argv, "--send" in sys.argv)

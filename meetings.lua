@@ -756,7 +756,10 @@ local function recent()
         or { title = ((hs.json.read(folder .. "/meeting.json") or {}).local_only
               and "Make the call review (sends the transcript to Claude)" or "Make the call review (a few minutes)"),
             fn = function()
-          hs.task.new(HERE .. "/.venv/bin/python", nil, { HERE .. "/meeting_review.py", folder, "--notify" }):start()
+          -- your deliberate choice to send a "Keep this call on my Mac" call anyway: --send
+          local args = { HERE .. "/meeting_review.py", folder, "--notify" }
+          if (hs.json.read(folder .. "/meeting.json") or {}).local_only then table.insert(args, "--send") end
+          hs.task.new(HERE .. "/.venv/bin/python", nil, args):start()
           hs.alert.show("Reviewing the call. A notification will say when it's ready.")
         end },
       -- your follow-ups (meeting_followups.py): found again, or retried if some didn't reach Reminders.
