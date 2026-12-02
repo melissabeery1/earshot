@@ -35,7 +35,7 @@ And it remembers. It tracks what keeps coming up, picks the one habit to work on
 - **During the call:** your plan on a card beside the call, and a countdown that tells you when an answer is running long.
 - **After the call:** the transcript, your grade, three things that worked and three to change, the follow-up questions you missed, and what you promised, already in Apple Reminders.
 
-Cloud notetakers send your voice to their servers. Earshot records, transcribes and measures every call on your Mac. Only the transcript's text goes to Claude for the review, on your own Claude plan, and any call can stay off it.
+Cloud notetakers send your voice to their servers. Earshot records, transcribes and measures every call on your Mac, and your audio stays there. If you use the Claude coaching, Earshot sends the transcript and supporting notes, on your own Claude plan. You can keep any call entirely local.
 
 ### Install it in one sentence
 
@@ -127,7 +127,7 @@ Claude installs everything and walks you through the few switches only you can f
 - When a call app starts using the microphone, a small panel asks "Record this meeting?". Your goal is already in it if you prepped the call, and you can type one if you didn't.
 - It records **two tracks on one clock**: your microphone, and what the Mac plays (the other people). The transcript says who said what because the two sides never mix.
 - It stops when you click. If nobody talks on either side for 10 minutes, a panel counts down two minutes with a **Keep recording** button, so a silent stretch or a break never ends it by surprise. Tick **Webinar or long break** and it only stops when you say so.
-- After the call it checks that both sides were really recorded. If one side or both are missing, it tells you, says which permission to check, and skips the listening grade, since half a conversation can't be graded fairly.
+- After the call it checks that both sides were really recorded. If one side or both are missing, it tells you, says which permission to check, and skips the listening grade, since half a conversation can't be graded fairly. Asking for a review later from the menu gives the same answer.
 - Every recording gets its own folder, even two calls in the same minute.
 - If Hammerspoon reloads or crashes mid-call, the recording isn't lost. Next time it starts, a notification offers to finish the transcript, and the call shows in Recent meetings as unfinished until you do.
 - **Webinars and livestreams** never use your mic, so nothing would notice them. Instead, at a calendar event's start time, the same panel offers to record once. It counts timed events of up to four hours, plus any event you prepped. It leaves out all-day events, daily repeats, flights and anything on a calendar named Family.
@@ -224,9 +224,9 @@ Links:
 - **The pitch timer's live copy of the call** is deleted when the call ends.
 - **Meeting audio is deleted after 30 days.** Transcripts and reviews stay, as plain files in one folder. Only Earshot's own audio files, in folders Earshot made, are ever deleted, so pointing it at a folder that already has other recordings is safe.
 - **Your calendar is read only on your Mac**, by a small helper app. It reads titles, times, guest names and video links for the next two weeks, and it never writes to your calendar.
-- **Keep any call entirely on your Mac.** Tick **Keep this call on my Mac** on the Record panel and nothing from that call goes to Claude: no review, no follow-ups. You still get the transcript and the scorecard.
+- **Keep any call entirely on your Mac.** Tick **Keep this call on my Mac** on the Record panel and nothing from that call goes to Claude: no review, no follow-ups. You still get the transcript and the scorecard. If Earshot can't find what you chose for a call, it keeps that call on your Mac and asks you before sending anything.
 - **Get ideas sends one upcoming call to Claude:** its title and description, your guests' names (never their email addresses), your goal and prep notes, and your learnings from past calls. Only when you press it.
-- **The Claude steps use the cloud: the call review, Get ideas and your follow-ups.** Text only, never audio, goes to Claude through the Claude Code command line, on your own Claude subscription. There's no API key and no extra bill. A review uses roughly 20,000 to 40,000 tokens of your plan. Follow-ups use less, as they read the transcript alone.
+- **The Claude steps use the cloud: the call review, Get ideas and your follow-ups.** Text only, never audio, goes to Claude through the Claude Code command line, on your own Claude subscription. The review gets the transcript, the scorecard, and your goal, prep notes and timed answers when there are any. There's no API key and no extra bill. A review uses roughly 20,000 to 40,000 tokens of your plan. Follow-ups use less, as they read the transcript alone.
 - **Follow-ups go to Apple Reminders on your Mac,** and from there to wherever your Reminders sync (iCloud, if you use it).
 - **Your self-ratings are never sent,** so the review grades you independently.
 - **The review's sign-in** is kept in a file only your account can read (`~/.config/call-review/claude-token`).
