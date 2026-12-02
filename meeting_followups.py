@@ -58,8 +58,24 @@ def settings():
         return {}
 
 
+LIMIT, HEAD, TAIL = 90000, 20000, 70000   # characters; about 90 minutes of talk fits whole
+
+
+def shorten(text):
+    """A transcript over the limit keeps its start and its end, where promises are usually made, and loses the
+    middle. Cut at paragraph breaks. Returns the text and whether anything was left out."""
+    if len(text) <= LIMIT:
+        return text, False
+    head_end = text.rfind("\n\n", 0, HEAD)
+    tail_start = text.find("\n\n", len(text) - TAIL)
+    head = text[:head_end if head_end > 0 else HEAD]
+    tail = text[tail_start if tail_start > 0 else len(text) - TAIL:]
+    return head + "\n\n[... the middle of the call is left out here ...]\n\n" + tail.lstrip(), True
+
+
 def ask_claude(folder, meta, day):
-    transcript = open(os.path.join(folder, "transcript.md")).read()[:90000]
+    """Your follow-ups from the call, and whether the transcript had to be shortened to fit."""
+    transcript, shortened = shorten(open(os.path.join(folder, "transcript.md")).read())
     what = meta.get("event") or meta.get("goal") or "a call"
     prompt = "\n".join([
         f'This is the transcript of a call the user recorded on {day} ({what}). "Me" is the user; "Them" is the other '
@@ -70,6 +86,8 @@ def ask_claude(folder, meta, day):
         "Plain words, no em dashes.",
         "",
         "Calendar names for the other people: " + (", ".join(map(str, meta.get("people") or [])) or "none") + ".",
+        *(["This call was long, so the middle of the transcript is left out (marked where it was cut). You have the "
+           "start and the end, which runs to the last thing said. List follow-ups from what you have."] if shortened else []),
         "",
         "TRANSCRIPT",
         transcript,
@@ -83,7 +101,7 @@ def ask_claude(folder, meta, day):
     out = json.loads(run.stdout or "{}").get("structured_output")
     if not isinstance(out, dict):
         raise RuntimeError("Claude didn't send follow-ups back. " + (run.stdout or run.stderr or "")[-300:].strip())
-    return [x for x in out.get("items") or [] if (x.get("title") or "").strip()][:5]
+    return [x for x in out.get("items") or [] if (x.get("title") or "").strip()][:5], shortened
 
 
 def add_reminder(list_name, title, note, due):
@@ -96,12 +114,16 @@ def add_reminder(list_name, title, note, due):
                    capture_output=True, timeout=60)
 
 
-def save(folder, list_name, items, heading):
+SHORT_NOTE = "The transcript was long, so the middle of the call wasn't read for follow-ups. The start and the end were."
+
+
+def save(folder, list_name, items, heading, shortened=False):
     """followups.json (each item says whether it reached Reminders) and followups.md beside the transcript."""
     with open(os.path.join(folder, "followups.json"), "w") as f:
-        json.dump({"read": datetime.now().isoformat(timespec="seconds"), "list": list_name, "items": items}, f, indent=1)
+        json.dump({"read": datetime.now().isoformat(timespec="seconds"), "list": list_name, "items": items,
+                   "shortened": shortened}, f, indent=1)
     with open(os.path.join(folder, "followups.md"), "w") as f:
-        f.write(f"# Your follow-ups from {heading}\n\n" + ("".join(
+        f.write(f"# Your follow-ups from {heading}\n\n" + (f"*{SHORT_NOTE}*\n\n" if shortened else "") + ("".join(
             f"- [ ] **{x['title'].strip()}**" + (f" (by {x['due']})" if x.get("due") else "") + f". {x.get('why', '').strip()}\n"
             for x in items) or "None this time.\n"))
 
@@ -125,10 +147,11 @@ def main(folder, dry=False, again=False):
     when = started.strftime("%a %-d %b %Y")
     list_name = (saved or {}).get("list") or settings().get("reminders_list") or "Earshot"
     items = list((saved or {}).get("items") or [])
+    shortened = bool((saved or {}).get("shortened"))
     if saved is None or again or dry:
         have = {x["title"].strip().lower() for x in items}
-        items += [x for x in ask_claude(folder, meta, started.strftime("%Y-%m-%d"))
-                  if x["title"].strip().lower() not in have]
+        found, shortened = ask_claude(folder, meta, started.strftime("%Y-%m-%d"))
+        items += [x for x in found if x["title"].strip().lower() not in have]
     elif all(x.get("in_reminders") for x in items):
         return                                                   # already read, and all of them are in Reminders
     added = missed = 0
@@ -147,16 +170,18 @@ def main(folder, dry=False, again=False):
             x["in_reminders"] = False
             missed += 1
             print("Couldn't add to Reminders:", x["title"], getattr(err, "stderr", "") or err, file=sys.stderr)
-        save(folder, list_name, items, f"{title}, {when}")                            # after each one, so a crash never doubles one up
+        save(folder, list_name, items, f"{title}, {when}", shortened)                            # after each one, so a crash never doubles one up
     if dry:
         print(f"{sum(not x.get('in_reminders') for x in items)} follow-up(s) to add. Nothing was added (--dry).")
+        if shortened:
+            print(SHORT_NOTE)
         return
-    save(folder, list_name, items, f"{title}, {when}")
+    save(folder, list_name, items, f"{title}, {when}", shortened)
     if added or missed:
         n = added + missed
         msg = (f"{n} follow-up{'s' if n > 1 else ''} from your call, in Reminders ({list_name})." if not missed else
                f"{added} of {n} follow-ups reached Reminders. The rest are in followups.md, and are tried again "
-               "next time follow-ups run on this call.")
+               "next time follow-ups run on this call.") + (" " + SHORT_NOTE if shortened else "")
         subprocess.run(["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Earshot"',
                         "-e", "end run", msg], capture_output=True)
 
