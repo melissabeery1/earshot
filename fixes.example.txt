@@ -1,0 +1,8 @@
+# Spelling fixes for meeting transcripts. One per line: what Whisper writes = what was meant.
+# Whole words only, any capitals. Lines that start with # are skipped.
+Cloud Code = Claude Code
+Clod Code = Claude Code
+cloud.com = claude.com
+Klaude = Claude
+Ear shot = Earshot
+Hammer spoon = Hammerspoon

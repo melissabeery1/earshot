@@ -1,15 +1,61 @@
 # Earshot
 
-*Working title. Dictation, a meeting recorder and a listening coach for your Mac. Free, and it runs on your own machine.*
+![macOS 14+ on Apple Silicon](https://img.shields.io/badge/macOS_14+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-2B1626) ![Your voice stays on your Mac](https://img.shields.io/badge/your_voice-stays_on_your_Mac-16653F)
 
-Hold the Fn key, talk, let go, and your words are typed wherever the cursor is. Record a call, and you get a transcript, a scorecard and a coaching review of how well you listened, with every moment that matters one click from playing back. During the call, a timer nudges you when someone asks "so what are you working on?" and you're about to talk for four minutes. Over time, one private page shows whether you're getting better.
+**Dictation, a meeting recorder and a listening coach for your Mac.**
 
-It started as a replacement for two paid apps, a dictation app and an AI meeting notetaker. It turned into something neither of them does: it tells you how you came across.
+**Free. Private. Your voice never leaves your Mac.**
 
-The whole thing was built in one long working session between a non-engineer and Claude, over about three weeks of daily use. The "How it was built" section is the honest version, including what broke.
+The cloud dictation apps every AI acolyte touts send your voice to their servers to turn it into text. That doesn't happen here. Earshot does it on your Mac, and then it does something they don't. It tells you how you came across on your calls, and it remembers what you promised.
+
+**Private by default. A coach by design.**
+
+![Earshot during a call: the card with your goal and questions at the edge of the screen, the pitch timer at the top](docs/hero.gif)
+
+Hold Fn and talk, and your words appear wherever you're typing. Record a call, and when it ends you get the transcript, a scorecard of how well you listened, and the things you said you'd do, already in Apple Reminders.
+
+**[Install it](#install)** · **[See everything it does](#what-it-does)** · **[Read how it was built](#how-it-was-built)**
+
+## Why switch
+
+| | Cloud dictation apps | Cloud AI notetakers | Earshot |
+|---|:---:|:---:|:---:|
+| Your voice goes to someone else's servers | Yes | Yes | **Never** |
+| What it costs | About $12 to $15 a month | About $8 to $18 a month | **Free and open source** |
+| Type by voice in any app | Yes | No | **Yes** |
+| A transcript of every call | No | Yes | **Yes** |
+| A bot joins your call | No | Often | **Never** |
+| A grade on how well you listened | No | No | **Yes, scored against published research** |
+| A live countdown that keeps your answers under a minute | No | No | **Yes** |
+| Your promises in Apple Reminders | No | Some | **Automatic** |
+
+*Prices are the paid plans of popular apps in each group, checked December 2026. Their free tiers come with limits. Earshot's call review runs on your own Claude plan, with no extra bill. Everything else runs on your Mac.*
+
+**Built in three weeks by a non-engineer and Claude.** It started as a swap for two subscriptions, a dictation app and an AI meeting notetaker, about $30 a month together. It outgrew both. [How it was built](#how-it-was-built) shows how it was tested and tuned on real calls.
+
+## What's new
+
+<table>
+<tr>
+<td width="320"><img src="docs/card.png" width="300" alt="The card beside a call"></td>
+<td><b>A card beside your call.</b> Your goal for the call, the habit you're working on, an opening line and the questions you meant to ask. Tick off each question as you ask it. The card goes away when the call does.</td>
+</tr>
+<tr>
+<td width="320"><img src="docs/follow-ups.png" width="300" alt="Follow-ups in Reminders"></td>
+<td><b>Your follow-ups, caught.</b> Claude reads the transcript and lists only what you agreed to do, then puts each one in Apple Reminders with the call's date. The other person's jobs stay theirs.</td>
+</tr>
+<tr>
+<td width="320"><img src="docs/webinar.png" width="300" alt="The Record panel at a webinar's start"></td>
+<td><b>Webinars count too.</b> At an event's start time Earshot offers to record, even if you never unmute. One tap, and you get the transcript and the review like any other call.</td>
+</tr>
+</table>
+
+*Every picture on this page comes from a made-up sample call. Nothing here is a real person's conversation.*
 
 ## Contents
 
+- [Why switch](#why-switch)
+- [What's new](#whats-new)
 - [What it does](#what-it-does)
 - [The research behind the grade](#the-research-behind-the-grade)
 - [Privacy: what stays on your Mac](#privacy-what-stays-on-your-mac)
@@ -22,12 +68,14 @@ The whole thing was built in one long working session between a non-engineer and
 - [Troubleshooting](#troubleshooting)
 - [How it was built](#how-it-was-built)
 - [Going fully local](#going-fully-local)
-- [Known limits](#known-limits)
+- [Good to know](#good-to-know)
 - [Credits and licence](#credits-and-licence)
 
 ## What it does
 
 ### Dictation (hold Fn and talk)
+
+**Talk instead of typing, in any app. Your words land about 1.5 seconds after you let go.**
 
 - Hold **Fn**, speak, let go. The text is pasted at your cursor and your clipboard is put back.
 - **Double-tap Fn** for hands-free mode. Tap once more to finish, or press Escape to throw it away. It stops by itself after five minutes.
@@ -39,6 +87,8 @@ The whole thing was built in one long working session between a non-engineer and
 
 ### Prep before the call
 
+**Walk in knowing what you want from the call.**
+
 - Your next two weeks of calendar events show in the menu. Click one to write what you want from the call, plus prep notes: questions to ask, things to mention.
 - When a call is booked, a notification invites you to prep it. An hour before a prepped call, you're reminded of your goal.
 - **Get ideas.** Say what the call is about and press Get ideas. In about 15 seconds Claude suggests an opener, things to touch on, questions to ask and the habit of yours to watch, based on your learnings and any past call with the same people. **Add** puts an idea in your prep notes.
@@ -46,19 +96,35 @@ The whole thing was built in one long working session between a non-engineer and
 
 ### Meeting recorder
 
+**Every call on record, and no bot joins it.** Earshot records on your Mac instead of sending a guest into the meeting. You still tell people you're recording: see [Before you record anyone](#before-you-record-anyone).
+
 - When a call app starts using the microphone, a small panel asks "Record this meeting?". Your goal is already in it if you prepped the call, and you can type one if you didn't.
 - It records **two tracks on one clock**: your microphone, and what the Mac plays (the other people). The transcript says who said what because the two sides never mix.
 - It stops when you click, or after four minutes of silence on the call.
+- **Webinars and livestreams** never use your mic, so nothing would notice them. Instead, at a calendar event's start time, the same panel offers to record once. It counts timed events of up to four hours, plus any event you prepped. It leaves out all-day events, daily repeats, flights and anything on a calendar named Family.
 - Transcription runs on your Mac with Whisper. If you're on speakers, the other side's voices are taken out of your track.
 
 ### The pitch timer (live, during calls)
+
+**Know when to stop talking.**
 
 - When the other person asks an open question ("What are you working on?", "Tell me about...", "How did that go?"), a countdown appears at the top of the screen, near your camera.
 - It starts when you start answering: one minute, amber with 15 seconds left, red at zero, then it counts how far over you went.
 - It stops when they take the floor or you pause, then flashes your time. Click it to hide it.
 - Yes/no and scheduling questions ("Can you hear me?", "Are you going to that?") are ignored.
 
+### The card beside your call
+
+**Your plan for the call, right where you can see it.**
+
+- When recording starts, a slim card opens at the right edge of the screen, under the menu bar and clear of the pitch timer.
+- It shows your goal for the call, the habit you're working on (the "Focus right now" line from your learnings), an opening line and up to five questions.
+- The opener and questions come from **Get ideas** in the prep panel. Save your prep after getting ideas and they go on the card. With only a goal, the card shows just that. With no prep and no goal, there's no card.
+- Click a question once you've asked it and it's crossed off. The card goes away when recording stops. Nothing on it is saved.
+
 ### After the call
+
+**Hang up. The debrief comes to you.**
 
 1. **A self-rating panel**, 20 seconds, before you see anything else. You rate your own listening on the same three parts the review uses, plus one thing you'd do differently. These ratings are never sent anywhere.
 2. **A transcript**, Me and Them, with timestamps.
@@ -74,18 +140,19 @@ The whole thing was built in one long working session between a non-engineer and
    - a play button on every moment, showing how long the clip is, with 1x to 2x speed
    - a sticky bar to jump between sections
 5. **A notification** when the review is ready, showing the grade and a one-line verdict.
+6. **Your follow-ups, in Apple Reminders.** After the review, Claude reads the transcript once and picks out only what you said you'd do, or were asked to do and agreed to. The other person's jobs, vague "let's stay in touch" lines and anything finished on the call are left out. Each one goes into a Reminders list called Earshot, with the call's title and date in the note, and a due date if a day was named. They're also saved as `followups.md` in the call's folder.
 
 ### All my calls
 
-One private page with every reviewed call: the latest grade, trend charts, and a summary of what keeps coming up across calls and what's getting better. A dashed line shows your self-ratings against the review's. A second tab, **The science**, explains every measure and links to the studies behind it.
+**Watch yourself get better.** One private page with every reviewed call: the latest grade, trend charts, and a summary of what keeps coming up across calls and what's getting better. A dashed line shows your self-ratings against the review's. A second tab, **The science**, explains every measure and links to the studies behind it.
 
 ### My learnings
 
-Every reviewed call also gets `learnings.md`: the one habit to work on with a line to practise, what worked, what to change with the words to try, the follow-up questions you could have asked, and the numbers. `Learnings.md` in the meetings folder pulls them together: your focus right now, what keeps coming up, what's getting better, the trend call by call, and a playbook of lines that worked and lines to try. Both rebuild after every review from the review itself, so they cost nothing extra. Download them from the review pages, open them from the menu, or hand them to Claude before a call.
+**Your coaching notes, in files you keep.** Every reviewed call also gets `learnings.md`: the one habit to work on with a line to practise, what worked, what to change with the words to try, the follow-up questions you could have asked, and the numbers. `Learnings.md` in the meetings folder pulls them together: your focus right now, what keeps coming up, what's getting better, the trend call by call, and a playbook of lines that worked and lines to try. Both rebuild after every review from the review itself, so they cost nothing extra. Download them from the review pages, open them from the menu, or hand them to Claude before a call.
 
 ## The research behind the grade
 
-The first version graded calls against a rubric we made up. That was replaced with measures that have published evidence behind them. The science tab says how strong each one is.
+Every measure in the grade comes from published research or large sets of recorded calls, and the table says how strong the evidence is for each. The science tab on your history page shows the same, with links to the studies.
 
 | Measure | Source | Evidence | How it's measured here |
 |---|---|---|---|
@@ -116,7 +183,8 @@ Links:
 - **The pitch timer's live copy of the call** is deleted when the call ends.
 - **Meeting audio is deleted after 30 days.** Transcripts and reviews stay, as plain files in one folder.
 - **Your calendar is read only on your Mac**, by a small helper app. It reads titles, times, guest names and video links for the next two weeks, and it never writes to your calendar.
-- **One step uses the cloud: the call review.** The transcript text, never the audio, goes to Claude through the Claude Code command line, on your own Claude subscription. There's no API key and no extra bill. A review uses roughly 20,000 to 40,000 tokens of your plan.
+- **The Claude steps use the cloud: the call review, Get ideas and your follow-ups.** Text only, never audio, goes to Claude through the Claude Code command line, on your own Claude subscription. There's no API key and no extra bill. A review uses roughly 20,000 to 40,000 tokens of your plan. Follow-ups use less, as they read the transcript alone.
+- **Follow-ups go to Apple Reminders on your Mac,** and from there to wherever your Reminders sync (iCloud, if you use it).
 - **Your self-ratings are never sent,** so the review grades you independently.
 - **The review's sign-in** is kept in a file only your account can read (`~/.config/call-review/claude-token`).
 - **Want it fully offline?** The review step can run on a local open model instead. See "Going fully local" below.
@@ -154,9 +222,9 @@ This tool records other people. Recording laws differ by country and by state, a
 
 2. **Get the models.** `models/README.md` has the three commands: two downloads (the Whisper model, 574 MB, and the Silero voice detector, 1 MB) and one line that makes the warm-up clip with your Mac's own voice.
 
-3. **Check `settings.json`.** It says where your meetings are kept (`~/Earshot Meetings` unless you change it), the answer target for the pitch timer (60 seconds), and whether the pitch timer and call reviews are on. The code finds its own folder, so you can clone it anywhere.
+3. **Check `settings.json`.** It says where your meetings are kept (`~/Earshot Meetings` unless you change it), the answer target for the pitch timer (60 seconds), and which parts are on. The pitch timer, call reviews, the card, the webinar offer and follow-ups are all on until you set one to `false`. The code finds its own folder, so you can clone it anywhere.
 
-4. **Your word list and snippets** are made from `words.example.txt` and `snippets.example.txt` the first time it runs. Edit them from the menu afterwards. They stay out of git.
+4. **Your word list, snippets and spelling fixes** are made from `words.example.txt`, `snippets.example.txt` and `fixes.example.txt` the first time it runs. Edit them from the menu afterwards. They stay out of git.
 
 5. **Load it in Hammerspoon.** Add these lines to `~/.hammerspoon/init.lua`, then choose Reload Config:
 
@@ -182,6 +250,7 @@ This tool records other people. Recording laws differ by country and by state, a
    | Microphone | Dictation and your side of calls | Asked on first use |
    | Screen & System Audio Recording | The other side of calls | Privacy & Security › Screen & System Audio Recording › Hammerspoon |
    | Calendars | Prep before calls | Asked by Meeting Prep on first run |
+   | Automation › Reminders | Adding your follow-ups | Asked the first time follow-ups are added ("Hammerspoon wants to control Reminders") |
 
 8. **If your meetings live in Google Calendar,** add the account under System Settings › Internet Accounts and switch on Calendars only.
 
@@ -193,7 +262,7 @@ Everything lives in the menu bar icon.
 |---|---|
 | Search what I've dictated (Control-Option-H) | Find any past dictation and paste it again |
 | Add the highlighted word to my word list | Teach it a name it keeps getting wrong |
-| Edit my word list / Edit my snippets | Open the files |
+| Edit my word list / Edit my snippets / Edit my transcript spelling fixes | Open the files |
 | Record a meeting now | Start recording without waiting for a call app |
 | Set this call's goal | While recording, add or change the goal |
 | Pitch timer during calls: on/off | Switch the live timer |
@@ -203,6 +272,8 @@ Everything lives in the menu bar icon.
 | My learnings, across all calls | Learnings.md |
 | Restart dictation | Reload everything |
 
+While you record, the card sits at the right edge of the screen. Click Hide, or its red button, to put it away. A few minutes after a call, a notification says how many follow-ups went into Reminders.
+
 ### What each call's folder contains
 
 Every call gets a folder like `2026-01-15 1000 Call/` in your meetings folder (`~/Earshot Meetings` by default).
@@ -211,13 +282,14 @@ Every call gets a folder like `2026-01-15 1000 Call/` in your meetings folder (`
 |---|---|
 | `meeting.json` | When it started, the call app, your goal and prep notes, the calendar event and guests |
 | `me.wav`, `them.wav`, `me_clean.wav`, `call.m4a` | The audio (deleted after 30 days) |
-| `transcript.md` | Me and Them, with timestamps |
+| `transcript.md` | Me and Them in paragraphs of about a minute, with timestamps, titled with the calendar event |
 | `turns.json`, `me.json`, `them.json` | The transcript with exact timings, used for the scorecard and the clips |
 | `coach.md`, `coach.json` | The scorecard |
 | `selfcheck.json` | Your own ratings |
 | `pitches.json` | Each open question and how long your answer took |
 | `review.json`, `review.html` | Claude's review, and the page made from it |
 | `learnings.md` | The review as markdown |
+| `followups.json`, `followups.md` | Your follow-ups from the call. `followups.json` also marks the call as read, so it's never read twice |
 
 In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your learnings across calls), `patterns.json` (what keeps coming up), `prep.json` (your goals and notes before calls) and `upcoming-calendar.json` (the next two weeks).
 
@@ -239,7 +311,13 @@ In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your
                                                       ▼
                                                       meeting_review.py: claude -p with a JSON schema, review.html
                                                       ▼
+                                                      meeting_followups.py: claude -p, then Reminders
+                                                      ▼
                                                       meeting_history.py: calls.html, patterns across calls
+
+ Recording starts ──► the card (goal, focus, opener, questions from Get ideas) ──► goes away when recording stops
+
+ Event start time, mic off ──► record panel offered once (webinars and livestreams)
 ```
 
 ### The pieces
@@ -247,7 +325,7 @@ In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your
 | File | What it does |
 |---|---|
 | `dictation.lua` | The Fn key, the speech server, the tidy step, snippets, history and the menu bar icon |
-| `meetings.lua` | The record, prep and self-rating panels, the calendar refresh, review notifications, the meetings menu |
+| `meetings.lua` | The record, prep and self-rating panels, the card beside a call, the webinar offer, the calendar refresh, review notifications, the meetings menu |
 | `pitch.lua` | The live pitch timer: spots open questions on the other side and runs the one-minute countdown |
 | `dictrec/dictrec.swift` | The dictation recorder. It always uses the built-in mic, starts in about 0.1 seconds and keeps recording 0.3 seconds after you let go |
 | `meetcap/meetcap.swift` | Records both sides of a call on one clock with ScreenCaptureKit. Reports both sides' loudness five times a second and keeps a live copy of their side for the pitch timer |
@@ -255,13 +333,15 @@ In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your
 | `meeting_finish.py` | Echo removal, transcription, and merging the two sides into `transcript.md` |
 | `meeting_coach.py` | The scorecard: talk time, monologues, overlaps and pauses from the sound, questions from the words |
 | `meeting_review.py` | Asks Claude for the review as structured JSON, then builds the review page with timed clips |
+| `meeting_followups.py` | Asks Claude for your own follow-ups from a call and adds each one to Apple Reminders |
+| `meeting_ideas.py` | Get ideas: an opener, things to touch on, questions and the habit to watch, for the prep panel and the card |
 | `meeting_history.py` | Builds the All my calls page and asks Claude what keeps coming up across calls |
 | `save-review-token.sh` | Gives the review its own long-lived Claude sign-in |
 | `pitch_replay.py` | Replays part of a recorded call in real time, to test the pitch timer |
-| `settings.json` | Where meetings are kept, the answer target, and whether the pitch timer and reviews are on |
+| `settings.json` | Where meetings are kept, the answer target, and which parts are on |
 | `icons/` | The menu bar icons: idle, listening, and recording a call |
 | `make_icons.py` | Makes your own icons, in your colours or from your photo |
-| `words.example.txt`, `snippets.example.txt` | Starting points for your word list and snippets |
+| `words.example.txt`, `snippets.example.txt`, `fixes.example.txt` | Starting points for your word list, snippets and spelling fixes |
 | `models/` | The speech models and the warm-up clip (see `models/README.md`) |
 
 ### Things you can tune
@@ -270,6 +350,8 @@ In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your
 |---|---|
 | `settings.json`: `answer_seconds` | The pitch timer's target (60) |
 | `settings.json`: `pitch_timer`, `call_reviews` | Turn the live timer or the Claude review off |
+| `settings.json`: `call_card`, `webinar_offer`, `follow_ups` | Turn the card, the webinar offer or the follow-ups off |
+| `settings.json`: `reminders_list` | The Reminders list follow-ups go into ("Earshot") |
 | `settings.json`: `meetings_folder` | Where calls, reviews and the history page are kept |
 | `pitch.lua`: `THEM_ON`, `ME_ON` | How loud counts as talking on each side. Measured on a real call: 0.02 and 0.015 |
 | `pitch.lua`: `OPEN`, `CLOSED` | The phrases that make a question open, and the ones that rule it out |
@@ -330,6 +412,21 @@ Then choose **Restart dictation** in the menu.
   .venv/bin/python meeting_finish.py "<meeting folder>"
   ```
 
+- **Follow-ups from an existing call, without adding anything to Reminders:**
+
+  ```bash
+  .venv/bin/python meeting_followups.py "<meeting folder>" --dry
+  ```
+
+  Leave out `--dry` to add them. A call that's already been read is skipped, so add `--again` to read it once more.
+
+- **The card,** from the Hammerspoon console, with words of your own:
+
+  ```lua
+  meetings.showCard({ title = "Test call" }, { goal = "Try the card", card = { opener = "Hello!", questions = { "One?", "Two?" } } })
+  meetings.closeCard()
+  ```
+
 - **Just the review page, without asking Claude again:**
 
   ```bash
@@ -352,14 +449,19 @@ Then choose **Restart dictation** in the menu.
 | Upcoming calls is empty | Allow Calendars for Meeting Prep, and add your Google account under Internet Accounts |
 | The pitch timer never appears | Check it's on in the menu, and that the call is being recorded. Try the replay test above |
 | The pitch timer fires on the wrong questions | Edit `OPEN` and `CLOSED` in `pitch.lua` |
+| No card during a call | The card needs something to show: prep the call, or type a goal in the Record panel. Check `call_card` in `settings.json` |
+| The card has a goal but no questions | Press Get ideas in the prep panel, then Save. Ideas you don't save don't reach the card |
+| Asked to record an event that isn't a call | It's asked once per event, in its first three minutes. Turn it off with `"webinar_offer": false` |
+| Follow-ups never reach Reminders | Allow Hammerspoon to control Reminders (Privacy & Security › Automation). They're still in `followups.md` in the call's folder, and `followups.log` says what went wrong |
+| Follow-ups include the other person's jobs | Run it again with `--again` after checking the transcript's Me and Them are right. Echo on speakers can put their words in your track |
 
 ## How it was built
 
-This is the useful part if you want to build something like it. Every fix below came from a real failure on a real day.
+Earshot was tuned on real calls, every day, for three weeks. Each part below is something that was measured, and what changed because of it. Useful if you want to build something like it.
 
 ### 1. Start simple, then measure
 
-Version one was 300 lines of Lua: ffmpeg recorded while Fn was held, and a Whisper server turned the clip into text. It worked, badly. Usage dropped off within a week. Reading its own history file showed why:
+Version one was 300 lines of Lua: ffmpeg recorded while Fn was held, and a Whisper server turned the clip into text. Its own history file showed exactly what to fix:
 
 - **First words cut off:** "Side of this new script" instead of "Inside of this new script". Timing showed ffmpeg took half a second to start listening, and people start talking the moment they press the key.
 - **Last words cut off:** "Put this note into". Recording stopped the instant the key came up.
@@ -371,7 +473,7 @@ Version one was 300 lines of Lua: ffmpeg recorded while Fn was held, and a Whisp
 
 **Lesson:** keep a log of what the tool produced. The bugs were all sitting in plain sight in `history.txt`.
 
-### 2. Bluetooth headphones broke everything
+### 2. Built for Bluetooth headphones
 
 One morning dictation turned a normal sentence into "Nova's night was gone". The cause: wireless headphones had become the Mac's microphone. Their headset mic is narrow, muffled audio, and turning it on changes the audio format mid-stream, which crashed the recorder.
 
@@ -386,11 +488,19 @@ The same 30-minute call went through both tools, and the transcripts were compar
 - **This tool won on who said what,** because the two sides are separate recordings.
 - **The paid tool won on readability and names:** "Substack" came out as "sub stack" and "sub snack".
 
-Three Whisper settings closed most of the gap:
+Three Whisper settings made up most of the gap:
 
 - **`--carry-initial-prompt`** sends your word list to every 30-second window, not just the first.
 - **`-ml 120 -sow`** gives sentence-length lines, so one side's long turn can't swallow the other side's interruption.
 - **The word list goes in as a punctuated sentence,** not a bare list of names. Whisper copies the style of its prompt. A bare list gave six minutes with zero punctuation. The same names in a sentence gave 65 marks.
+
+A second round, on a two-hour webinar, added three more fixes:
+
+- **A spelling fix list.** With Claude in the word list, Whisper still wrote "Cloud Code". Adding a product name to the list made Whisper misspell it a new way. So `fixes.txt` puts these right after transcription instead, and every one came out right.
+- **The calendar title** names the transcript and goes into Whisper's word hint, so a webinar isn't filed as "Meeting".
+- **Paragraphs of about a minute.** A "yeah" from one side no longer cuts the other side's sentence in two, and a long talk no longer comes out as one 20-minute block.
+
+The same test found that Earshot caught a side conversation in the room that the paid tool left out entirely.
 
 Two ideas were tested and dropped. Removing Whisper's memory of earlier text fixed one skipped passage, but cost minutes of punctuation. Shrinking the audio window for short clips was three times faster, but it made up words.
 
@@ -402,22 +512,22 @@ The first scorecard said the user interrupted 35 times in 30 minutes. Wrong: Whi
 
 Measuring from the audio fixed it. Each side has its own track on one clock, so loudness frame by frame shows exactly who is talking. The real number was 12, and the other person did it 12 times too. That's two people talking with energy.
 
-**Lesson:** when two signals disagree, measure the one closer to reality.
+**Lesson:** when two signals disagree, measure the one nearer to reality.
 
-### 5. Replacing a made-up rubric with research
+### 5. A grade grounded in research
 
-The first grade came from a rubric we invented. The user's next question was "are there standardized, vetted tests for this?" There's no single test that grades a call automatically. The validated listening scales are filled in by a trained observer or the other person. So the tool combines:
+The grade had to stand on published research. There's no single test that grades a call automatically. The validated listening scales are filled in by a trained observer or the other person. So Earshot combines:
 
 - **things a computer can count from audio,** each matched to a published benchmark
 - **a validated scale** (Bodie's Active-Empathic Listening Scale) **rated by Claude acting as the observer**, with a quoted moment behind every score
 
-Reflections per question were dropped from the automatic count when word matching kept missing them. "Branching out your ecosystem" is a perfect reflection that shares no words with what the other person said. Claude counts those instead.
+Reflections per question are counted by Claude, because word matching misses the best ones. "Branching out your ecosystem" is a perfect reflection that shares no words with what the other person said.
 
 **Lesson:** say which parts are evidence and which are your own judgment. The science tab does exactly that.
 
 ### 6. Make the review usable in two minutes
 
-The first scorecard was a wall of numbers. The user said she'd have to reread the whole transcript to act on it. The review page answers that:
+A wall of numbers doesn't change how you talk. The review page is built so you can act on it in two minutes:
 
 - Every finding is pinned to a moment: what they said, what you said, and the words to try instead.
 - A play button for each moment, timed from Whisper's own line timings, so you hear the exchange instead of reading it. Clips were checked by transcribing them again.
@@ -453,15 +563,16 @@ Whisper takes about a second, and people start answering faster than that. So th
 
 ## Going fully local
 
-The review is the only step that uses the cloud. To keep it on your Mac, swap the `claude -p` call in `meeting_review.py` and `meeting_history.py` for a local model through [llama.cpp](https://github.com/ggml-org/llama.cpp). It's `llama-server --json-schema` with the same schema the review already uses. Google's Gemma 4 26B (about 14 GB) fits a 32 GB Mac. This hasn't been built yet. Expect reviews that are slower and less sharp than Claude's.
+Your voice already stays on your Mac. Only text goes to Claude, for the review, Get ideas and follow-ups. Want that offline too? Swap the `claude -p` calls in `meeting_review.py`, `meeting_history.py`, `meeting_ideas.py` and `meeting_followups.py` for a local model through [llama.cpp](https://github.com/ggml-org/llama.cpp). It's `llama-server --json-schema` with the same schema the review already uses. Google's Gemma 4 26B (about 14 GB) fits a 32 GB Mac. Claude stays the default because its reviews are sharper.
 
-## Known limits
+## Good to know
 
-- **Speed depends on what else your Mac is doing.** Transcribing a 30-minute call takes 2 to 15 minutes.
-- **FaceTime keeps its call audio from screen capture,** so the other side of a FaceTime call isn't recorded.
-- **Whisper still mishears.** Names it hasn't seen, and words like "Claude" heard as "cloud", need your word list.
-- **The pitch timer hears questions by pattern,** in English. It will miss some open questions and occasionally fire on one that isn't.
-- **The grade is a guide.** It's based on research from sales calls, counselling and lab studies. A friendly catch-up is a different kind of conversation.
+- **Transcripts take a few minutes.** A 30-minute call is ready in 2 to 15 minutes, depending on what else your Mac is doing.
+- **FaceTime keeps its call audio away from screen capture,** so use Zoom, Meet, Teams, Webex, Slack or Discord for calls you want on record.
+- **Teach it your names.** Your word list fixes names Whisper hasn't heard. If one still comes out wrong in calls, like "Cloud Code" for "Claude Code", add it to your spelling fixes from the menu.
+- **The pitch timer listens for open questions in English.** Tune its phrase lists in `pitch.lua`.
+- **Follow-ups are strict on purpose.** Only clear promises make the list, so a passing "I'll look into it" may not.
+- **The grade fits conversations where listening matters.** It's built on research from sales calls, counselling and lab studies, so a friendly catch-up will score differently.
 
 ## Credits and licence
 
@@ -473,3 +584,5 @@ Claude, for the reviews and much of the code ·
 the researchers above, whose work the grade stands on.
 
 Licence: MIT (see `LICENSE`).
+
+**Like it? Star the repo** so the next person finds it.

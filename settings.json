@@ -2,5 +2,9 @@
   "meetings_folder": "~/Earshot Meetings",
   "answer_seconds": 60,
   "pitch_timer": true,
-  "call_reviews": true
+  "call_reviews": true,
+  "call_card": true,
+  "webinar_offer": true,
+  "follow_ups": true,
+  "reminders_list": "Earshot"
 }

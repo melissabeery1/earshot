@@ -15,8 +15,8 @@ local TMP    = os.getenv("TMPDIR")          -- each clip is dictation-<n>.wav he
 
 local M = {}
 
--- First run: your word list and snippets start as copies of the examples.
-for _, name in ipairs({ "words", "snippets" }) do
+-- First run: your word list, snippets and spelling fixes start as copies of the examples.
+for _, name in ipairs({ "words", "snippets", "fixes" }) do
   if not hs.fs.attributes(HERE .. "/" .. name .. ".txt") then
     hs.execute("cp '" .. HERE .. "/" .. name .. ".example.txt' '" .. HERE .. "/" .. name .. ".txt'")
   end
@@ -406,6 +406,7 @@ if M.menu then
     { title = "Add the highlighted word to my word list", fn = addWord },
     { title = "Edit my word list", fn = function() hs.execute("open -e '" .. HERE .. "/words.txt'") end },
     { title = "Edit my snippets", fn = function() hs.execute("open -e '" .. HERE .. "/snippets.txt'") end },
+    { title = "Edit my transcript spelling fixes", fn = function() hs.execute("open -e '" .. HERE .. "/fixes.txt'") end },
     { title = "-" },
     table.unpack(meetings and meetings.menuItems() or {}),
   }

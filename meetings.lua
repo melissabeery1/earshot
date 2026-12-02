@@ -45,7 +45,7 @@ local CSS = [[
   h1 { font-size: 15px; margin: 0 0 10px; } .hint { color: #4A4550; font-size: 12.5px; margin: 0 0 8px; }
   input, textarea { width: 100%; font: 14px -apple-system, sans-serif; padding: 8px 10px; border: 1px solid #C9C4C7;
   border-radius: 8px; } textarea { height: 52px; resize: none; }
-  .row { display: flex; gap: 8px; margin-top: 12px; } button { font: 600 14px -apple-system, sans-serif; border-radius: 99px;
+  .row { display: flex; gap: 8px; margin-top: 12px; } .row button { flex: 1; } button { font: 600 14px -apple-system, sans-serif; border-radius: 99px;
   padding: 7px 16px; cursor: pointer; border: 1px solid #2B1626; } .go { background: #2B1626; color: #FFFFFF; }
   .no { background: transparent; color: inherit; border-color: #8E878C; }
   .q { margin: 10px 0 2px; font-weight: 700; } .q span { font-weight: 400; color: inherit; opacity: .75; }
@@ -207,6 +207,7 @@ function M.prepFor(ev)
     or ([[<h1>]] .. esc(ev.title) .. [[</h1><p class="hint">]] .. esc(when(ev) .. who) .. [[</p>]])
   local fields = "{goal:g.value,notes:n.value,about:a.value" .. (ev.adhoc and ",title:t.value" or "") .. "}"
   local pnl                                                         -- named first, so the callback below can see it
+  local ideas                                                       -- the last ideas shown, saved with your prep for the card
   pnl = webPanel(460, 640, IDEAS_JS .. head .. [[
     <p class="q">What's the call about?</p>
     <textarea id="a" maxlength="600" placeholder="e.g. catching up with Sam about running a pilot with their team">]] .. esc(p.about) .. [[</textarea>
@@ -228,6 +229,7 @@ function M.prepFor(ev)
           M.ideasTask = nil
           local ok, d = pcall(hs.json.decode, out or "")
           if not ok or type(d) ~= "table" then d = { error = "Couldn't get ideas this time. Try again in a minute." } end
+          if not d.error then ideas = d end
           if panel == pnl then pnl:evaluateJavaScript("showIdeas(" .. hs.json.encode(d) .. ")") end
         end, { HERE .. "/meeting_ideas.py", file })
         M.ideasTask:start()
@@ -237,8 +239,10 @@ function M.prepFor(ev)
       if not b.save then return end
       local fresh = readPrep()
       local title = ev.adhoc and ((b.title or "") ~= "" and b.title or "A call") or ev.title
+      local cardIdeas = ideas and { opener = ideas.opener, questions = ideas.questions, watch_for = ideas.watch_for }
+        or (fresh[ev.id] or {}).card                                -- no new ideas this time: keep the last ones
       fresh[ev.id] = { goal = b.goal or "", notes = b.notes or "", about = b.about or "", title = title,
-                       start = ev.start, saved = os.time() }
+                       start = ev.start, saved = os.time(), card = cardIdeas }
       writePrep(fresh)
       hs.alert.show("Prep saved for " .. title, 2)
     end, "Prep for this call")
@@ -353,6 +357,71 @@ local function upcomingMenu()
   return items
 end
 
+------------------------------------------------------------------ the card beside a call
+-- A slim card at the right edge of the screen while you record: your goal for the call, the habit you're working
+-- on (the "Focus right now" line in Learnings.md), an opening line and up to five questions. Click a question once
+-- you've asked it. The goal comes from your prep or the Record panel. The opener and questions come from "Get ideas"
+-- in the prep panel, saved with your prep. With only a goal, the card shows just that. It sits under the menu bar,
+-- clear of the pitch timer at the top centre, and closes when recording stops. Ticks last for the call; nothing is saved.
+-- Turn it off with "call_card": false in settings.json.
+local card
+local function closeCard() local c = card; card = nil; if c then pcall(function() c:delete() end) end end
+local function hx(v) return (tostring(v or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")) end
+local function focusNow()
+  local f = io.open(MEET .. "/Learnings.md"); if not f then return "" end
+  local s = f:read("*a"); f:close()
+  local sec = s:match("## Focus right now%s*\n(.-)\n## ") or ""
+  return sec:match("%*%*(.-)%*%*") or ""
+end
+local CARD_CSS = [[
+  * { box-sizing: border-box; } body { margin: 0; padding: 14px 16px 12px; background: #2C2633; color: #FBF4F1;
+  font: 14px/1.4 Georgia, serif; -webkit-user-select: none; }
+  .k { font: 600 10.5px/1.3 Optima, -apple-system, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #F6D5C0; margin: 12px 0 4px; }
+  .k:first-child { margin-top: 0; } .goal { font-size: 16px; line-height: 1.35; } .soft { opacity: .8; }
+  ol { margin: 0; padding: 0; list-style: none; } li { padding: 6px 0 6px 24px; position: relative; cursor: pointer; border-top: 1px solid rgba(255,236,232,.14); }
+  li::before { content: ""; position: absolute; left: 0; top: 9px; width: 12px; height: 12px; border: 1.5px solid #F6D5C0; }
+  li.done { opacity: .45; text-decoration: line-through; } li.done::before { background: #F6D5C0; }
+  button { margin-top: 12px; font: 600 10.5px Optima, -apple-system, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #F6D5C0;
+  background: transparent; border: 1px solid rgba(255,236,232,.35); border-radius: 0; padding: 6px 12px; cursor: pointer; }
+]]
+-- pre: this call's prep ({ goal, card = { opener, questions, watch_for } }). goal: what you typed in the Record panel.
+function M.showCard(ev, pre, goal, dry)                               -- dry: return the page, open nothing (for checks)
+  if not dry then closeCard() end
+  pre = pre or {}
+  local c = type(pre.card) == "table" and pre.card or {}
+  goal = (goal and goal ~= "") and goal or (pre.goal or "")
+  local qs = type(c.questions) == "table" and c.questions or {}
+  local opener = c.opener or ""
+  if goal == "" and #qs == 0 and opener == "" then return end
+  local focus = focusNow()
+  if focus == "" then focus = c.watch_for or "" end                 -- no reviewed calls yet: the habit from "Get ideas"
+  local html = {}
+  if goal ~= "" then html[#html + 1] = '<div class="k">Your goal</div><div class="goal">' .. hx(goal) .. '</div>' end
+  if focus ~= "" then html[#html + 1] = '<div class="k">Your focus</div><div class="soft">' .. hx(focus) .. '</div>' end
+  if opener ~= "" then html[#html + 1] = '<div class="k">Open with</div><div>' .. hx(opener) .. '</div>' end
+  if #qs > 0 then
+    local li = {}
+    for i, q in ipairs(qs) do if i <= 5 then li[#li + 1] = '<li onclick="this.classList.toggle(\'done\')">' .. hx(q) .. '</li>' end end
+    html[#html + 1] = '<div class="k">Questions</div><ol>' .. table.concat(li) .. '</ol>'
+  end
+  html[#html + 1] = '<button onclick="window.webkit.messageHandlers.card.postMessage({hide:true})">Hide</button>'
+  local nq = math.min(#qs, 5)
+  local w, h = 340, math.min(480, 96 + 44 * nq + (goal ~= "" and 56 or 0) + (focus ~= "" and 70 or 0) + (opener ~= "" and 54 or 0))
+  local page = "<!doctype html><meta charset='utf-8'><style>" .. CARD_CSS .. "</style>" .. table.concat(html)
+  if dry then return page, w, h end
+  local f = hs.screen.mainScreen():frame()
+  local uc = hs.webview.usercontent.new("card")
+  uc:setCallback(function(msg) if type(msg.body) == "table" and msg.body.hide then closeCard() end end)
+  card = hs.webview.new({ x = f.x + f.w - w - 18, y = f.y + 10, w = w, h = h }, { developerExtrasEnabled = false }, uc)
+  local mine = card
+  card:windowStyle({ "titled", "closable", "resizable" }):windowTitle(ev and ev.title or "This call")
+  card:windowCallback(function(action) if action == "closing" and card == mine then card = nil end end)
+  card:level(hs.drawing.windowLevels.floating):html(page)
+  card:show()
+  M.card = card
+end
+M.closeCard = function() closeCard() end
+
 ------------------------------------------------------------------ recording
 local function setIcon(on)
   local D = dictation
@@ -395,6 +464,7 @@ function M.start(goal)
     end, { folder .. "/them.wav", folder .. "/me.wav" })
   active.sys:start()
   pitch.start(folder)
+  if SETTINGS.call_card ~= false then pcall(M.showCard, ev, pre, goal) end   -- your prep, beside the call
   setIcon(true)
   hs.alert.show("Recording this meeting. Click your face in the menu bar to stop.", 4)
 end
@@ -467,6 +537,7 @@ end
 finish = function()
   local folder = active.folder
   pitch.stop()
+  closeCard()
   os.remove(folder .. "/them-live.raw")                              -- the live copy was only for the pitch timer
   active = nil
   setIcon(false)
@@ -503,7 +574,28 @@ M.watch = hs.timer.doEvery(2, function()
   elseif not inUse then
     micSince, prompted = nil, false                                  -- the call ended: ask again next time
   end
+  -- Webinars and livestreams, where you never unmute: at an event's start time you're asked once, mic or not.
+  -- Turn it off with "webinar_offer": false in settings.json.
+  if SETTINGS.webinar_offer == false or panel then return end
+  local ev = M.eventNow and M.eventNow()
+  if ev and M.offerNow(ev, now, readPrep()[ev.id]) then
+    M.offered[ev.id] = true
+    prompted = true
+    ask(M.start, true)
+  end
 end)
+
+-- The rule for the webinar offer, on its own so it can be checked without a panel opening. An event counts if
+-- it has prep (a goal) or the calendar check marked it a call, and only in its first three minutes. All-day
+-- events and calendars named "Family" are left alone. Each event is offered once.
+function M.offerNow(ev, now, p)
+  M.offered = M.offered or {}
+  local t, e = evTime(ev), evTime(ev, "end")
+  if not t or now < t or now - t > 180 or M.offered[ev.id] then return false end
+  if e and e - t >= 20 * 3600 then return false end                   -- all-day
+  if (ev.calendar or ""):lower():find("family") then return false end
+  return ev.is_call == true or (p ~= nil and (p.goal or "") ~= "")
+end
 
 ------------------------------------------------------------------ the menu
 local function recent()

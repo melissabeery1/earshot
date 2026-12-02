@@ -10,7 +10,7 @@ On speakers, your mic also hears the others, so their words came out twice: once
 Two passes take that echo out:
   1. By sound. them.wav is exactly what the speakers played, so wherever your mic holds nothing louder than
      that sound leaking back in, it's turned down before transcription. Needs the two tracks on one clock,
-     which meetcap gives from.
+     which meetcap gives.
   2. By words. Any run of three or more words in a Me line that also turns up in a Them line close by is cut.
 Recordings from before 30 Oct (mic from ffmpeg, which dropped audio) skip step 1, and step 2 matches the
 whole of both transcripts in order instead of by time.
@@ -33,15 +33,43 @@ WHISPER = "/opt/homebrew/bin/whisper-cli"
 RATE = 16000
 
 
-def words():
+def words(event=""):
     """Your names, as a punctuated sentence. Whisper copies the style of its prompt, and with --carry-initial-prompt
     it sees the prompt every 30 seconds: a bare list of names gave whole minutes with no punctuation at all
-    (0 full stops in 6 minutes of your talking), the same names in a sentence gave 65."""
+    (0 full stops in 6 minutes of your talking), the same names in a sentence gave 65.
+    The calendar event's title goes in too, so the names in it come out spelled right."""
     try:
         names = open(os.path.join(HERE, "words.txt")).read().strip().rstrip(",.")
     except OSError:
-        return ""
-    return f"Hello, and welcome. Today's conversation mentions {names}." if names else ""
+        names = ""
+    hello = f"Hello, and welcome to {event.strip().rstrip('.')}." if event.strip() else "Hello, and welcome."
+    return f"{hello} Today's conversation mentions {names}." if names else (hello if event.strip() else "")
+
+
+def fixes():
+    """fixes.txt, one per line: "Cloud Code = Claude Code". What Whisper writes on the left, what was meant on the
+    right. On a webinar the word list couldn't stop "Cloud Code" (and adding a product name to it made Whisper
+    misspell that name a new way), so these are put right after transcription."""
+    out = []
+    for name in ("fixes.txt", "fixes.example.txt"):
+        try:
+            lines = open(os.path.join(HERE, name)).read().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            if "=" in line and not line.lstrip().startswith("#"):
+                heard, meant = (x.strip() for x in line.split("=", 1))
+                if heard and meant:
+                    out.append((re.compile(r"(?<![\w.])" + r"\s+".join(map(re.escape, heard.split())) + r"(?![\w])",
+                                           re.I), meant))
+        break
+    return out
+
+
+def fix(text, rules):
+    for pattern, meant in rules:
+        text = pattern.sub(meant, text)
+    return text
 
 
 # ------------------------------------------------------------------ audio
@@ -129,7 +157,7 @@ def remove_echo(folder):
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 
 
-def transcribe(folder, wav, who):
+def transcribe(folder, wav, who, event=""):
     if not os.path.exists(wav) or os.path.getsize(wav) < 16000:      # under half a second of sound
         return []
     out = os.path.join(folder, who.lower())
@@ -140,7 +168,7 @@ def transcribe(folder, wav, who):
     #                           can't swallow the other's interruption and the conversation stays in order.
     #   Tried and dropped: -mc 0 (no memory of earlier text) stopped a skipped passage but cost whole minutes
     #   of punctuation; -mc 64 lost punctuation too. MEETING_WHISPER_FLAGS overrides these for testing.
-    subprocess.run([WHISPER, "-m", MODEL, "-f", wav, "-l", "en", "-np", "-oj", "-of", out, "--prompt", words(),
+    subprocess.run([WHISPER, "-m", MODEL, "-f", wav, "-l", "en", "-np", "-oj", "-of", out, "--prompt", words(event),
                     "--carry-initial-prompt", *os.environ.get("MEETING_WHISPER_FLAGS", "-ml 120 -sow").split(),
                     "--vad", "-vm", VAD, "-vsd", "500"],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -281,14 +309,47 @@ def clock(ms):
     return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
+def paragraphs(segs, gap=2500, longest=60000):
+    """One side's lines as paragraphs, for reading. Lines close together join up, so the other side saying "yeah"
+    no longer cuts a sentence in two, and a long stretch breaks at the first sentence end after a minute, so a
+    webinar isn't one 20-minute block. turns.json keeps the exact turns for the scorecard."""
+    out = []
+    for s in segs:
+        p = out[-1] if out else None
+        if not p or s["start"] - p["end"] >= gap:
+            out.append(dict(s))
+            continue
+        if s["start"] - p["start"] >= longest:
+            if p["text"].rstrip()[-1:] in ".?!":
+                out.append(dict(s))
+                continue
+            # Whisper's lines seldom end on a full stop, so break inside this one, after its first sentence.
+            end = re.search(r"[.?!][\"')\]]*\s+(?=\S)", s["text"])
+            if end:
+                head, tail = s["text"][:end.end()].strip(), s["text"][end.end():].strip()
+                p["text"] += " " + head
+                p["end"] = s["start"] + (s["end"] - s["start"]) * end.end() // len(s["text"])
+                out.append(dict(s, text=tail, start=p["end"]))
+                continue
+        p["text"] += " " + s["text"]
+        p["end"] = max(p["end"], s["end"])
+    return out
+
+
 def main(folder):
+    meta = {}
+    try:
+        meta = json.load(open(os.path.join(folder, "meeting.json")))
+    except (OSError, ValueError):
+        pass
+    event = (meta.get("event") or "").strip()
     me_wav, them_wav = os.path.join(folder, "me.wav"), os.path.join(folder, "them.wav")
-    them = transcribe(folder, them_wav, "Them")
+    them = transcribe(folder, them_wav, "Them", event)
     one_clock = (os.path.exists(me_wav) and os.path.exists(them_wav)
                  and abs(os.path.getsize(me_wav) - os.path.getsize(them_wav)) < RATE * 2 * 3)   # within 3 seconds
     if one_clock and them:
         me_wav, _ = remove_echo(folder)
-    me = transcribe(folder, me_wav, "Me")
+    me = transcribe(folder, me_wav, "Me", event)
     heard = sum(len(s["text"].split()) for s in me)
     me, cut = strip_echo(me, them, 3000) if one_clock else strip_echo_by_order(me, them)
     # A lone "yeah" or "mm-hmm" in the middle of someone else's sentence stays out of the way.
@@ -305,19 +366,23 @@ def main(folder):
         else:
             turns.append(dict(s))
 
-    meta = {}
-    try:
-        meta = json.load(open(os.path.join(folder, "meeting.json")))
-    except (OSError, ValueError):
-        pass
+    rules = fixes()
+    for t in turns:
+        t["text"] = fix(t["text"], rules)
+    shown = sorted(paragraphs(them) + paragraphs(me), key=lambda s: s["start"])
+    for p in shown:
+        p["text"] = fix(p["text"], rules)
+
     started = datetime.fromtimestamp(meta.get("started", os.path.getmtime(folder)))
     length = clock(max((s["end"] for s in segs), default=0))
-    title = f"Meeting, {started.strftime('%a %-d %b %Y, %-I:%M %p')}"
-    lines = [f"# {title}", "",
-             f"*{meta.get('app', 'Call')} · {length} long · recorded and transcribed on this Mac*", ""]
-    if not turns:
+    when = started.strftime('%a %-d %b %Y, %-I:%M %p')
+    # The calendar event's title when one was on, so a webinar isn't just "Meeting".
+    lines = [f"# {event or 'Meeting, ' + when}", "",
+             f"*{when + ' · ' if event else ''}{meta.get('app', 'Call')} · {length} long · "
+             "recorded and transcribed on this Mac*", ""]
+    if not shown:
         lines.append("Nothing was said, or the recording was silent.")
-    for t in turns:
+    for t in shown:
         lines += [f"**{t['who']}** ({clock(t['start'])}): {t['text']}", ""]
     path = os.path.join(folder, "transcript.md")
     with open(path, "w") as f:
@@ -329,16 +394,23 @@ def main(folder):
                    "me_words_kept": sum(len(s["text"].split()) for s in me),
                    "them_words": sum(len(s["text"].split()) for s in them)}, f)
 
-    # The listening scorecard (coach.md), worked out on this Mac from the times..
+    # The listening scorecard (coach.md), worked out on this Mac from the times.
     subprocess.run([sys.executable, os.path.join(HERE, "meeting_coach.py"), folder],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # The call review (review.html): Claude reads the transcript and scorecard and writes feedback pinned to
-    # moments. It takes a few minutes, so it runs on its own and a notification says when it's ready.
+    # moments. Then your follow-ups (meeting_followups.py): Claude lists what you agreed to do and adds each one to
+    # Apple Reminders. Both take a few minutes, so they run on their own, one after the other, and a notification
+    # says when each is ready.
     settings = json.load(open(os.path.join(HERE, "settings.json")))
-    if settings.get("call_reviews", True) and not os.environ.get("EARSHOT_TEST"):
-        subprocess.Popen([sys.executable, os.path.join(HERE, "meeting_review.py"), folder, "--notify"],
-                         stdout=open(os.path.join(folder, "review.log"), "w"), stderr=subprocess.STDOUT,
-                         start_new_session=True)
+    steps = []
+    if settings.get("call_reviews", True):
+        steps.append('"$0" "$1" "$3" --notify > "$3/review.log" 2>&1')
+    if settings.get("follow_ups", True):
+        steps.append('"$0" "$2" "$3" > "$3/followups.log" 2>&1')
+    if steps and not os.environ.get("EARSHOT_TEST"):
+        subprocess.Popen(["/bin/sh", "-c", "; ".join(steps), sys.executable, os.path.join(HERE, "meeting_review.py"),
+                          os.path.join(HERE, "meeting_followups.py"), folder],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     print(path)
 
 

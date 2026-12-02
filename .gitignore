@@ -5,6 +5,7 @@ models/warm.wav
 # Your own files: never commit these
 words.txt
 snippets.txt
+fixes.txt
 history.txt
 dictation.log
 stats.csv
