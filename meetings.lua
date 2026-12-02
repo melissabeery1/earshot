@@ -443,7 +443,7 @@ local function setIcon(on)
   if D and D.menu then D.menu:setIcon(on and M.recIcon or D.faceIdle, false) end
 end
 
-local finish, quietPanel
+local finish, quietPanel, makeTranscript
 
 function M.start(goal, localOnly, noStop)
   if active then return end
@@ -608,7 +608,16 @@ finish = function()
   setIcon(false)
   hs.alert.show("Meeting saved. Writing the transcript…", 3)
   selfCheck(folder)
+  makeTranscript(folder)
+end
+
+-- meeting_finish.py on a call's folder, then a notification. Used when a recording stops, and to finish a recording
+-- that a Hammerspoon reload or crash left without a transcript.
+M.finishing = {}
+function makeTranscript(folder)
+  M.finishing[folder] = true
   hs.task.new(PYTHON, function(code, out, err)
+    M.finishing[folder] = nil
     if code == 0 then
       -- meeting_finish.py prints the transcript's path, then which sides came through.
       local path, sides = (out or ""):match("^([^\n]+)\n?([^\n]*)")
@@ -680,13 +689,32 @@ function M.offerNow(ev, now, p)
 end
 
 ------------------------------------------------------------------ the menu
+-- A recording a reload or crash left behind: Earshot's folder, its audio, but no transcript, and not the one
+-- being recorded now (or still being written to in the last minute).
+local function unfinished(name)
+  local folder = MEET .. "/" .. name
+  if not name:match("^%d%d%d%d%-%d%d%-%d%d %d%d%d%d ") or hs.fs.attributes(folder .. "/transcript.md")
+      or not hs.fs.attributes(folder .. "/meeting.json") or (active and active.folder == folder) then
+    return false
+  end
+  local newest = 0
+  for _, f in ipairs({ "me.wav", "them.wav" }) do
+    local a = hs.fs.attributes(folder .. "/" .. f)
+    if a then newest = math.max(newest, a.modification) end
+  end
+  return newest > 0 and os.time() - newest > 60
+end
+M.unfinished = function(name) return unfinished(name) end
+
 local function recent()
-  local list = {}
+  local list, open = {}, {}
   local iter, dir = hs.fs.dir(MEET)
   if iter then
     for name in iter, dir do
       if name:match("^%d%d%d%d%-%d%d%-%d%d") and hs.fs.attributes(MEET .. "/" .. name .. "/transcript.md") then
         table.insert(list, name)
+      elseif unfinished(name) then
+        table.insert(list, name); open[name] = true
       end
     end
   end
@@ -698,6 +726,18 @@ local function recent()
     -- Lua's os.date has no %-d or %-I (that crashed this menu once), so leading zeros come off by hand.
     local when = y and os.time({ year = y, month = mo, day = d, hour = hh, min = mm })
     local label = (when and os.date("%a %d %b, %I:%M %p", when):gsub(" 0", " ") or list[i]) .. " · " .. (app or "")
+    if open[list[i]] then                     -- no transcript yet: only what makes sense until there is one
+      table.insert(items, { title = label .. " (unfinished)", menu = {
+        M.finishing[folder] and { title = "Writing the transcript…", disabled = true }
+          or { title = "Finish the transcript", fn = function()
+            makeTranscript(folder)
+            hs.alert.show("Writing the transcript. A notification will say when it's ready.", 4)
+          end },
+        { title = "Open transcript (not made yet)", disabled = true },
+        { title = "Show the recording in Finder", fn = function() hs.execute("open '" .. folder .. "'") end },
+      } })
+      goto next
+    end
     table.insert(items, { title = label, menu = {
       { title = "Open transcript", fn = function() hs.execute("open '" .. folder .. "/transcript.md'") end },
       { title = "Write notes with Claude (copies a message to paste)", fn = function()
@@ -751,6 +791,7 @@ local function recent()
           hs.alert.show("Copied. Paste it into a Claude session.")
         end },
     } })
+    ::next::
   end
   if #items == 0 then items = { { title = "No meetings yet", disabled = true } } end
   return items
@@ -859,4 +900,30 @@ end
 hs.fs.mkdir(MEET)
 M.cleanup()
 M.cleanTimer = hs.timer.doEvery(6 * 3600, function() M.cleanup() end)
+
+-- At startup: recordings a reload or crash left without a transcript. Offered, never run by themselves, because
+-- finishing one can send its transcript to Claude for the review.
+function M.offerUnfinished()
+  local found = {}
+  local ok, iter, dir = pcall(hs.fs.dir, MEET)
+  if ok and iter then for name in iter, dir do if unfinished(name) then table.insert(found, MEET .. "/" .. name) end end end
+  if #found == 0 then return 0 end
+  local n = hs.notify.new(function(note)
+    if note:activationType() == hs.notify.activationTypes.actionButtonClicked then
+      hs.execute("open '" .. MEET .. "'")
+    else
+      for _, folder in ipairs(found) do makeTranscript(folder) end
+      hs.alert.show("Writing the transcript" .. (#found > 1 and "s" or "") .. ". A notification will say when each is ready.", 4)
+    end
+  end, { title = #found == 1 and "Finish the transcript for your unfinished recording"
+           or ("Finish the transcripts for your " .. #found .. " unfinished recordings"),
+         informativeText = "Earshot stopped before the transcript was made. Click to finish "
+           .. (#found == 1 and "it" or "them") .. " now.",
+         hasActionButton = true, actionButtonTitle = "Show folder",
+         soundName = hs.notify.defaultNotificationSound, withdrawAfter = 0 })
+  n:send()
+  table.insert(M.notes, n)
+  return #found
+end
+M.offerUnfinished()
 return M
