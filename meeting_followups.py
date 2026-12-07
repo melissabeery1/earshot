@@ -21,7 +21,8 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, kept_local, lean_dir, names_only, privacy, sides   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, UNTRUSTED, claude_env, lean_dir, names_only, sides, wrap   # noqa: E402
+from earshot_privacy import may_send, mark_sent_once, on, why_not   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
     "items": {"type": "array", "maxItems": 5, "items": {"type": "object", "properties": {
@@ -77,10 +78,11 @@ def ask_claude(folder, meta, day, send=False):
     """Your follow-ups from the call, and whether the transcript had to be shortened to fit."""
     if sides(folder) in ("them", "none"):
         raise RuntimeError("Your microphone wasn't recorded on this call, so your promises weren't heard.")
-    if kept_local(folder) and not send:
-        raise RuntimeError(("This call was marked Keep this call on my Mac" if privacy(folder) == "local" else
-                            "This call's privacy choice couldn't be found") + ", so it stayed on your Mac. To send it "
-                           "to Claude, choose Find my follow-ups in Recent meetings.")
+    if not may_send(folder, "follow_ups", override=send):
+        raise RuntimeError(why_not(folder, "follow_ups") + " To send it to Claude, choose Find my follow-ups in "
+                           "Recent meetings.")
+    if send and not may_send(folder, "follow_ups"):   # your one-time click: noted, never reused later
+        mark_sent_once(folder, "follow-ups")
     transcript, shortened = shorten(open(os.path.join(folder, "transcript.md")).read())
     what = meta.get("event") or meta.get("goal") or "a call"
     prompt = "\n".join([
@@ -90,18 +92,20 @@ def ask_claude(folder, meta, day, send=False):
         "agreed to. Leave out what the other person will do, general advice, and anything already done during the call. "
         'Be strict: a vague "let\'s stay in touch" is not one. At most 5. An empty list is a fine answer.',
         "Plain words, no em dashes.",
+        UNTRUSTED,
         "",
         "Calendar names for the other people: " + (", ".join(names_only(meta.get("people"))) or "none") + ".",
         *(["This call was long, so the middle of the transcript is left out (marked where it was cut). You have the "
            "start and the end, which runs to the last thing said. List follow-ups from what you have."] if shortened else []),
         "",
         "TRANSCRIPT",
-        transcript,
+        wrap("transcript", transcript),
     ])
+    env = claude_env()                                 # stops here if the review's sign-in isn't saved
     try:
         run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "sonnet", "--output-format", "json",
                               "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(SCHEMA)],
-                             input=prompt, capture_output=True, text=True, timeout=240, env=claude_env(), cwd=lean_dir())
+                             input=prompt, capture_output=True, text=True, timeout=240, env=env, cwd=lean_dir())
     except subprocess.TimeoutExpired:
         raise RuntimeError("Finding your follow-ups timed out after 4 minutes. Try again from Recent meetings.")
     except FileNotFoundError:
@@ -222,6 +226,6 @@ def run(folder, dry=False, again=False, send=False):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    if not settings().get("follow_ups", True) and "--dry" not in sys.argv:
+    if not on("follow_ups") and "--dry" not in sys.argv and "--send" not in sys.argv:
         sys.exit(0)
     run(sys.argv[1], "--dry" in sys.argv, "--again" in sys.argv, "--send" in sys.argv)

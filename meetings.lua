@@ -7,7 +7,11 @@
 -- ask (Recent meetings > Write notes with Claude copies a ready message). Audio is kept 30 days.
 
 local HERE    = (debug.getinfo(1, "S").source:match("^@(.+)/[^/]+$"))   -- the folder this file is in
-local SETTINGS = hs.json.read(HERE .. "/settings.json") or {}
+local function readJSON(path)                -- a table, or nil when the file is missing or broken
+  local ok, d = pcall(hs.json.read, path)
+  return ok and type(d) == "table" and d or nil
+end
+local SETTINGS = readJSON(HERE .. "/settings.json") or {}
 local MEET    = (SETTINGS.meetings_folder or "~/Earshot Meetings"):gsub("^~", os.getenv("HOME"))
 local MEETCAP = HERE .. "/meetcap/meetcap"
 local PYTHON  = HERE .. "/.venv/bin/python"       -- has numpy, for taking the speaker echo out of your mic
@@ -23,12 +27,27 @@ local _ = hs.json, hs.webview, hs.dialog, hs.notify, hs.pathwatcher   -- load th
 local active                    -- the meeting being recorded: { folder, mic, sys, started, lastSound, open }
 local prompted, micSince, panel = false, nil, nil
 
+-- The privacy rule, the same as earshot_privacy.py (tests/ checks they agree). It fails closed: anything missing,
+-- unreadable or unexpected keeps the call on the Mac.
+-- Claude coaching, on or off for Earshot as a whole: asked once, saved outside the install folder.
+local CHOICES = os.getenv("HOME") .. "/.config/earshot/choices.json"
+local function cloudChoice()
+  local c = readJSON(CHOICES)
+  local v = c and c.cloud
+  return (v == "on" or v == "off") and v or "unset"
+end
+-- A setting that can send something to Claude is on only when it is exactly true.
+local function settingOn(key) return SETTINGS[key] == true end
 -- What you chose for a recorded call: "local" (Keep this call on my Mac), "send", or "unknown" when its details
--- can't be read or no choice was saved. The same rule as meeting_review.py: only "send" goes to Claude by itself.
+-- can't be read or no choice was saved.
 local function privacy(folder)
-  local ok, meta = pcall(hs.json.read, folder .. "/meeting.json")
-  if not ok or type(meta) ~= "table" or type(meta.local_only) ~= "boolean" then return "unknown" end
+  local meta = readJSON(folder .. "/meeting.json")
+  if not meta or type(meta.local_only) ~= "boolean" then return "unknown" end
   return meta.local_only and "local" or "send"
+end
+-- Whether a call may go to Claude by itself, for a feature ("call_reviews" or "follow_ups").
+local function maySend(folder, feature)
+  return cloudChoice() == "on" and settingOn(feature) and privacy(folder) == "send"
 end
 -- Which sides were really recorded (capture.json, written with the transcript): "both", "me", "them" or "none".
 -- "both" for a call from before that check.
@@ -39,20 +58,24 @@ local function sides(folder)
   if heard("me") and heard("them") then return "both" end
   return heard("me") and "me" or (heard("them") and "them" or "none")
 end
-M.privacy, M.sides = privacy, sides                                  -- for the checks
+M.privacy, M.sides, M.maySend, M.cloudChoice = privacy, sides, maySend, cloudChoice   -- for the checks
 local ONE_SIDE = { me = "only your microphone was recorded", them = "only the other side was recorded",
   none = "nothing was recorded" }
 
--- Sending a call to Claude from the menu. A call kept on your Mac goes only through a menu item that says it sends
--- the transcript. If the choice can't be found, you're asked first, every time.
-local function sendOK(folder, what)
+-- Sending a call to Claude from the menu. A call that may go by itself just goes. Any other call is sent only after
+-- you're told why it stayed and what goes, and say yes: that's --send, for this one time.
+local function sendOK(folder, what, feature)
+  if maySend(folder, feature) then return true, false end
   local p = privacy(folder)
-  if p == "send" then return true, false end
-  if p == "local" then return true, true end
-  local answer = hs.dialog.blockAlert("I couldn't find your privacy choice for this call.",
-    "Send the transcript and supporting notes to Claude " .. what .. "?", "Send to Claude", "Keep it on my Mac")
-  return answer == "Send to Claude", true
+  local why = p == "local" and "This call is marked Keep this call on my Mac."
+    or p == "unknown" and "I couldn't find your privacy choice for this call."
+    or cloudChoice() ~= "on" and "Claude coaching is off."
+    or "This is off in settings.json."
+  local answer = hs.dialog.blockAlert(why, "Send its transcript, your goal and notes, and the other people's names to "
+    .. "Claude " .. what .. ", this once? It won't be used in later requests.", "Send this once", "Keep it on my Mac")
+  return answer == "Send this once", true
 end
+M.sendOK = sendOK                                                    -- for the checks
 
 -- Prep for one occurrence of an event. Occurrences of a repeating event are keyed id@start (from Meeting Prep), so
 -- this week's weekly call has its own prep. Prep saved before that, under the bare id, is used only for the
@@ -124,13 +147,53 @@ local function send(js) return "window.webkit.messageHandlers.panel.postMessage(
 -- Record this meeting? With an optional line: what does you want from the call?
 -- What Claude gets after a call, for the "Keep this call on my Mac" line. Nil when nothing goes to Claude anyway.
 local function cloudSteps()
+  if cloudChoice() ~= "on" then return nil end
   local s = {}
-  if SETTINGS.call_reviews ~= false then s[#s + 1] = "review" end
-  if SETTINGS.follow_ups ~= false and hs.fs.attributes(HERE .. "/meeting_followups.py") then s[#s + 1] = "follow-ups" end
+  if settingOn("call_reviews") then s[#s + 1] = "review" end
+  if settingOn("follow_ups") and hs.fs.attributes(HERE .. "/meeting_followups.py") then s[#s + 1] = "follow-ups" end
   return #s > 0 and table.concat(s, " or ") or nil
 end
 
+-- Claude coaching, or everything on this Mac? Asked once, before the first recording, and again from the menu.
+-- Until you pick, every call stays on the Mac.
+local function saveChoice(v)
+  hs.fs.mkdir(os.getenv("HOME") .. "/.config"); hs.fs.mkdir(os.getenv("HOME") .. "/.config/earshot")
+  local c = readJSON(CHOICES) or {}
+  c.cloud, c.chosen = v, os.date("%Y-%m-%dT%H:%M:%S")
+  local f = io.open(CHOICES, "w")
+  if f then f:write(hs.json.encode(c, true)); f:close() end
+  hs.task.new("/bin/chmod", nil, { "600", CHOICES }):start()
+end
+M.saveChoice = saveChoice                                            -- for the checks
+function M.chooseCloud(after)
+  local now = cloudChoice()
+  webPanel(440, 452, [[
+    <h1>Claude coaching, or everything on this Mac?</h1>
+    <p class="hint">Earshot records and transcribes on this Mac either way, and your audio never leaves it.</p>
+    <p class="q">Keep everything on this Mac</p>
+    <p class="hint">Dictation, recording, transcripts and your listening scorecard. Nothing goes to Claude.</p>
+    <p class="q">Use Claude coaching</p>
+    <p class="hint">After each call, its transcript, your goal and prep notes, the scorecard numbers and the other
+      people's names from your calendar go to Claude, on your own Claude plan, for the call review and your follow-ups.
+      Past reviews feed the patterns across calls and Get ideas. You can still keep any one call on your Mac.</p>
+    <div class="row"><button class="]] .. (now == "on" and "no" or "go") .. [[" onclick="]] .. send("{cloud:'off'}") .. [[">Keep it on my Mac</button>
+      <button class="]] .. (now == "on" and "go" or "no") .. [[" onclick="]] .. send("{cloud:'on'}") .. [[">Use Claude coaching</button></div>
+    <p class="hint">Change it any time: Claude coaching, in this menu.</p>]],
+    function(b)
+      closePanel()
+      if b.cloud == "on" or b.cloud == "off" then
+        saveChoice(b.cloud)
+        hs.alert.show(b.cloud == "on" and "Claude coaching is on." or "Everything stays on this Mac.", 3)
+      end
+      if after then after() end
+    end, "Claude coaching")
+end
+
 local function ask(onRecord, asked, webinar)
+  if cloudChoice() == "unset" and not M.choiceAsked then         -- once per session at most, never in the way twice
+    M.choiceAsked = true
+    return M.chooseCloud(function() ask(onRecord, asked, webinar) end)
+  end
   local ev = M.eventNow and M.eventNow()
   local cloud = cloudSteps()
   local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and prepOf(hs.json.read(MEET .. "/prep.json") or {}, ev) or {}
@@ -278,6 +341,16 @@ function M.prepFor(ev)
     <div id="ideas"></div>]],
     function(b)
       if b.ideas then
+        local extra = {}
+        if cloudChoice() ~= "on" then                                 -- coaching off: this one request only if you say so
+          local answer = hs.dialog.blockAlert("Claude coaching is off.", "Get ideas sends what you typed about this call, "
+            .. "and the names on its invite, to Claude. Send it this once?", "Send this once", "Cancel")
+          if answer ~= "Send this once" then
+            pnl:evaluateJavaScript("showIdeas(" .. hs.json.encode({ error = "Nothing was sent." }) .. ")")
+            return
+          end
+          extra = { "--send" }
+        end
         local call = { title = ev.adhoc and b.title or ev.title, when = ev.adhoc and "" or when(ev), people = ev.people or {},
                        about = b.about or "", goal = b.goal or "", notes = b.notes or "" }
         local file = os.getenv("TMPDIR") .. "call-ideas.json"         -- the call's details, read by meeting_ideas.py
@@ -288,7 +361,7 @@ function M.prepFor(ev)
           if not ok or type(d) ~= "table" then d = { error = "Couldn't get ideas this time. Try again in a minute." } end
           if not d.error then ideas = d end
           if panel == pnl then pnl:evaluateJavaScript("showIdeas(" .. hs.json.encode(d) .. ")") end
-        end, { HERE .. "/meeting_ideas.py", file })
+        end, { HERE .. "/meeting_ideas.py", file, table.unpack(extra) })
         M.ideasTask:start()
         return
       end
@@ -508,7 +581,8 @@ function M.start(goal, localOnly, noStop)
   M.pendingEvent = nil
   local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and prepOf(hs.json.read(MEET .. "/prep.json") or {}, ev) or {}
   if meta then meta:write(hs.json.encode({ started = os.time(), app = app, goal = goal, notes = pre.notes or "",
-    event = ev and ev.title or "", people = ev and ev.people or {}, local_only = localOnly == true })); meta:close() end
+    event = ev and ev.title or "", people = ev and ev.people or {},
+    local_only = localOnly == true or cloudChoice() ~= "on" })); meta:close() end   -- coaching off: kept on the Mac
   active = { folder = folder, started = os.time(), lastSound = os.time(), noStop = noStop == true }
   local function exited() finish() end
   -- meetcap records both tracks on one clock.
@@ -593,7 +667,10 @@ function M.goalFor(folder)
       meta.goal = text
       hs.json.write(meta, path, true, true)
       local p, side = privacy(folder), sides(folder)
-      if ONE_SIDE[side] then
+      if not ONE_SIDE[side] and p == "send" and not maySend(folder, "call_reviews") then
+        hs.alert.show("Goal saved. Claude coaching or call reviews are off, so nothing was sent. "
+          .. "To send it, choose Make the call review.", 6)
+      elseif ONE_SIDE[side] then
         hs.alert.show("Goal saved. There's no review to redo: " .. ONE_SIDE[side] .. ".", 4)
       elseif p == "local" then
         hs.alert.show("Goal saved. This call is kept on your Mac, so there's no review to redo.", 4)
@@ -805,11 +882,11 @@ local function recent()
         { title = "Call review", fn = function() hs.execute("open '" .. folder .. "/review.html'") end }
         or (ONE_SIDE[sides(folder)] and                 -- half a conversation can't be graded fairly
           { title = "No call review: " .. ONE_SIDE[sides(folder)], disabled = true })
-        or { title = (privacy(folder) ~= "send"
+        or { title = (not maySend(folder, "call_reviews")
               and "Make the call review (sends the transcript to Claude)" or "Make the call review (a few minutes)"),
             fn = function()
-          -- your deliberate choice to send a call that isn't marked for Claude: --send
-          local ok, send = sendOK(folder, "for a review")
+          -- your deliberate choice to send a call that may not go by itself: --send
+          local ok, send = sendOK(folder, "for a review", "call_reviews")
           if not ok then return end
           local args = { HERE .. "/meeting_review.py", folder, "--notify" }
           if send then table.insert(args, "--send") end
@@ -817,13 +894,13 @@ local function recent()
           hs.alert.show("Reviewing the call. A notification will say when it's ready.")
         end },
       -- your follow-ups (meeting_followups.py): found again, or retried if some didn't reach Reminders.
-      (SETTINGS.follow_ups ~= false and hs.fs.attributes(HERE .. "/meeting_followups.py")) and
+      hs.fs.attributes(HERE .. "/meeting_followups.py") and
         ((sides(folder) == "them" or sides(folder) == "none") and
           { title = "No follow-ups: your microphone wasn't recorded", disabled = true }
         or { title = (hs.fs.attributes(folder .. "/followups.json") and "Find my follow-ups again" or "Find my follow-ups")
-            .. (privacy(folder) ~= "send" and " (sends the transcript to Claude)" or ""),
+            .. (not maySend(folder, "follow_ups") and " (sends the transcript to Claude)" or ""),
           fn = function()
-            local ok, send = sendOK(folder, "to find your follow-ups")
+            local ok, send = sendOK(folder, "to find your follow-ups", "follow_ups")
             if not ok then return end
             local args = { HERE .. "/meeting_followups.py", folder }
             if hs.fs.attributes(folder .. "/followups.json") then table.insert(args, "--again") end
@@ -831,7 +908,7 @@ local function recent()
             hs.task.new(PYTHON, nil, args):start()
             hs.alert.show("Finding your follow-ups. A notification will say when they're in Reminders.")
           end })
-        or { title = "Follow-ups (off in settings.json)", disabled = true },
+        or { title = "Follow-ups (not installed)", disabled = true },
       -- rate a past call, or give it a goal afterwards (the review is redone with the goal).
       { title = (hs.fs.attributes(folder .. "/selfcheck.json") and "Rate my listening again" or "Rate my listening"),
         fn = function() selfCheck(folder) end },
@@ -866,6 +943,8 @@ function M.menuItems()
     or { title = "Record a meeting now", fn = function() ask(M.start, false) end })
   if active then add({ title = "Set this call's goal", fn = M.setGoal }) end
   add({ title = "Pitch timer during calls: " .. (pitch.enabled() and "on" or "off"), fn = pitch.toggle })
+  add({ title = "Claude coaching: " .. (({ on = "on", off = "off" })[cloudChoice()] or "not chosen yet"),
+        fn = function() M.chooseCloud() end })
   add({ title = "Upcoming calls: prep", menu = upcomingMenu() })
   add({ title = "Recent meetings", menu = recent() })
   if hs.fs.attributes(MEET .. "/calls.html") then

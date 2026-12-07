@@ -18,10 +18,11 @@ import sys
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SETTINGS = json.load(open(os.path.join(HERE, "settings.json")))
-MEET = os.path.expanduser(SETTINGS.get("meetings_folder", "~/Earshot Meetings"))
 sys.path.insert(0, HERE)
-from meeting_review import grade, t, e, clock_s, CLAUDE, selfcheck, pitches, claude_env, CLAUDE_LEAN, lean_dir, font_css   # noqa: E402
+from earshot_privacy import may_reuse, on, cloud_choice, settings   # noqa: E402
+SETTINGS = settings()
+MEET = os.path.expanduser(SETTINGS.get("meetings_folder") or "~/Earshot Meetings")
+from meeting_review import grade, t, e, clock_s, CLAUDE, selfcheck, pitches, claude_env, CLAUDE_LEAN, lean_dir, font_css, UNTRUSTED, wrap   # noqa: E402
 
 PATTERN_SCHEMA = {"type": "object", "properties": {
     "headline": {"type": "string", "description": "one plain sentence to the user on how their listening is trending, under 18 words"},
@@ -62,19 +63,28 @@ def calls():
     return out
 
 
+def shared(items):
+    """The calls whose reviews may be part of a request about other calls: only those you let go to Claude from the
+    start, with coaching on (earshot_privacy.may_reuse). A call kept on the Mac, sent once from the menu, or with
+    its choice missing never is."""
+    return [i for i in items if may_reuse(os.path.join(MEET, i["name"]))]
+
+
 def patterns(items, force=False):
-    """What keeps coming up across calls, from Claude. Cached until a review changes."""
-    if len(items) < 2:
-        return None
+    """What keeps coming up across calls, from Claude, read only from the calls that may be shared. Cached until
+    that set of reviews changes. The cache lists the calls it came from, so nothing else ever reuses it wrongly."""
+    items = shared(items)
     path = os.path.join(MEET, "patterns.json")
-    key = hashlib.sha1("".join(i["name"] + str(os.path.getmtime(os.path.join(MEET, i["name"], "review.json")))
-                               for i in items).encode()).hexdigest()
+    key = hashlib.sha1(("v2" + "".join(i["name"] + str(os.path.getmtime(os.path.join(MEET, i["name"], "review.json")))
+                                      for i in items)).encode()).hexdigest()
     try:
         cached = json.load(open(path))
         if cached.get("key") == key and not force:
             return cached["patterns"]
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         cached = None
+    if len(items) < 2 or cloud_choice() != "on" or not on("call_reviews"):
+        return cached["patterns"] if cached else None      # not allowed to ask: the last ones, shown on this Mac only
     brief = []
     for i in items:
         r = i["r"]
@@ -87,21 +97,22 @@ def patterns(items, force=False):
     prompt = ("These are reviews of the user's recorded calls, oldest first. Find what keeps coming up in how they "
               "listen and present themselves, what is getting better, and the one habit to practise next. Write to them "
               "as \"you\". Name the "
-              "calls each point comes from. Plain words, short sentences, no em dashes, no flattery.\n\n"
-              + json.dumps(brief, indent=1))
-    env = claude_env()
+              "calls each point comes from. Plain words, short sentences, no em dashes, no flattery. Describe what "
+              "they did on the calls, never their personality or feelings.\n" + UNTRUSTED + "\n\n"
+              + wrap("reviews", json.dumps(brief, indent=1)))
     try:
+        env = claude_env()
         run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "opus", "--output-format", "json",
                               "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(PATTERN_SCHEMA)],
                              input=prompt, capture_output=True, text=True, timeout=600, env=env, cwd=lean_dir())
         out = json.loads(run.stdout)
         p = out.get("structured_output")
-    except (ValueError, subprocess.SubprocessError, OSError):
+    except (ValueError, subprocess.SubprocessError, OSError, RuntimeError):
         p = None
     if not p:
-        return cached["patterns"] if cached else None
+        return cached["patterns"] if cached else None      # shown on this Mac only; reuse is checked by its calls list
     with open(path, "w") as f:
-        json.dump({"key": key, "patterns": p}, f, indent=1)
+        json.dump({"key": key, "calls": [i["name"] for i in items], "patterns": p}, f, indent=1)
     return p
 
 

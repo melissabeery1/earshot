@@ -27,6 +27,8 @@ from difflib import SequenceMatcher
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from earshot_privacy import may_send   # noqa: E402
 MODEL = os.path.join(HERE, "models", "ggml-large-v3-turbo-q5_0.bin")
 VAD = os.path.join(HERE, "models", "ggml-silero-v5.1.2.bin")   # finds the speech, so timestamps survive long silences
 WHISPER = "/opt/homebrew/bin/whisper-cli"
@@ -368,9 +370,6 @@ def main(folder):
         pass
     if not meta_ok:
         meta = {}
-    # Nothing goes to Claude unless the call's details were read and say you chose to allow it. If meeting.json
-    # can't be read, or has no choice saved, the choice can't be known, so it stays on the Mac.
-    keep_local = not meta_ok or meta.get("local_only") is not False
     event = (meta.get("event") or "").strip()
     me_wav, them_wav = os.path.join(folder, "me.wav"), os.path.join(folder, "them.wav")
     # Check what was really captured before anything else, so a failed recording never reads as a silent call.
@@ -445,20 +444,14 @@ def main(folder):
     # moments. Then your follow-ups (meeting_followups.py): Claude lists what you agreed to do and adds each one to
     # Apple Reminders. Both take a few minutes, so they run on their own, one after the other, and a notification
     # says when each is ready.
-    try:
-        settings = dict(json.load(open(os.path.join(HERE, "settings.json"))))
-    except (OSError, ValueError, TypeError):
-        settings = {}
+    # Nothing goes to Claude unless earshot_privacy says this call may go by itself: coaching on, the step on in
+    # settings.json, and the call marked to send. Anything missing or unreadable keeps it on the Mac.
+    review = may_send(folder, "call_reviews") and side == "both"     # no listening grade from half a conversation
+    follow = may_send(folder, "follow_ups") and side in ("both", "me")   # your promises need your microphone
     steps = []
-    if keep_local:                                            # nothing goes to Claude
-        settings = {"call_reviews": False, "follow_ups": False}
-    if side != "both":                                        # no listening grade from half a conversation
-        settings["call_reviews"] = False
-    if side == "them":                                        # your promises weren't heard
-        settings["follow_ups"] = False
-    if settings.get("call_reviews", True):
+    if review:
         steps.append('"$0" "$1" "$3" --notify > "$3/review.log" 2>&1')
-    if settings.get("follow_ups", True):
+    if follow:
         steps.append('"$0" "$2" "$3" > "$3/followups.log" 2>&1')
     if steps and not os.environ.get("EARSHOT_TEST"):
         subprocess.Popen(["/bin/sh", "-c", "; ".join(steps), sys.executable, os.path.join(HERE, "meeting_review.py"),

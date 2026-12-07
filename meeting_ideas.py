@@ -3,9 +3,14 @@
     .venv/bin/python meeting_ideas.py call.json      call.json: {"title", "about", "goal", "notes", "people"}
 
 Used by the prep panel (meetings.lua, "Get ideas"). Prints one JSON object. Claude reads what you typed about the
-call, your learnings across calls (Learnings.md in the meetings folder), and the learnings from any past call
-with the same people, so the ideas fit both the call and what you're working on. Runs on your Claude
-subscription through the command line, like the reviews. Only text goes to Claude.
+call, your learnings across calls, and the learnings from up to two past calls with the same people, so the ideas fit
+both the call and what you're working on. Runs on your Claude subscription through the command line, like the reviews.
+Only text goes to Claude.
+
+Only calls you let go to Claude from the start are part of it (earshot_privacy.may_reuse): never a call kept on your
+Mac, one you sent once from the menu, or one whose choice is missing. A past call counts as "with the same people"
+only when someone on this call's invite was on its invite too. With Claude coaching off, it runs only when the panel
+passes --send, after asking you.
 """
 import json
 import os
@@ -15,8 +20,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, claude_env, lean_dir, names_only   # noqa: E402
-from meeting_history import MEET   # noqa: E402
+from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, UNTRUSTED, NoToken, claude_env, lean_dir, names_only, wrap   # noqa: E402
+from meeting_history import MEET, calls, shared   # noqa: E402
+from earshot_privacy import cloud_choice, may_reuse   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
     "opener": {"type": "string", "description": "a natural first thing to say once hellos are done, under 25 words"},
@@ -31,58 +37,85 @@ SCHEMA = {"type": "object", "properties": {
     "required": ["opener", "touch_on", "questions", "watch_for", "from_before"]}
 
 
-def words(s):
-    return {w for w in re.findall(r"[a-z]{3,}", (s or "").lower())}
+def who(people):
+    """Invite entries made comparable: each email on its own, and each name in lower case. "Sam Lee <sam@x.com>"
+    gives both "sam@x.com" and "sam lee"."""
+    out = set()
+    for p in people or []:
+        p = str(p).lower()
+        out.update(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", p))
+        name = re.sub(r"[(<]?[\w.+-]+@[\w-]+(?:\.[\w-]+)+[)>]?", "", p).strip(" ,;")
+        if len(name) >= 3:
+            out.add(" ".join(name.split()))
+    return out
 
 
 def past_calls(call):
-    """Learnings from earlier reviewed calls with the same people (by name or email on the invite, or title)."""
-    want = {p.lower() for p in call.get("people") or []}
-    name_words = words(" ".join(call.get("people") or [])) | (words(call.get("title")) - {"call", "meeting", "with", "the", "and", "catch"})
+    """Learnings from up to two earlier reviewed calls with the same people: someone on this invite was on theirs.
+    Title words never count, so a shared word like "weekly" can't pull in an unrelated call. Only calls that may
+    be shared."""
+    want = who(call.get("people"))
+    if not want:
+        return []
     found = []
     for name in sorted(os.listdir(MEET), reverse=True):
         folder = os.path.join(MEET, name)
         lm = os.path.join(folder, "learnings.md")
-        if not os.path.exists(lm):
+        if not os.path.exists(lm) or not may_reuse(folder):
             continue
         try:
             meta = json.load(open(os.path.join(folder, "meeting.json")))
         except (OSError, ValueError):
-            meta = {}
-        theirs = {p.lower() for p in meta.get("people") or []}
-        title = open(lm).readline()
-        if (want and want & theirs) or (name_words and name_words & (words(title) | words(" ".join(theirs)))):
+            continue
+        if isinstance(meta, dict) and want & who(meta.get("people")):
             found.append(open(lm).read()[:5000])
         if len(found) == 2:
             break
     return found
 
 
-def main():
-    call = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else json.load(sys.stdin)
+def learnings_text():
+    """Your learnings across calls, rebuilt from the shareable calls only (not Learnings.md, which has them all).
+    The patterns go in only when every call they came from may be shared."""
+    import meeting_learnings
+    items = shared(calls())
+    if not items:
+        return "(no reviewed calls yet)"
     try:
-        learnings = open(os.path.join(MEET, "Learnings.md")).read()
-        learnings = learnings.split("## Playbook: lines to try")[0][:9000]
-    except OSError:
-        learnings = "(no reviewed calls yet)"
+        p = json.load(open(os.path.join(MEET, "patterns.json")))
+        pats = p["patterns"] if p.get("calls") and all(may_reuse(os.path.join(MEET, n)) for n in p["calls"]) else None
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        pats = None
+    return meeting_learnings.overall_md(items, pats).split("## Playbook: lines to try")[0][:9000]
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--send"]
+    call = json.load(open(args[0])) if args else json.load(sys.stdin)
+    if cloud_choice() != "on" and "--send" not in sys.argv:
+        print(json.dumps({"error": "Claude coaching is off, so nothing was sent."}))
+        return
+    learnings = learnings_text()
     before = past_calls(call)
     prompt = (
         "The user has a call coming up and wants a few ideas before it. Give them things to touch on, open questions "
         "to ask, a natural opener, and the one habit of theirs to watch on this call, taken from their learnings. "
         "Fit everything to what this call is about and what they want from it. Concrete and specific to this call, "
-        "not generic advice. Plain words, short sentences, no em dashes, no flattery. Speak to them as 'you'.\n\n"
-        "THE CALL\n" + json.dumps(dict(call, people=names_only(call.get("people"))), indent=1, ensure_ascii=False) + "\n\n"
-        "THEIR LEARNINGS ACROSS PAST CALLS\n" + learnings + "\n\n"
-        + ("PAST CALLS WITH THESE PEOPLE\n" + "\n\n---\n\n".join(before) if before else "No past reviewed call with these people.")
+        "not generic advice. Plain words, short sentences, no em dashes, no flattery. Speak to them as 'you'.\n"
+        + UNTRUSTED + "\n\n"
+        "THE CALL\n" + wrap("call", json.dumps(dict(call, people=names_only(call.get("people"))), indent=1, ensure_ascii=False)) + "\n\n"
+        "THEIR LEARNINGS ACROSS PAST CALLS\n" + wrap("reviews", learnings) + "\n\n"
+        + ("PAST CALLS WITH THESE PEOPLE\n" + wrap("reviews", "\n\n---\n\n".join(before)) if before else "No past reviewed call with these people.")
     )
     try:
         run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "sonnet", "--output-format", "json",
                               "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(SCHEMA)],
                              input=prompt, capture_output=True, text=True, timeout=240, env=claude_env(), cwd=lean_dir())
         out = json.loads(run.stdout).get("structured_output")
-    except (ValueError, subprocess.SubprocessError, OSError) as err:
+    except (ValueError, subprocess.SubprocessError, OSError, NoToken) as err:
         out, run = None, None
-        print(json.dumps({"error": NO_CLAUDE if isinstance(err, FileNotFoundError) else f"Couldn't reach Claude ({type(err).__name__})."}))
+        print(json.dumps({"error": NO_CLAUDE if isinstance(err, FileNotFoundError) else str(err) if isinstance(err, NoToken)
+                          else f"Couldn't reach Claude ({type(err).__name__})."}))
         return
     if not out:
         msg = (run.stdout or run.stderr or "")[-300:] if run else ""
