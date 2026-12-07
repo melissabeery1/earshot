@@ -176,7 +176,7 @@ Claude installs everything and walks you through the few switches only you can f
    - a play button on every moment, showing how long the clip is, with 1x to 2x speed
    - a sticky bar to jump between sections
 5. **A notification** when the review is ready, showing the grade and a one-line verdict.
-6. **Your follow-ups, for Apple Reminders.** After the review, Claude reads the transcript once and picks out only what you said you'd do, or were asked to do and agreed to. The other person's jobs, vague "let's stay in touch" lines and anything finished on the call are left out. Each one comes with the words it came from and the time in the call. If those words aren't in the transcript, it's flagged and left unticked. A notification opens the list: tick the ones you want and they go into a Reminders list called Earshot, with the call's title and date in the note, and a due date only if you named a day. Rather skip the list? Choose **Follow-ups: add them all to Reminders** in the menu. Either way they're saved as `followups.md` in the call's folder, and Earshot checks Reminders before adding, so a retry never adds one twice.
+6. **Your follow-ups, for Apple Reminders.** After the review, Claude reads the transcript once and picks out only what you said you'd do, or were asked to do and agreed to. The other person's jobs, vague "let's stay in touch" lines and anything finished on the call are left out. Each one comes with the words it came from and the time in the call. If those words aren't in the transcript, it's flagged and left unticked. A notification opens the list: tick the ones you want and they go into a Reminders list called Earshot, with the call's title and date in the note, and a due date only if you named a day. Rather skip the list? Choose **Follow-ups: add them all to Reminders** in the menu. Either way they're saved as `followups.md` in the call's folder, and before adding one, Earshot looks in Reminders for its tag, to keep a retry from adding it again.
 
 ### All my calls
 
@@ -403,7 +403,7 @@ Every call gets a folder like `2026-01-15 1000 Call/` in your meetings folder (`
 | `pitches.json` | Each open question and how long your answer took |
 | `review.json`, `review.html` | Claude's review, and the page made from it |
 | `learnings.md` | The review as markdown |
-| `followups.json`, `followups.md` | Your follow-ups from the call, with the words each came from. `followups.json` also notes which are in Reminders. Each reminder carries a short tag, checked before adding, so a retry never adds one twice |
+| `followups.json`, `followups.md` | Your follow-ups from the call, with the words each came from. `followups.json` also notes which are in Reminders. Each reminder carries a short tag that Earshot looks for in Reminders before adding, to keep a retry from adding it again |
 
 In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your learnings across calls), `patterns.json` (what keeps coming up), `prep.json` (your goals and notes before calls) and `upcoming-calendar.json` (the next two weeks).
 

@@ -15,9 +15,9 @@ check it. A due date is kept only when a day was said.
 Review mode (follow_ups_mode, see earshot_privacy.py) is the default on a new Mac: a notification lists what was
 found and you tick the ones that go to Reminders. Auto mode adds them all, as before.
 
-Never added twice: one run at a time per call (a lock), each one is marked "pending" before it's sent to Reminders,
+Guarding against doubles: one run at a time per call (a lock), each one is marked "pending" before it's sent to Reminders,
 and each reminder's note carries an [earshot:...] tag that's looked for before anything is added. So a crash, a
-timeout or a retry finds the one already there. Reading a call again (--again) skips any follow-up with the same
+timeout or a retry should find the one already there. Reading a call again (--again) skips any follow-up with the same
 words from the call as one you already have.
 
 Runs on your Claude subscription through the command line, with the same sign-in as the reviews. What goes to

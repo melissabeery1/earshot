@@ -49,7 +49,7 @@ What each part does, what you can tune, and how to test it all without a live ca
 | `meeting_finish.py` | Echo removal, transcription, and merging the two sides into `transcript.md` |
 | `meeting_coach.py` | The scorecard: talk time, monologues, overlaps and pauses from the sound, questions from the words |
 | `meeting_review.py` | Asks Claude for the review as structured JSON, then builds the review page with timed clips |
-| `meeting_followups.py` | Asks Claude for your own follow-ups from a call, checks each one's words against the transcript, and adds the ones you pick to Apple Reminders, never twice |
+| `meeting_followups.py` | Asks Claude for your own follow-ups from a call, checks each one's words against the transcript, and adds the ones you pick to Apple Reminders, looking first for any it already added |
 | `meeting_ideas.py` | Get ideas: an opener, things to touch on, questions and the habit to watch, for the prep panel and the card |
 | `meeting_history.py` | Builds the All my calls page and asks Claude what keeps coming up across calls |
 | `save-review-token.sh` | Gives the review its own long-lived Claude sign-in |
@@ -131,7 +131,7 @@ About a minute. 41 Python checks and 17 Lua checks, every one on made-up calls i
 | `test_privacy.py` | Every mix of coaching choice, settings and per-call choice, including missing and broken files. Only one mix sends by itself. Each script that talks to Claude refuses a call it may not send |
 | `test_derived.py` | A call kept on your Mac, or sent once by your click, never turns up later in patterns across calls or Get ideas. Past calls match by people, not title words |
 | `test_isolation.py` | Claude runs with your settings, hooks and plugins off, gets only a few basic settings from your Mac, finds the transcript fenced off, and gets nothing at all without the saved sign-in |
-| `test_followups.py` | Nothing reaches Reminders until chosen. Two runs at once, a crash between adding and saving, a Reminders timeout or a second read never add one twice. Due dates only when a day was said |
+| `test_followups.py` | Nothing reaches Reminders until chosen. Against a stand-in for Reminders: two runs at once, a crash between adding and saving, a Reminders timeout or a second read add nothing twice. Due dates only when a day was said |
 | `test_quotes.py` | A review quote that isn't in the transcript is flagged on the page |
 | `test_files.py` | A call's review and follow-up files, and your coaching choice, can be read only by your account |
 | `lua/run.lua` | The menu's privacy rule matches the Python one, case by case. Asking before sending a kept call. Dictation pastes only where you started, keeps your clipboard, waits in a password field, keeps a failed clip and respects paused history. Cleanup never follows a link |

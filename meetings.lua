@@ -1114,7 +1114,7 @@ function M.cleanup(now)
       end
       local raw = hs.fs.symlinkAttributes(folder .. "/them-live.raw")
       if raw and raw.mode == "file" and now - raw.modification > 86400 and os.remove(folder .. "/them-live.raw") then gone = gone + 1 end
-      -- Follow-ups that couldn't reach Reminders last time are tried again (only those, so none is added twice).
+      -- Follow-ups that couldn't reach Reminders last time are tried again (only those, and each is looked for in Reminders first).
       local fu = hs.fs.attributes(folder .. "/followups.json") and hs.json.read(folder .. "/followups.json")
       for _, x in ipairs(fu and fu.items or {}) do
         if x.in_reminders == false then

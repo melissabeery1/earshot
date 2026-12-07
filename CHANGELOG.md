@@ -17,7 +17,7 @@ A pass on privacy and the bugs that could cost you words, a clipboard or a remin
 
 - After a call, a notification opens the list. Each follow-up shows the words it came from and when. Tick the ones you want and they go into Reminders. Ones whose words aren't in the transcript are flagged and left unticked.
 - A due date is only set when you named a day, and never before the call.
-- Never added twice: not by a retry, a Reminders timeout, a crash halfway, two runs at once or reading the call again.
+- Each follow-up carries a short tag in its Reminders note, and Earshot looks for it before adding, one run at a time per call. That's there to stop a retry, a Reminders timeout or a crash halfway from adding one again.
 - Prefer the old way? **Follow-ups: add them all to Reminders** in the menu. If your Mac already had follow-ups going into Reminders, it keeps doing that.
 
 ### Dictation
