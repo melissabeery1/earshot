@@ -15,10 +15,19 @@ local TMP    = os.getenv("TMPDIR")          -- each clip is dictation-<n>.wav he
 
 local M = {}
 
+-- Opens a file or folder. The path goes to `open` as an argument, never through a shell, so any name is safe.
+local function open(path, textEdit)
+  hs.task.new("/usr/bin/open", nil, textEdit and { "-e", path } or { path }):start()
+end
+M.open = open
+
 -- First run: your word list, snippets and spelling fixes start as copies of the examples.
 for _, name in ipairs({ "words", "snippets", "fixes" }) do
   if not hs.fs.attributes(HERE .. "/" .. name .. ".txt") then
-    hs.execute("cp '" .. HERE .. "/" .. name .. ".example.txt' '" .. HERE .. "/" .. name .. ".txt'")
+    local src, dst = io.open(HERE .. "/" .. name .. ".example.txt", "r"), io.open(HERE .. "/" .. name .. ".txt", "w")
+    if src and dst then dst:write(src:read("*a")) end
+    if src then src:close() end
+    if dst then dst:close() end
   end
 end
 
@@ -131,14 +140,90 @@ local function trace(msg)
 end
 M.trace = trace
 
-local function paste(text)
-  local before = hs.pasteboard.getContents()
-  hs.pasteboard.setContents(text)
-  hs.eventtap.keyStroke({ "cmd" }, "v", 0)
-  hs.timer.doAfter(0.8, function() if before then hs.pasteboard.setContents(before) end end)   -- your clipboard comes back
-  local log = io.open(HERE .. "/history.txt", "a")                   -- on this Mac only, in case a paste lands nowhere
-  if log then log:write(os.date("%Y-%m-%d %H:%M  ") .. text .. "\n"); log:close() end
+------------------------------------------------------------------ history: on this Mac only, yours to pause or clear
+local HISTORY = HERE .. "/history.txt"
+local function historyPaused() return hs.settings.get("earshot.historyPaused") == true end
+local function remember(text)
+  if historyPaused() then return end
+  local log = io.open(HISTORY, "a")                                  -- in case a paste lands nowhere
+  if log then log:write(os.date("%Y-%m-%d %H:%M  ") .. text:gsub("\n", " ") .. "\n"); log:close() end
 end
+-- Only your account can read what you've dictated.
+for _, f in ipairs({ HISTORY, HERE .. "/stats.csv" }) do
+  if not hs.fs.attributes(f) then local h = io.open(f, "a"); if h then h:close() end end
+  hs.task.new("/bin/chmod", nil, { "600", f }):start()
+end
+
+------------------------------------------------------------------ pasting, without losing your clipboard
+-- The words go in through the clipboard and Cmd-V. Everything on the clipboard before (text, images, files) is put
+-- back afterwards, unless you copied something new in the meantime: then yours is left alone. Pastes queue, so two
+-- quick dictations never swap clipboards with each other. With nothing on the clipboard before, it's emptied again,
+-- so your words don't sit there.
+local queue, pasting = {}, false
+local drain
+function drain()
+  local text = table.remove(queue, 1)
+  if not text then pasting = false; return end
+  pasting = true
+  local saved = hs.pasteboard.readAllData()
+  hs.pasteboard.setContents(text)
+  local mine = hs.pasteboard.changeCount()
+  hs.eventtap.keyStroke({ "cmd" }, "v", 0)
+  hs.timer.doAfter(0.8, function()
+    if hs.pasteboard.changeCount() == mine then                      -- still ours: yours comes back
+      if saved and next(saved) then hs.pasteboard.writeAllData(saved) else hs.pasteboard.clearContents() end
+    end
+    drain()
+  end)
+end
+local function rawPaste(text)
+  table.insert(queue, text)
+  if not pasting then drain() end
+end
+M.rawPaste = rawPaste                                                -- for the checks
+
+-- Where you were when you started talking: the app and its window. The words go only there.
+local function focusNow()
+  local app, win = hs.application.frontmostApplication(), hs.window.focusedWindow()
+  return { pid = app and app:pid(), name = app and app:name() or "?", win = win and win:id() }
+end
+local function secureTyping()                                         -- a password field, or Secure Keyboard Entry
+  return hs.eventtap.isSecureInputEnabled and hs.eventtap.isSecureInputEnabled() or false
+end
+-- Words that couldn't go where you were: kept in memory only, for 10 minutes, until you paste them with
+-- Control-Option-V. Never switched back to the old app for you.
+local held, heldTimer
+local function hold(text, why)
+  held = text
+  if heldTimer then heldTimer:stop() end
+  heldTimer = hs.timer.doAfter(600, function() held = nil end)
+  hs.alert.show(why .. " Your words are ready: press Control-Option-V to paste them where you are now.", 6)
+end
+M.held = function() return held end                                   -- for the checks
+
+local function paste(text, target, again)
+  if secureTyping() then
+    return hold(text, "A password field or secure typing is on, so nothing was pasted.")
+  end
+  if target then
+    local now = focusNow()
+    if now.pid ~= target.pid or (target.win and now.win and now.win ~= target.win) then
+      trace("focus moved from " .. target.name .. " to " .. now.name .. ": holding the words")
+      return hold(text, "You moved to " .. now.name .. ", so the words weren't pasted there.")
+    end
+  end
+  rawPaste(text)
+  if not again then remember(text) end
+end
+M.paste = paste                                                       -- for the checks
+M.pasteHeld = hs.hotkey.bind({ "ctrl", "alt" }, "v", function()
+  if not held then hs.alert.show("No words waiting to paste"); return end
+  if secureTyping() then hs.alert.show("A password field or secure typing is on, so nothing was pasted."); return end
+  local text = held
+  held = nil
+  if heldTimer then heldTimer:stop() end
+  rawPaste(text); remember(text)
+end)
 
 ------------------------------------------------------------------ snippets: say a short phrase, get saved text
 -- snippets.txt, one per line: "my website = https://example.com". The whole dictation has to be the
@@ -179,8 +264,29 @@ end
 
 ------------------------------------------------------------------ sending the recording to the server
 local working = false                                                -- a clip is on its way to the server
+local targets = {}                                                   -- clip path -> where you were when you started
+-- A clip that couldn't be turned into words is kept (one at a time, for an hour) so you can try it again from the
+-- menu instead of saying it all over. It's deleted once its words are back, or after the hour.
+local RETRY = TMP .. "earshot-retry.wav"
+local retryTimer
+local function keepForRetry(WAV)
+  os.remove(RETRY)
+  if WAV ~= RETRY and not os.rename(WAV, RETRY) then os.remove(WAV); return end
+  if retryTimer then retryTimer:stop() end
+  retryTimer = hs.timer.doAfter(3600, function() os.remove(RETRY) end)
+end
+do                                                                   -- left over from before a restart
+  local a = hs.fs.attributes(RETRY)
+  if a and os.time() - a.modification > 3600 then os.remove(RETRY) end
+  local ok, iter, dir = pcall(hs.fs.dir, TMP)
+  if ok and iter then
+    for name in iter, dir do if name:match("^dictation%-.*%.wav$") then os.remove(TMP .. name) end end
+  end
+end
 local transcribe
 function transcribe(WAV)
+  local target = targets[WAV]
+  targets[WAV] = nil
   local f = io.open(WAV, "rb")
   if not f then working = false; hide(); return end
   local audio = f:read("*a"); f:close()
@@ -198,9 +304,10 @@ function transcribe(WAV)
   local done = false
   local guard = hs.timer.doAfter(math.max(20, (lastHeld or 0) * 2), function()   -- no answer: the server is stuck
     if done then return end
-    done = true; working = false; hide(); os.remove(WAV)
+    done = true; working = false; hide(); keepForRetry(WAV)
     restartServer("a clip got no answer")
-    hs.alert.show("Dictation got stuck and is restarting. Try again in 10 seconds.")
+    hs.alert.show("Dictation got stuck and is restarting. Your recording is kept: in 10 seconds, choose Try my last "
+      .. "dictation again in the menu.", 6)
   end)
   hs.http.asyncPost("http://127.0.0.1:" .. PORT .. "/inference", body,
     { ["Content-Type"] = "multipart/form-data; boundary=" .. b },
@@ -209,22 +316,25 @@ function transcribe(WAV)
       done = true; guard:stop()
       working = false
       hide()
-      os.remove(WAV)                                                 -- the words are back, so the voice clip goes
       trace("server answered: status " .. tostring(status) .. ", " .. #(text or "") .. " characters")
-      if status ~= 200 then
+      if status ~= 200 then                                          -- no words: the clip is kept to try again
+        keepForRetry(WAV)
         startServer()
-        hs.alert.show("Dictation is starting up. Try again in a few seconds.")
+        hs.alert.show("Dictation is starting up. Your recording is kept: in a few seconds, choose Try my last "
+          .. "dictation again in the menu.", 6)
         return
       end
+      os.remove(WAV)                                                 -- the words are back, so the voice clip goes
+      if WAV == RETRY and retryTimer then retryTimer:stop() end
       text = tidy(text or "")
       trace(text == "" and "nothing to type (silence, or only filler)" or ("typing " .. select(2, text:gsub("%S+", "")) .. " words into " .. ((hs.application.frontmostApplication() or {}).name and hs.application.frontmostApplication():name() or "?")))
       if text == "" then return end
       local saved = snippet(text)
-      if saved then paste(saved); return end
+      if saved then paste(saved, target); return end
       local _, n = text:gsub("%S+", "")
       logStats(n, lastHeld)
-      if M.polish then M.polish(text, function(out) paste(out .. " ") end)
-      else paste(text .. " ") end
+      if M.polish then M.polish(text, function(out) paste(out .. " ", target) end)
+      else paste(text .. " ", target) end
     end)
 end
 
@@ -265,7 +375,9 @@ local function begin()
   rec = true
   clipNo = clipNo + 1
   trace("Fn down: listening (recorder " .. ((recorder and recorder:isRunning()) and "running" or "NOT running") .. ")")
-  tell("start " .. TMP .. "dictation-" .. clipNo .. ".wav")
+  local clip = TMP .. "dictation-" .. os.time() .. "-" .. clipNo .. ".wav"   -- never the name of a clip from before a restart
+  targets[clip] = focusNow()
+  tell("start " .. clip)
   showTimer = hs.timer.doAfter(MIN_HOLD, function() show("● Listening"); if M.listening then M.listening(true) end end)   -- a quick tap never flashes the pill
 end
 
@@ -337,7 +449,7 @@ local function history()
     f:close()
   end
   if #items == 0 then hs.alert.show("Nothing dictated yet"); return end
-  local chooser = hs.chooser.new(function(choice) if choice then paste(choice.text) end end)
+  local chooser = hs.chooser.new(function(choice) if choice then paste(choice.text, nil, true) end end)
   chooser:choices(items):searchSubText(true):placeholderText("Search everything you've dictated"):rows(12):show()
 end
 M.history = hs.hotkey.bind({ "ctrl", "alt" }, "h", history)
@@ -353,12 +465,12 @@ M.faceIdle, M.faceListening = icon("icons/idle.png"), icon("icons/listening.png"
 
 -- Highlight a word that came out wrong, choose this, and Whisper is told the right spelling from then on.
 local function addWord()
-  local before = hs.pasteboard.getContents()
+  local before = hs.pasteboard.readAllData()                         -- everything on it, not just text
   hs.pasteboard.clearContents()
   hs.eventtap.keyStroke({ "cmd" }, "c", 0)
   hs.timer.doAfter(0.3, function()
     local w = (hs.pasteboard.getContents() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if before then hs.pasteboard.setContents(before) end
+    if before and next(before) then hs.pasteboard.writeAllData(before) else hs.pasteboard.clearContents() end
     if w == "" or #w > 40 or w:find("\n") then hs.alert.show("Highlight a word or name first"); return end
     local f = io.open(HERE .. "/words.txt", "a")
     if f then f:write(", " .. w); f:close() end
@@ -369,7 +481,7 @@ M.addWord = addWord
 
 -- What's new: the newest date's lines from whats-new.md; any line opens the whole running list.
 local function whatsNew()
-  local function openList() hs.execute("open -e '" .. HERE .. "/whats-new.md'") end
+  local function openList() open(HERE .. "/whats-new.md", true) end
   local items, date = {}, nil
   local f = io.open(HERE .. "/whats-new.md")
   if f then
@@ -403,13 +515,29 @@ if M.menu then
     { title = string.format("This week: %s words%s", words, wpm > 0 and (" · about " .. wpm .. " a minute") or ""), disabled = true },
     { title = "-" },
     { title = "Search what I've dictated  (Control-Option-H)", fn = history },
+    { title = historyPaused() and "Resume dictation history" or "Pause dictation history", fn = function()
+      hs.settings.set("earshot.historyPaused", not historyPaused())
+      hs.alert.show(historyPaused() and "Dictation history paused: nothing new is saved." or "Dictation history is back on.")
+    end },
+    { title = "Clear dictation history…", fn = function()
+      if hs.dialog.blockAlert("Clear everything you've dictated?", "This deletes history.txt's contents on this Mac. "
+          .. "It can't be undone.", "Clear it", "Cancel") ~= "Clear it" then return end
+      local f = io.open(HISTORY, "w"); if f then f:close() end
+      hs.alert.show("Dictation history cleared.")
+    end },
     { title = "Add the highlighted word to my word list", fn = addWord },
-    { title = "Edit my word list", fn = function() hs.execute("open -e '" .. HERE .. "/words.txt'") end },
-    { title = "Edit my snippets", fn = function() hs.execute("open -e '" .. HERE .. "/snippets.txt'") end },
-    { title = "Edit my transcript spelling fixes", fn = function() hs.execute("open -e '" .. HERE .. "/fixes.txt'") end },
+    { title = "Edit my word list", fn = function() open(HERE .. "/words.txt", true) end },
+    { title = "Edit my snippets", fn = function() open(HERE .. "/snippets.txt", true) end },
+    { title = "Edit my transcript spelling fixes", fn = function() open(HERE .. "/fixes.txt", true) end },
     { title = "-" },
     table.unpack(meetings and meetings.menuItems() or {}),
   }
+  if hs.fs.attributes(RETRY) then                                    -- a clip that didn't turn into words
+    table.insert(items, 5, { title = "Try my last dictation again", fn = function()
+      if working then hs.alert.show("Still writing the last one"); return end
+      targets[RETRY] = focusNow(); working = true; transcribe(RETRY)
+    end })
+  end
   -- Meetings (meetings.lua) adds its own lines; the restart and settings lines stay last.
   local tail = {
     { title = "-" },
