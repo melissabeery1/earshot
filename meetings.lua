@@ -160,6 +160,15 @@ local function saveChoice(v)
   hs.fs.mkdir(os.getenv("HOME") .. "/.config"); hs.fs.mkdir(os.getenv("HOME") .. "/.config/earshot")
   local c = readJSON(CHOICES) or {}
   c.cloud, c.chosen = v, os.date("%Y-%m-%dT%H:%M:%S")
+  if c.follow_ups_mode ~= "review" and c.follow_ups_mode ~= "auto" then
+    -- A Mac that already has follow-ups in Reminders keeps adding them all; a new one asks first.
+    local had = false
+    local ok, iter, dir = pcall(hs.fs.dir, MEET)
+    if ok and iter then
+      for name in iter, dir do if hs.fs.attributes(MEET .. "/" .. name .. "/followups.json") then had = true end end
+    end
+    c.follow_ups_mode = had and "auto" or "review"
+  end
   local f = io.open(CHOICES, "w")
   if f then f:write(hs.json.encode(c, true)); f:close() end
   hs.task.new("/bin/chmod", nil, { "600", CHOICES }):start()
@@ -214,6 +223,45 @@ local function ask(onRecord, asked, webinar)
       if b.go then onRecord(((b.goal or ""):gsub("^%s+", ""):gsub("%s+$", "")), b["local"] == true, b.nostop == true) end
     end, "Record this meeting?")
   if asked then hs.timer.doAfter(90, function() if not active then closePanel() end end) end
+end
+
+-- Follow-ups waiting for you (review mode): each with the words from the call it came from. Ticked ones go to
+-- Reminders. One that couldn't be found in the transcript starts unticked, marked so you can check it.
+local function waitingFollowUps(folder)
+  local fu = readJSON(folder .. "/followups.json")
+  local out = {}
+  for _, x in ipairs(fu and type(fu.items) == "table" and fu.items or {}) do
+    if type(x) == "table" and x.id and not x.in_reminders and not x.declined and x.chosen == nil then out[#out + 1] = x end
+  end
+  return out
+end
+M.waitingFollowUps = waitingFollowUps
+local function esc(s) return (tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")) end
+function M.followUpsPanel(folder)
+  local items = waitingFollowUps(folder)
+  if #items == 0 then hs.alert.show("No follow-ups waiting for this call."); return end
+  local rows = {}
+  for _, x in ipairs(items) do
+    local ok = x.found ~= false
+    rows[#rows + 1] = '<label class="fu"><input type="checkbox" data-id="' .. esc(x.id) .. '"' .. (ok and " checked" or "") .. '> <b>'
+      .. esc(x.title) .. "</b>" .. ((x.due or "") ~= "" and (" <span>· by " .. esc(x.due) .. "</span>") or "")
+      .. (x.quote and ('<span class="said">"' .. esc(x.quote) .. '" (' .. esc(x.time) .. ")</span>") or "")
+      .. (ok and "" or '<span class="warn">Not found in the call. Check it before adding.</span>') .. "</label>"
+  end
+  webPanel(440, math.min(640, 170 + 92 * #items), [[
+    <style>.fu{display:block;margin:10px 0;font-size:14px}.fu span{color:#6B6470}.said{display:block;margin:3px 0 0 22px;font-style:italic}
+      .warn{display:block;margin:3px 0 0 22px;color:#B3261E !important}</style>
+    <h1>Your follow-ups from this call</h1>
+    <p class="hint">Tick the ones to add to Reminders. Each shows the words from the call it came from.</p>]]
+    .. table.concat(rows) .. [[
+    <div class="row"><button class="go" onclick="]] .. send("{add:[].map.call(document.querySelectorAll('input[data-id]:checked'),function(b){return b.dataset.id})}") .. [[">Add to Reminders</button>
+      <button class="no" onclick="]] .. send("{later:true}") .. [[">Not now</button></div>]],
+    function(b)
+      closePanel()
+      if b.later or type(b.add) ~= "table" then return end
+      hs.task.new(PYTHON, nil, { HERE .. "/meeting_followups.py", folder, "--approve", table.concat(b.add, ",") }):start()
+      hs.alert.show(#b.add > 0 and "Adding to Reminders." or "None added.", 3)
+    end, "Follow-ups")
 end
 
 -- How did you listen? The same three parts the review scores, before you see the review.
@@ -893,6 +941,8 @@ local function recent()
           hs.task.new(HERE .. "/.venv/bin/python", nil, args):start()
           hs.alert.show("Reviewing the call. A notification will say when it's ready.")
         end },
+      #waitingFollowUps(folder) > 0 and { title = "Choose follow-ups for Reminders (" .. #waitingFollowUps(folder) .. ")",
+        fn = function() M.followUpsPanel(folder) end } or { title = "-" },
       -- your follow-ups (meeting_followups.py): found again, or retried if some didn't reach Reminders.
       hs.fs.attributes(HERE .. "/meeting_followups.py") and
         ((sides(folder) == "them" or sides(folder) == "none") and
@@ -906,7 +956,7 @@ local function recent()
             if hs.fs.attributes(folder .. "/followups.json") then table.insert(args, "--again") end
             if send then table.insert(args, "--send") end
             hs.task.new(PYTHON, nil, args):start()
-            hs.alert.show("Finding your follow-ups. A notification will say when they're in Reminders.")
+            hs.alert.show("Finding your follow-ups. A notification will say when they're ready.")
           end })
         or { title = "Follow-ups (not installed)", disabled = true },
       -- rate a past call, or give it a goal afterwards (the review is redone with the goal).
@@ -945,6 +995,16 @@ function M.menuItems()
   add({ title = "Pitch timer during calls: " .. (pitch.enabled() and "on" or "off"), fn = pitch.toggle })
   add({ title = "Claude coaching: " .. (({ on = "on", off = "off" })[cloudChoice()] or "not chosen yet"),
         fn = function() M.chooseCloud() end })
+  if cloudChoice() == "on" and settingOn("follow_ups") then
+    local c = readJSON(CHOICES) or {}
+    local auto = SETTINGS.follow_ups_mode == "auto" or (SETTINGS.follow_ups_mode ~= "review" and c.follow_ups_mode == "auto")
+    add({ title = "Follow-ups: " .. (auto and "add them all to Reminders" or "ask me first"), fn = function()
+      c.follow_ups_mode = auto and "review" or "auto"
+      local f = io.open(CHOICES, "w")
+      if f then f:write(hs.json.encode(c, true)); f:close() end
+      hs.alert.show(auto and "Follow-ups will ask you first." or "Follow-ups will all go to Reminders.", 3)
+    end })
+  end
   add({ title = "Upcoming calls: prep", menu = upcomingMenu() })
   add({ title = "Recent meetings", menu = recent() })
   if hs.fs.attributes(MEET .. "/calls.html") then
@@ -991,6 +1051,17 @@ M.reviewWatch = hs.pathwatcher.new(MEET, function(paths)
     if p:match("/review%-new$") and hs.fs.attributes(p) then
       os.remove(p)
       M.reviewReady((p:gsub("/review%-new$", "")))
+    elseif p:match("/followups%-new$") and hs.fs.attributes(p) then  -- review mode: found, waiting for you to choose
+      os.remove(p)
+      local folder = p:gsub("/followups%-new$", "")
+      local n = #waitingFollowUps(folder)
+      if n > 0 then
+        local note = hs.notify.new(function() M.followUpsPanel(folder) end, { title = n .. " follow-up" .. (n > 1 and "s" or "")
+          .. " from your call", informativeText = "Click to choose which go to Reminders.",
+          soundName = hs.notify.defaultNotificationSound, withdrawAfter = 0 })
+        note:send()
+        table.insert(M.notes, note)
+      end
     else
       -- A review or follow-ups that failed leave a reason beside the transcript. Each new one is shown once, with
       -- the Mac's own notification sound, so a failure is never silent.

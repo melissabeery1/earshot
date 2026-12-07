@@ -121,3 +121,15 @@ def why_not(folder, feature):
     if cloud_choice() != "on":
         return "Claude coaching is off, so this call stayed on your Mac."
     return f"{feature.replace('_', ' ').capitalize()} are off in settings.json, so this call stayed on your Mac."
+
+
+def follow_ups_mode():
+    """"review" (you choose which follow-ups go to Reminders) or "auto" (they all go). settings.json's
+    follow_ups_mode wins if it's set to one of those. Otherwise the choice saved with Claude coaching: a Mac that
+    already had follow-ups in Reminders keeps "auto", a new one starts on "review". Anything unclear is "review",
+    so nothing lands in Reminders without you seeing it."""
+    v = settings().get("follow_ups_mode")
+    if v in ("review", "auto"):
+        return v
+    c = _read_json(choices_file()) or {}
+    return c.get("follow_ups_mode") if c.get("follow_ups_mode") in ("review", "auto") else "review"
