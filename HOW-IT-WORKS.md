@@ -124,7 +124,7 @@ What each part does, what you can tune, and how to test it all without a live ca
 ./tests/run.sh
 ```
 
-About a minute. 39 Python checks and 17 Lua checks, every one on made-up calls in a throwaway folder. A fake `claude` writes down what would have been sent instead of sending it, a fake Reminders keeps a list, and a stand-in for Hammerspoon drives `dictation.lua` and `meetings.lua` in plain Lua (`brew install lua`). Nothing touches your calls, your Claude sign-in, your clipboard or Reminders, and nothing uses your Claude plan.
+About a minute. 41 Python checks and 17 Lua checks, every one on made-up calls in a throwaway folder. A fake `claude` writes down what would have been sent instead of sending it, a fake Reminders keeps a list, and a stand-in for Hammerspoon drives `dictation.lua` and `meetings.lua` in plain Lua (`brew install lua`). Nothing touches your calls, your Claude sign-in, your clipboard or Reminders, and nothing uses your Claude plan.
 
 | File | What it checks |
 |---|---|
@@ -133,6 +133,7 @@ About a minute. 39 Python checks and 17 Lua checks, every one on made-up calls i
 | `test_isolation.py` | Claude runs with your settings, hooks and plugins off, gets only a few basic settings from your Mac, finds the transcript fenced off, and gets nothing at all without the saved sign-in |
 | `test_followups.py` | Nothing reaches Reminders until chosen. Two runs at once, a crash between adding and saving, a Reminders timeout or a second read never add one twice. Due dates only when a day was said |
 | `test_quotes.py` | A review quote that isn't in the transcript is flagged on the page |
+| `test_files.py` | A call's review and follow-up files, and your coaching choice, can be read only by your account |
 | `lua/run.lua` | The menu's privacy rule matches the Python one, case by case. Asking before sending a kept call. Dictation pastes only where you started, keeps your clipboard, waits in a password field, keeps a failed clip and respects paused history. Cleanup never follows a link |
 
 To run the same checks against another copy of Earshot, such as an older version, set `EARSHOT_CODE` to its folder.

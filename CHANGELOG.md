@@ -37,6 +37,6 @@ A pass on privacy and the bugs that could cost you words, a clipboard or a remin
 
 ### Under the hood
 
-- `./tests/run.sh`: 56 checks on made-up calls, with a fake Claude and a fake Reminders. They never send anything or use your Claude plan. [HOW-IT-WORKS.md](HOW-IT-WORKS.md#the-checks) lists them.
+- `./tests/run.sh`: 58 checks on made-up calls, with a fake Claude and a fake Reminders. They never send anything or use your Claude plan. [HOW-IT-WORKS.md](HOW-IT-WORKS.md#the-checks) lists them.
 - [PRIVACY.md](PRIVACY.md): every kind of data Earshot keeps, what can leave your Mac and how to delete it.
 - [TESTING.md](TESTING.md): what to try by hand on a real Mac.
