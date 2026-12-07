@@ -172,6 +172,7 @@ final class Recorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     }
 }
 
+umask(0o077)             // clips are readable only by your account
 let rec = Recorder()
 rec.setUp()
 DispatchQueue.global().async {

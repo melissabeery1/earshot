@@ -21,6 +21,10 @@ local MIC_ON     = 0.015        -- mic loudness that counts as you talking (the 
 local ASK_AFTER  = 6            -- seconds a call app holds the mic before you're asked
 
 local M = {}
+-- Opens a file, folder or Settings page. The path goes to `open` as an argument, never through a shell, so any name
+-- (an apostrophe in a folder, say) is safe.
+local function open(path) hs.task.new("/usr/bin/open", nil, { path }):start() end
+M.open = open
 local pitch = dofile(HERE .. "/pitch.lua")                          -- the live pitch timer
 M.pitch = pitch
 local _ = hs.json, hs.webview, hs.dialog, hs.notify, hs.pathwatcher   -- load these at startup, not mid-panel
@@ -208,7 +212,7 @@ local function ask(onRecord, asked, webinar)
   local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and prepOf(hs.json.read(MEET .. "/prep.json") or {}, ev) or {}
   local preGoal = (pre.goal or ""):gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;")
   M.pendingEvent = ev
-  webPanel(360, cloud and 288 or 232, [[
+  webPanel(360, cloud and 340 or 284, [[
     <h1>]] .. (asked and "A call started. Record this meeting?" or "Record a meeting and get a scorecard") .. [[</h1>
     <p class="hint">]] .. (preGoal ~= "" and "From your prep. Change it if you need to; the review judges the call against it."
       or "Optional: what do you want from this call? The review will judge it against this.") .. [[</p>
@@ -216,6 +220,7 @@ local function ask(onRecord, asked, webinar)
       onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[}">]] .. (cloud and ([[
     <label class="keep"><input type="checkbox" id="k"> Keep this call on my Mac. <span>Nothing goes to Claude, so no ]] .. cloud .. [[.</span></label>]]) or "") .. [[
     <label class="keep"><input type="checkbox" id="w"]] .. (webinar and " checked" or "") .. [[> Webinar or long break. <span>Don't stop on its own.</span></label>
+    <p class="hint">Records your microphone and everything your Mac plays, not just the call. Let the others know you're recording.</p>
     <div class="row"><button class="go" onclick="]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[">Record</button>
       <button class="no" onclick="]] .. send("{go:false}") .. [[">]] .. (asked and "Not now" or "Cancel") .. [[</button></div>]],
     function(b)
@@ -405,6 +410,7 @@ function M.prepFor(ev)
         hs.json.write(call, file, false, true)
         M.ideasTask = hs.task.new(PYTHON, function(_, out)            -- kept on M so it isn't thrown away mid-run
           M.ideasTask = nil
+          os.remove(file)
           local ok, d = pcall(hs.json.decode, out or "")
           if not ok or type(d) ~= "table" then d = { error = "Couldn't get ideas this time. Try again in a minute." } end
           if not d.error then ideas = d end
@@ -642,7 +648,7 @@ function M.start(goal, localOnly, noStop)
         err = err or ""
         if code == 10 or err:find("permission denied", 1, true) then
           hs.alert.show("To hear the other side, allow Hammerspoon under Screen & System Audio Recording, then record again.", 8)
-          hs.execute("open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'")
+          open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
         elseif code == 20 then
           local at = os.date("%I:%M %p"):gsub("^0", "")
           hs.notify.new(nil, { title = "Recording ended at " .. at,
@@ -651,6 +657,10 @@ function M.start(goal, localOnly, noStop)
             soundName = hs.notify.defaultNotificationSound, withdrawAfter = 0 }):send()
         elseif code == 11 then
           hs.alert.show("There's no display to record from, so the recording couldn't start.", 6)
+        elseif active and os.time() - active.started > 10 then         -- it was recording, then stopped
+          hs.notify.new(nil, { title = "Recording stopped unexpectedly at " .. os.date("%I:%M %p"):gsub("^0", ""),
+            informativeText = "Everything recorded up to then is kept, and its transcript is on the way.",
+            soundName = hs.notify.defaultNotificationSound, withdrawAfter = 0 }):send()
         else
           hs.alert.show("The recording couldn't start: " .. (err:gsub("^meetcap ", ""):gsub("%s+$", "")), 8)
         end
@@ -797,12 +807,12 @@ function makeTranscript(folder)
       -- meeting_finish.py prints the transcript's path, then which sides came through.
       local path, sides = (out or ""):match("^([^\n]+)\n?([^\n]*)")
       local both = not sides or sides == "" or sides:match("^Both") ~= nil
-      hs.notify.new(function() hs.execute("open '" .. (path or folder) .. "'") end,
+      hs.notify.new(function() open(path or folder) end,
         { title = both and "Meeting transcript ready" or "Transcript ready, but only one side was recorded",
           informativeText = both and "Click to open. Notes: face menu > Recent meetings." or sides,
           withdrawAfter = 0 }):send()
     elseif (err or ""):find("Nothing was recorded", 1, true) then
-      hs.notify.new(function() hs.execute("open 'x-apple.systempreferences:com.apple.preference.security'") end,
+      hs.notify.new(function() open("x-apple.systempreferences:com.apple.preference.security") end,
         { title = "Nothing was recorded", withdrawAfter = 0,
           informativeText = "Neither your microphone nor the call's sound came through. Click to check Privacy & Security." }):send()
     else
@@ -909,12 +919,12 @@ local function recent()
             hs.alert.show("Writing the transcript. A notification will say when it's ready.", 4)
           end },
         { title = "Open transcript (not made yet)", disabled = true },
-        { title = "Show the recording in Finder", fn = function() hs.execute("open '" .. folder .. "'") end },
+        { title = "Show the recording in Finder", fn = function() open(folder) end },
       } })
       goto next
     end
     table.insert(items, { title = label, menu = {
-      { title = "Open transcript", fn = function() hs.execute("open '" .. folder .. "/transcript.md'") end },
+      { title = "Open transcript", fn = function() open(folder .. "/transcript.md") end },
       { title = "Write notes with Claude (copies a message to paste)", fn = function()
           hs.pasteboard.setContents('Write meeting notes for "' .. folder .. '/transcript.md": a short summary, the decisions, '
             .. 'and action items with who owns each. Save them as notes.md in the same folder and add them to my Latest folder as "Meeting, '
@@ -923,11 +933,11 @@ local function recent()
         end },
       -- the listening scorecard (meeting_coach.py, free, on this Mac) and coaching on top of it.
       hs.fs.attributes(folder .. "/coach.md") and
-        { title = "Listening scorecard", fn = function() hs.execute("open '" .. folder .. "/coach.md'") end }
+        { title = "Listening scorecard", fn = function() open(folder .. "/coach.md") end }
         or { title = "Listening scorecard (not made for this one)", disabled = true },
       -- the call review page (meeting_review.py): feedback pinned to moments, with play buttons.
       hs.fs.attributes(folder .. "/review.html") and
-        { title = "Call review", fn = function() hs.execute("open '" .. folder .. "/review.html'") end }
+        { title = "Call review", fn = function() open(folder .. "/review.html") end }
         or (ONE_SIDE[sides(folder)] and                 -- half a conversation can't be graded fairly
           { title = "No call review: " .. ONE_SIDE[sides(folder)], disabled = true })
         or { title = (not maySend(folder, "call_reviews")
@@ -1008,12 +1018,12 @@ function M.menuItems()
   add({ title = "Upcoming calls: prep", menu = upcomingMenu() })
   add({ title = "Recent meetings", menu = recent() })
   if hs.fs.attributes(MEET .. "/calls.html") then
-    add({ title = "All my calls: grades and trends", fn = function() hs.execute("open '" .. MEET .. "/calls.html'") end })
+    add({ title = "All my calls: grades and trends", fn = function() open(MEET .. "/calls.html") end })
   end
   if hs.fs.attributes(MEET .. "/Learnings.md") then                 -- the reviews as markdown (meeting_learnings.py)
-    add({ title = "My learnings, across all calls", fn = function() hs.execute("open '" .. MEET .. "/Learnings.md'") end })
+    add({ title = "My learnings, across all calls", fn = function() open(MEET .. "/Learnings.md") end })
   end
-  add({ title = "Open my Meetings folder", fn = function() hs.execute("open '" .. MEET .. "'") end })
+  add({ title = "Open my Meetings folder", fn = function() open(MEET) end })
   return items
 end
 
@@ -1033,9 +1043,9 @@ function M.reviewReady(folder)
   local letter = page:match('class="letter">([^<]+)<') or ""
   local n = hs.notify.new(function(note)
     if note:activationType() == hs.notify.activationTypes.actionButtonClicked then
-      hs.execute("open '" .. MEET .. "/calls.html'")
+      open(MEET .. "/calls.html")
     else
-      hs.execute("open '" .. folder .. "/review.html'")
+      open(folder .. "/review.html")
     end
   end, { title = "Call review ready" .. (letter ~= "" and (" · " .. letter) or ""),
          subTitle = r.call_title or "", informativeText = r.verdict or "Click to open it.",
@@ -1088,14 +1098,16 @@ function M.cleanup(now)
   local gone = 0
   for name in iter, dir do
     local folder = MEET .. "/" .. name
-    if name:match("^%d%d%d%d%-%d%d%-%d%d %d%d%d%d ") and hs.fs.attributes(folder .. "/meeting.json")
-        and not (active and active.folder == folder) then
+    -- symlinkAttributes doesn't follow links: a link (to a folder or a file) is never Earshot's own, so it's left be.
+    local fa = hs.fs.symlinkAttributes(folder)
+    if fa and fa.mode == "directory" and name:match("^%d%d%d%d%-%d%d%-%d%d %d%d%d%d ")
+        and hs.fs.attributes(folder .. "/meeting.json") and not (active and active.folder == folder) then
       for _, f in ipairs(AUDIO) do
-        local a = hs.fs.attributes(folder .. "/" .. f)
+        local a = hs.fs.symlinkAttributes(folder .. "/" .. f)
         if a and a.mode == "file" and now - a.modification > 30 * 86400 and os.remove(folder .. "/" .. f) then gone = gone + 1 end
       end
-      local raw = hs.fs.attributes(folder .. "/them-live.raw")
-      if raw and now - raw.modification > 86400 and os.remove(folder .. "/them-live.raw") then gone = gone + 1 end
+      local raw = hs.fs.symlinkAttributes(folder .. "/them-live.raw")
+      if raw and raw.mode == "file" and now - raw.modification > 86400 and os.remove(folder .. "/them-live.raw") then gone = gone + 1 end
       -- Follow-ups that couldn't reach Reminders last time are tried again (only those, so none is added twice).
       local fu = hs.fs.attributes(folder .. "/followups.json") and hs.json.read(folder .. "/followups.json")
       for _, x in ipairs(fu and fu.items or {}) do
@@ -1109,6 +1121,8 @@ function M.cleanup(now)
   return gone
 end
 hs.fs.mkdir(MEET)
+-- Your calls are readable only by your account. The folder itself is enough: nobody else can open anything inside.
+if MEET ~= os.getenv("HOME") then hs.task.new("/bin/chmod", nil, { "700", MEET }):start() end
 M.cleanup()
 M.cleanTimer = hs.timer.doEvery(6 * 3600, function() M.cleanup() end)
 
@@ -1121,7 +1135,7 @@ function M.offerUnfinished()
   if #found == 0 then return 0 end
   local n = hs.notify.new(function(note)
     if note:activationType() == hs.notify.activationTypes.actionButtonClicked then
-      hs.execute("open '" .. MEET .. "'")
+      open(MEET)
     else
       for _, folder in ipairs(found) do makeTranscript(folder) end
       hs.alert.show("Writing the transcript" .. (#found > 1 and "s" or "") .. ". A notification will say when each is ready.", 4)

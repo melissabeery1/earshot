@@ -22,6 +22,7 @@ import os
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.umask(0o077)          # every script imports this first: anything it writes (transcripts, reviews) is yours alone
 SETTINGS_FILE = os.path.join(HERE, "settings.json")
 
 

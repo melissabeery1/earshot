@@ -22,6 +22,7 @@ line in coach-history.csv in the meetings folder. Whisper drops most "um"s, so f
 """
 import json
 import os
+os.umask(0o077)          # what this writes is readable only by your account
 import re
 import sys
 import wave

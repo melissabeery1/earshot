@@ -20,6 +20,18 @@ calcheck/Meeting Prep.app/
 __pycache__/
 *.pyc
 
+# Half-finished downloads
+*.part
+
+# Private notes that live beside the code
+HANDOFF.md
+BEFORE-YOU-PUBLISH.md
+claude-fix-prompt.md
+whats-new.md
+
+# Test runs
+tests/.out/
+
 # Leftovers
 *.bak-*
 *.log

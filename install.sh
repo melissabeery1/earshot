@@ -116,7 +116,7 @@ if [[ -n "$FOUND" ]]; then
   fi
 else
   run mkdir -p ~/.hammerspoon
-  [[ -f "$INIT" ]] && run cp "$INIT" "$INIT.before-earshot"
+  [[ -f "$INIT" && ! -f "$INIT.before-earshot" ]] && run cp "$INIT" "$INIT.before-earshot"   # the first backup is kept
   if (( DRY )); then print "    would add Earshot's lines to $INIT"
   else
     cat >> "$INIT" <<EOF
@@ -124,8 +124,8 @@ else
 -- Earshot (added by install.sh)
 require("hs.ipc")
 hs.autoLaunch(true)
-dictation = dofile("$HERE/dictation.lua")
-meetings  = dofile("$HERE/meetings.lua")
+dictation = dofile([==[$HERE/dictation.lua]==])
+meetings  = dofile([==[$HERE/meetings.lua]==])
 EOF
     print "    Added to $INIT."
     [[ -f "$INIT.before-earshot" ]] && print "    Your old one is saved as init.lua.before-earshot."

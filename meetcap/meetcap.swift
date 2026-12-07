@@ -207,6 +207,7 @@ extension Capture {
     }
 }
 
+umask(0o077)             // the recordings are readable only by your account
 let args = CommandLine.arguments
 guard args.count == 2 || args.count == 3 else {
     FileHandle.standardError.write("usage: meetcap <them.wav> [<me.wav>]\n".data(using: .utf8)!)
