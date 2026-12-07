@@ -20,6 +20,7 @@ Grounded in published work, so the feedback isn't a made-up rubric:
 Writes review.json, review.html and call.m4a (both sides mixed, for the play buttons; deleted with the rest of
 the audio after 30 days).
 """
+import base64
 import html
 import json
 import os
@@ -30,6 +31,17 @@ import sys
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def font_css():
+    """The logo's flared capitals (Italiana, SIL Open Font License, in fonts/), set inside the page so the review
+    loads nothing from the internet. Without the file, the page falls back to Didot."""
+    try:
+        with open(os.path.join(HERE, "fonts", "Italiana-Regular.ttf"), "rb") as f:
+            data = base64.b64encode(f.read()).decode()
+    except OSError:
+        return ""
+    return '@font-face { font-family: "Italiana"; src: url(data:font/ttf;base64,' + data + ') format("truetype"); }'
 def find_claude():
     """The claude command, found the way the installer finds it. Hammerspoon starts these scripts with a short PATH,
     so the usual places are tried first: the official installer, then Homebrew (Apple Silicon, then Intel)."""
@@ -597,136 +609,140 @@ def page(folder, r):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Call review</title>
 <style>html {{ scroll-behavior: smooth; }}</style>
+<style>{font_css()}</style>
 <style>
+/* Earshot's printed look: cream card stock, matchbook red and blue ink, the logo's flared capitals. Light only. */
 :root {{
-  --bg: #F6F5F4; --card: #FFFFFF; --ink: #17151A; --soft: #4A4550; --line: #DEDAD9;
-  --head-bg: #2B1626; --head-ink: #FFFFFF; --head-soft: #E9DDE4; --title: #2B1626;
-  --good: #16653F; --goodbg: #E1F2E8; --work: #8A3C08; --workbg: #FCEBDC; --ask: #1B4F8F; --askbg: #E3EDF9;
-  --try: #FFF7E8; --tryline: #E0A85A; --you: #9C2C5C; --btn: #F0EEED; --btnink: #17151A; --bar: #9C2C5C;
+  --paper: #F2E8D5; --card: #FBF6EC; --ink: #2B2326; --soft: #6E6264; --line: #DDCFB6;
+  --red: #C2281C; --redbg: #F6DDD5; --blue: #557BA6; --bluebg: #E2E9F1; --try: #FBEFD9; --btn: #F1E6D1;
+  --display: "Italiana", "Didot", "Bodoni 72", Georgia, serif;
+  --text: "Helvetica Neue", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+  color-scheme: light;
 }}
-@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{
-  --bg: #121113; --card: #1D1B1F; --ink: #F5F3F4; --soft: #CFCACD; --line: #38343A;
-  --head-bg: #2B1626; --head-ink: #FFFFFF; --head-soft: #E9DDE4; --title: #F5F3F4;
-  --good: #8EE0B4; --goodbg: #173726; --work: #FFC089; --workbg: #3E2511; --ask: #A9CBFF; --askbg: #182C47;
-  --try: #2C2416; --tryline: #E0A85A; --you: #F29BC0; --btn: #2B282E; --btnink: #F5F3F4; --bar: #F29BC0; }} }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; background: var(--bg); color: var(--ink);
-  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }}
+body {{ margin: 0; color: var(--ink); font: 17px/1.55 var(--text); background-color: var(--paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(1200px 700px at 12% 8%, rgba(255,250,238,.55), transparent 70%),
+    radial-gradient(900px 600px at 88% 40%, rgba(170,140,95,.08), transparent 70%); }}
 .wrap {{ padding: 40px 4vw 64px; }}
-header {{ background: var(--head-bg); color: var(--head-ink); padding: 40px 4vw 36px; }}
-header .when {{ font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--head-soft); margin: 0 0 10px; }}
-header h1 {{ font: 600 clamp(26px, 3.4vw, 52px)/1.12 "New York", Georgia, serif; margin: 0; }}
+header {{ padding: 40px 4vw 38px; border-bottom: 2px solid var(--red); }}
+header .when {{ font-size: 15px; color: var(--blue); margin: 0 0 14px; }}
+header h1 {{ font: 300 clamp(26px, 3.2vw, 48px)/1.16 var(--text); margin: 0; color: var(--ink); letter-spacing: -.005em; }}
 nav.sticky {{ position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 20px;
-  justify-content: space-between; padding: 10px 4vw; background: var(--card); border-bottom: 1px solid var(--line);
-  box-shadow: 0 2px 10px rgba(0,0,0,.06); }}
+  justify-content: space-between; padding: 10px 4vw; background: var(--paper); border-bottom: 1px solid var(--line); }}
 nav.sticky .links {{ display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }}
 nav.sticky .links::-webkit-scrollbar {{ display: none; }}
-nav.sticky a {{ color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14.5px; padding: 6px 12px;
+nav.sticky a {{ color: var(--ink); text-decoration: none; font-weight: 500; font-size: 14.5px; padding: 6px 12px;
   border-radius: 99px; white-space: nowrap; }}
 nav.sticky .links a:hover {{ background: var(--btn); }}
-nav.sticky .links a.on {{ background: var(--head-bg); color: #FFFFFF; }}
-nav.sticky .all {{ color: var(--you); flex: none; }}
+nav.sticky .links a.on {{ background: var(--red); color: var(--card); }}
+nav.sticky .all {{ color: var(--red); flex: none; }}
 .head {{ scroll-margin-top: 72px; }}
-.verdict {{ display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; }}
-.grade {{ background: #FFFFFF; color: #2B1626; border-radius: 18px; width: 128px; height: 128px; display: flex;
-  flex-direction: column; align-items: center; justify-content: center; }}
-.grade .letter {{ font: 700 64px/1 "New York", Georgia, serif; }}
-.grade .gl {{ font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; }}
+.verdict {{ display: grid; grid-template-columns: auto 1fr; gap: 34px; align-items: center; }}
+/* the grade sits inside rings of sound, like the banner */
+.grade {{ width: 190px; height: 190px; border-radius: 50%; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; color: var(--red);
+  background: radial-gradient(circle, var(--paper) 0 33%, transparent 33.5%),
+    repeating-radial-gradient(circle, var(--red) 0 2px, transparent 2px 11px, var(--blue) 11px 13px, transparent 13px 22px); }}
+.grade .letter {{ font: 400 86px/.9 var(--display); }}
+.grade .gl {{ display: none; }}
 .vtext {{ display: flex; flex-direction: column; }}
-.gwhy {{ margin: 10px 0 0; color: var(--head-soft); font-size: 15.5px; }}
+.gwhy {{ margin: 12px 0 0; color: var(--soft); font-size: 15.5px; }}
 .talk {{ margin-top: 26px; }}
-.talk-labels {{ display: flex; justify-content: space-between; gap: 16px; font-size: 15.5px; color: var(--head-soft); margin-bottom: 8px; }}
-.talk-labels b {{ color: var(--head-ink); }}
-.talk-bar {{ height: 14px; border-radius: 99px; background: #7FB8F0; overflow: hidden; }}
-.talk-bar i {{ display: block; height: 100%; background: #F29BC0; }}
-.goalrow, .selfrow {{ display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 14px; margin-top: 22px; }}
-.selfrow {{ grid-template-columns: 1fr 1fr; }}
-.gcell {{ display: flex; flex-direction: column; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.22);
-  border-radius: 12px; padding: 12px 16px; }}
-.gcell span {{ font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--head-soft); margin-bottom: 3px; }}
-.gcell.res.good {{ border-color: #8EE0B4; }} .gcell.res.work {{ border-color: #FFC089; }} .gcell.res.part {{ border-color: #F2D38B; }}
-.mine {{ font: 600 13px -apple-system, sans-serif; color: var(--soft); margin-right: 10px; border: 1px solid var(--line);
+.talk-labels {{ display: flex; justify-content: space-between; gap: 16px; font-size: 15.5px; color: var(--soft); margin-bottom: 8px; }}
+.talk-labels b {{ color: var(--ink); font-weight: 600; }}
+.talk-bar {{ height: 12px; border-radius: 99px; background: var(--blue); overflow: hidden; }}
+.talk-bar i {{ display: block; height: 100%; background: var(--red); }}
+.goalrow, .selfrow {{ display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 14px; margin-top: 24px; }}
+.selfrow {{ grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }}
+.gcell {{ display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 12px 16px; }}
+.gcell span {{ font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--blue); margin-bottom: 3px; }}
+.gcell.res.good {{ border: 2px solid var(--blue); }} .gcell.res.work {{ border: 2px solid var(--red); }} .gcell.res.part {{ border: 2px solid #D29A3A; }}
+.mine {{ font: 600 13px var(--text); color: var(--soft); margin-right: 10px; border: 1px solid var(--line);
   border-radius: 99px; padding: 2px 9px; vertical-align: middle; }}
 .tag.na {{ color: var(--soft); background: transparent; border: 1px solid var(--line); }}
 .card.bench.na {{ border-top-color: var(--line); }}
+/* the one thing: a matchbook label box */
 .one {{ display: grid; grid-template-columns: auto 1fr 1fr; gap: 28px; align-items: center; margin-top: 28px;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); border-radius: 18px; padding: 22px 26px; }}
-.one .label {{ font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--head-soft); }}
-.one .habit {{ font: 600 clamp(20px, 2vw, 30px)/1.2 "New York", Georgia, serif; }}
+  border: 3px solid var(--red); border-radius: 22px; padding: 22px 28px; }}
+.one .label {{ font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--red); font-weight: 600; }}
+.one .habit {{ font: 400 clamp(28px, 2.8vw, 42px)/1.05 var(--display); text-transform: uppercase; color: var(--red); }}
 .one p {{ margin: 0; }}
 .one .line {{ font-weight: 600; margin-top: 6px; }}
 .head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 24px; flex-wrap: wrap;
-  margin: 48px 0 18px; border-bottom: 2px solid var(--line); padding-bottom: 10px; }}
-h2 {{ font: 600 clamp(22px, 2vw, 30px)/1.2 "New York", Georgia, serif; margin: 0; color: var(--title); }}
+  margin: 52px 0 18px; border-bottom: 2px solid var(--line); padding-bottom: 10px; }}
+h2 {{ font: 400 clamp(30px, 3vw, 46px)/1.05 var(--display); text-transform: uppercase; margin: 0; color: var(--red); }}
 .sub {{ margin: 0; color: var(--soft); text-align: right; flex: 1 1 340px; }}
 header .top {{ display: flex; justify-content: space-between; gap: 24px; }}
-header .top a.dl {{ color: inherit; text-decoration: underline; text-underline-offset: 3px; }}
+header .top a.dl {{ color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }}
 .grid {{ display: grid; gap: 18px; }}
 .grid.three {{ grid-template-columns: repeat(3, 1fr); }}
-.grid.four {{ grid-template-columns: repeat(4, 1fr); }}
-@media (max-width: 1100px) {{ .grid.four {{ grid-template-columns: repeat(2, 1fr); }} }}
+.grid.four {{ grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }}
 @media (max-width: 900px) {{ .grid.three {{ grid-template-columns: 1fr; }} }}
-@media (max-width: 640px) {{ .grid.four {{ grid-template-columns: 1fr; }} }}
 .grid > * {{ min-width: 0; }}
-.card {{ background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--line); border-radius: 14px;
+#benchmarks + .grid {{ grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }}
+.card {{ background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 14px;
   padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }}
-.card.win {{ border-top-color: var(--good); }}
-.card.fix {{ border-top-color: var(--work); }}
-.card.ask {{ border-top-color: var(--ask); }}
-.card.scale {{ border-top-color: var(--bar); }}
-.card h3 {{ margin: 0; font-size: 19px; line-height: 1.3; }}
+.card.win {{ border-top-color: var(--blue); }}
+.card.fix {{ border-top-color: var(--red); }}
+.card.ask {{ border-top-color: var(--blue); }}
+.card.scale {{ border-top-color: var(--red); }}
+.card h3 {{ margin: 0; font-size: 19px; line-height: 1.3; font-weight: 600; }}
 .card p {{ margin: 0; }}
-.tag {{ align-self: flex-start; display: inline-block; width: fit-content; font-size: 13px; font-weight: 700;
-  letter-spacing: .05em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }}
-.tag.good {{ color: var(--good); background: var(--goodbg); }}
-.tag.work {{ color: var(--work); background: var(--workbg); }}
+.tag {{ align-self: flex-start; display: inline-block; width: fit-content; font-size: 12.5px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }}
+.tag.good {{ color: var(--blue); background: var(--bluebg); }}
+.tag.work {{ color: var(--red); background: var(--redbg); }}
 .said, .try {{ display: flex; flex-direction: column; }}
 .said {{ font-size: 16px; color: var(--ink); padding-left: 12px; border-left: 3px solid var(--line); }}
-.said.you {{ border-left-color: var(--you); }}
-.said span, .try span {{ display: block; font-size: 12px; font-weight: 700; letter-spacing: .07em;
+.said.you {{ border-left-color: var(--red); }}
+.said span, .try span {{ display: block; font-size: 12px; font-weight: 600; letter-spacing: .07em;
   text-transform: uppercase; color: var(--soft); margin-bottom: 2px; }}
 .why {{ color: var(--ink); }}
-.try {{ background: var(--try); border-left: 4px solid var(--tryline); border-radius: 10px; padding: 12px 14px;
+.try {{ background: var(--try); border-left: 4px solid var(--red); border-radius: 0 10px 10px 0; padding: 12px 14px;
   font-weight: 600; color: var(--ink); }}
-.card.ask .try {{ background: var(--askbg); border-left-color: var(--ask); }}
+.card.ask .try {{ background: var(--bluebg); border-left-color: var(--blue); }}
 .foot {{ margin-top: auto; padding-top: 4px; }}
-.play {{ font: 600 14px -apple-system, sans-serif; color: var(--btnink); background: var(--btn);
+.play {{ font: 600 14px var(--text); color: var(--ink); background: var(--btn);
   border: 1px solid var(--line); border-radius: 99px; padding: 6px 13px; cursor: pointer; }}
-.play .len {{ font-weight: 500; color: var(--soft); }}
-.play:hover, .play.on {{ border-color: var(--ink); }}
+.play .len {{ font-weight: 400; color: var(--soft); }}
+.play:hover, .play.on {{ border-color: var(--red); color: var(--red); }}
 .noaudio .play {{ cursor: default; opacity: .6; }}
 .scale-top {{ display: flex; justify-content: space-between; align-items: baseline; }}
-.score {{ font: 600 34px/1 "New York", Georgia, serif; color: var(--title); }}
-.score small {{ font-size: 16px; color: var(--soft); }}
-.bar {{ height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }}
-.bar i {{ display: block; height: 100%; background: var(--bar); border-radius: 99px; }}
-.pitch {{ display: grid; grid-template-columns: 1fr 2fr; gap: 28px; border-top-color: var(--work); }}
-.pitch .say {{ font: 500 clamp(19px, 1.6vw, 24px)/1.5 "New York", Georgia, serif; }}
+.score {{ font: 400 46px/1 var(--display); color: var(--red); }}
+.score small {{ font: 16px var(--text); color: var(--soft); }}
+.bar {{ height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }}
+.bar i {{ display: block; height: 100%; background: var(--red); border-radius: 99px; }}
+.pitch {{ display: grid; grid-template-columns: 1fr 2fr; gap: 28px; border-top-color: var(--red); }}
+.pitch .say {{ font: 300 clamp(20px, 1.8vw, 26px)/1.5 var(--text); }}
 ol.habits {{ list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }}
-ol.habits li {{ display: flex; flex-direction: column; background: var(--head-bg); color: var(--head-ink); border-radius: 14px;
-  padding: 22px; font-size: 19px; line-height: 1.4; }}
-ol.habits b {{ display: block; font: 600 30px/1 "New York", Georgia, serif; margin-bottom: 10px; color: var(--head-soft); }}
+ol.habits li {{ display: flex; flex-direction: column; background: var(--card); color: var(--ink); border: 1px solid var(--line);
+  border-top: 4px solid var(--red); border-radius: 14px; padding: 22px; font-size: 19px; line-height: 1.4; }}
+ol.habits b {{ display: block; font: 400 52px/.9 var(--display); margin-bottom: 12px; color: var(--red); }}
 .note {{ padding-top: 0; color: var(--soft); font-size: 14.5px; }}
 .note p {{ margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }}
 .scirow {{ display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-top: 12px; }}
-.note .sci {{ color: var(--you); font-weight: 700; text-decoration: none; }}
+.note .sci {{ color: var(--red); font-weight: 600; text-decoration: none; }}
 /* the player bar: what's playing, how long is left, and the speed */
 #player {{ position: fixed; left: 0; right: 0; bottom: 0; display: none; align-items: center; gap: 18px;
-  padding: 12px 4vw; background: var(--head-bg); color: var(--head-ink); box-shadow: 0 -6px 24px rgba(0,0,0,.25); }}
+  padding: 12px 4vw; background: var(--card); color: var(--ink); border-top: 3px solid var(--red);
+  box-shadow: 0 -6px 20px rgba(80,55,25,.12); }}
 #player.show {{ display: flex; }}
-#player .what {{ font-weight: 700; white-space: nowrap; }}
-#player .track {{ flex: 1; height: 6px; background: rgba(255,255,255,.25); border-radius: 99px; overflow: hidden; }}
-#player .track i {{ display: block; height: 100%; width: 0; background: #FFFFFF; }}
-#player .left {{ font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--head-soft); }}
+#player .what {{ font-weight: 600; white-space: nowrap; color: var(--red); }}
+#player .track {{ flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }}
+#player .track i {{ display: block; height: 100%; width: 0; background: var(--red); }}
+#player .left {{ font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--soft); }}
 #player .speeds {{ display: flex; gap: 6px; }}
-#player button {{ font: 600 14px -apple-system, sans-serif; color: var(--head-ink); background: transparent;
-  border: 1px solid rgba(255,255,255,.4); border-radius: 99px; padding: 5px 11px; cursor: pointer; }}
-#player button.sel {{ background: #FFFFFF; color: var(--head-bg); border-color: #FFFFFF; }}
+#player button {{ font: 600 14px var(--text); color: var(--ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px; cursor: pointer; }}
+#player button.sel {{ background: var(--red); color: var(--card); border-color: var(--red); }}
 body.playing {{ padding-bottom: 72px; }}
 @media (max-width: 760px) {{
   .wrap, header {{ padding-left: 16px; padding-right: 16px; }}
   .one, .pitch {{ grid-template-columns: 1fr; gap: 12px; }}
-  .verdict {{ grid-template-columns: 1fr; gap: 16px; }} .grade {{ width: 96px; height: 96px; }} .grade .letter {{ font-size: 48px; }}
+  .verdict {{ gap: 16px; }} .grade {{ width: 108px; height: 108px; }} .grade .letter {{ font-size: 46px; }}
+  header h1 {{ font-size: 23px; }}
   .talk-labels {{ flex-direction: column; gap: 2px; }}
   .goalrow, .selfrow {{ grid-template-columns: 1fr; }}
   nav.sticky {{ padding: 8px 12px; gap: 10px; }} nav.sticky .all {{ display: none; }}

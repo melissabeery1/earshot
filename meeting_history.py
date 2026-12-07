@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = json.load(open(os.path.join(HERE, "settings.json")))
 MEET = os.path.expanduser(SETTINGS.get("meetings_folder", "~/Earshot Meetings"))
 sys.path.insert(0, HERE)
-from meeting_review import grade, t, e, clock_s, CLAUDE, selfcheck, pitches, claude_env, CLAUDE_LEAN, lean_dir   # noqa: E402
+from meeting_review import grade, t, e, clock_s, CLAUDE, selfcheck, pitches, claude_env, CLAUDE_LEAN, lean_dir, font_css   # noqa: E402
 
 PATTERN_SCHEMA = {"type": "object", "properties": {
     "headline": {"type": "string", "description": "one plain sentence to the user on how their listening is trending, under 18 words"},
@@ -287,7 +287,7 @@ def page(items, pats):
         pat_html = f'''
   <div class="head"><h2>{t("Across your calls")}</h2><p class="sub">{t(pats["headline"])}</p></div>
   <div class="grid flow">{keep}{good}</div>
-  <div class="focus"><span>Practise on your next call</span>{t(pats["focus_next"])}</div>'''
+  <div class="focus"><span>Practise on your next call</span><p>{t(pats["focus_next"])}</p></div>'''
 
     rows = []
     for c in reversed(items):
@@ -311,90 +311,97 @@ def page(items, pats):
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>All my calls</title>
+<style>{font_css()}</style>
 <style>
+/* Earshot's printed look, the same as the review page: cream card stock, matchbook red and blue ink. Light only. */
 :root {{
-  --bg: #F6F5F4; --card: #FFFFFF; --ink: #17151A; --soft: #4A4550; --line: #DEDAD9; --head-bg: #2B1626;
-  --head-ink: #FFFFFF; --head-soft: #E9DDE4; --title: #2B1626; --good: #16653F; --goodbg: #E1F2E8; --work: #8A3C08;
-  --workbg: #FCEBDC; --accent: #9C2C5C; --band: rgba(22,101,63,.12); --hover: #FBF9F8;
+  --paper: #F2E8D5; --card: #FBF6EC; --ink: #2B2326; --soft: #6E6264; --line: #DDCFB6;
+  --red: #C2281C; --redbg: #F6DDD5; --blue: #557BA6; --bluebg: #E2E9F1; --btn: #F1E6D1; --hover: #FFFBF3;
+  --display: "Italiana", "Didot", "Bodoni 72", Georgia, serif;
+  --text: "Helvetica Neue", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+  color-scheme: light;
 }}
-@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{
-  --bg: #121113; --card: #1D1B1F; --ink: #F5F3F4; --soft: #CFCACD; --line: #38343A; --title: #F5F3F4;
-  --good: #8EE0B4; --goodbg: #173726; --work: #FFC089; --workbg: #3E2511; --accent: #F29BC0;
-  --band: rgba(142,224,180,.14); --hover: #252228; }} }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; background: var(--bg); color: var(--ink);
-  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }}
-header {{ background: var(--head-bg); color: var(--head-ink); padding: 40px 4vw 36px; }}
-header .top {{ display: flex; justify-content: space-between; gap: 24px; color: var(--head-soft); font-size: 15px;
-  letter-spacing: .06em; text-transform: uppercase; }}
-header .top p {{ margin: 0 0 10px; }}
-header .top a.dl {{ color: inherit; text-decoration: underline; text-underline-offset: 3px; }}
-.hero {{ display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; }}
-.big {{ background: #FFFFFF; color: #2B1626; border-radius: 18px; width: 128px; height: 128px; display: flex;
-  flex-direction: column; align-items: center; justify-content: center; }}
-.big b {{ font: 700 64px/1 "New York", Georgia, serif; }}
-.big span {{ font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; }}
+body {{ margin: 0; color: var(--ink); font: 17px/1.55 var(--text); background-color: var(--paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(1200px 700px at 12% 8%, rgba(255,250,238,.55), transparent 70%),
+    radial-gradient(900px 600px at 88% 40%, rgba(170,140,95,.08), transparent 70%); }}
+header {{ padding: 40px 4vw 38px; }}
+header .top {{ display: flex; justify-content: space-between; gap: 24px; color: var(--blue); font-size: 15px; }}
+header .top p {{ margin: 0 0 14px; }}
+header .top a.dl {{ color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }}
+.hero {{ display: grid; grid-template-columns: auto 1fr; gap: 34px; align-items: center; }}
+/* the latest grade sits inside rings of sound, like the banner */
+.big {{ width: 190px; height: 190px; border-radius: 50%; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; color: var(--red);
+  background: radial-gradient(circle, var(--paper) 0 36%, transparent 36.5%),
+    repeating-radial-gradient(circle, var(--red) 0 2px, transparent 2px 11px, var(--blue) 11px 13px, transparent 13px 22px); }}
+.big b {{ font: 400 86px/.85 var(--display); font-weight: 400; }}
+.big span {{ font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--red); margin-top: 2px; }}
 .htext {{ display: flex; flex-direction: column; }}
-h1 {{ font: 600 clamp(28px, 3.6vw, 54px)/1.1 "New York", Georgia, serif; margin: 0; }}
-.htext p {{ margin: 10px 0 0; color: var(--head-soft); }}
+h1 {{ font: 300 clamp(26px, 3.2vw, 48px)/1.16 var(--text); margin: 0; color: var(--ink); letter-spacing: -.005em; }}
+.htext p {{ margin: 12px 0 0; color: var(--soft); font-size: 15.5px; }}
 .wrap {{ padding: 8px 4vw 64px; }}
 .head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 24px; flex-wrap: wrap;
-  margin: 44px 0 18px; border-bottom: 2px solid var(--line); padding-bottom: 10px; }}
-h2 {{ font: 600 clamp(22px, 2vw, 30px)/1.2 "New York", Georgia, serif; margin: 0; color: var(--title); }}
+  margin: 52px 0 18px; border-bottom: 2px solid var(--line); padding-bottom: 10px; }}
+h2 {{ font: 400 clamp(30px, 3vw, 46px)/1.05 var(--display); text-transform: uppercase; margin: 0; color: var(--red); }}
 .sub {{ margin: 0; color: var(--soft); text-align: right; flex: 1 1 340px; }}
 .grid {{ display: grid; gap: 18px; }}
 .charts {{ grid-template-columns: repeat(4, 1fr); }}
 .grid > * {{ min-width: 0; }}
-.card {{ background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--line); border-radius: 14px;
+.card {{ background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 14px;
   padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }}
-.card.win {{ border-top-color: var(--good); }} .card.fix {{ border-top-color: var(--work); }}
-.card.chart {{ border-top-color: var(--accent); }}
-.card h3 {{ margin: 0; font-size: 19px; line-height: 1.3; }}
+.card.win {{ border-top-color: var(--blue); }} .card.fix {{ border-top-color: var(--red); }}
+.card.chart {{ border-top-color: var(--red); }}
+.card h3 {{ margin: 0; font-size: 19px; line-height: 1.3; font-weight: 600; }}
 .card p {{ margin: 0; }}
 .note2 {{ color: var(--soft); font-size: 15px; }}
-.tag {{ display: inline-block; width: fit-content; font-size: 13px; font-weight: 700; letter-spacing: .05em;
+.tag {{ display: inline-block; width: fit-content; font-size: 12.5px; font-weight: 600; letter-spacing: .06em;
   text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }}
-.tag.good {{ color: var(--good); background: var(--goodbg); }} .tag.work {{ color: var(--work); background: var(--workbg); }}
-.focus {{ display: flex; flex-direction: column; margin-top: 18px; background: var(--head-bg); color: var(--head-ink);
-  border-radius: 14px; padding: 18px 22px; font: 600 clamp(19px, 1.6vw, 24px)/1.35 "New York", Georgia, serif; }}
-.focus span {{ font: 700 12px -apple-system, sans-serif; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--head-soft); margin-bottom: 4px; }}
+.tag.good {{ color: var(--blue); background: var(--bluebg); }} .tag.work {{ color: var(--red); background: var(--redbg); }}
+/* practise next: a matchbook label box */
+.focus {{ display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; margin-top: 22px;
+  border: 3px solid var(--red); border-radius: 22px; padding: 20px 28px;
+  font: 400 clamp(26px, 2.6vw, 40px)/1.08 var(--display); text-transform: uppercase; color: var(--red); }}
+.focus p {{ margin: 0; }}
+.focus span {{ font: 600 13px var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--red); }}
 svg {{ width: 100%; height: auto; display: block; margin-top: auto; }}
 svg .grid {{ stroke: var(--line); stroke-width: 1; }}
-svg .ax {{ fill: var(--soft); font: 12px -apple-system, sans-serif; }}
-svg .pl {{ fill: var(--ink); font: 700 13px -apple-system, sans-serif; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }}
-svg .ln {{ fill: none; stroke: var(--accent); stroke-width: 3; }}
-svg .pt {{ fill: var(--accent); stroke: var(--card); stroke-width: 2; }}
-svg .band {{ fill: var(--band); }}
-svg .ln2 {{ fill: none; stroke: var(--soft); stroke-width: 2; stroke-dasharray: 5 4; }}
-svg .pt2 {{ fill: var(--card); stroke: var(--soft); stroke-width: 2; }}
-svg .target {{ stroke: var(--good); stroke-width: 2; stroke-dasharray: 6 5; }}
-.tabs {{ position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; padding: 12px 4vw; background: var(--head-bg);
-  border-top: 1px solid rgba(255,255,255,.15); box-shadow: 0 2px 12px rgba(0,0,0,.18); }}
-.tabs a {{ color: var(--head-ink); text-decoration: none; font-weight: 700; padding: 8px 18px; border-radius: 99px;
-  border: 1px solid rgba(255,255,255,.35); }}
-.tabnote {{ margin-left: auto; align-self: center; color: var(--head-soft); font-size: 14px; }}
-.tabs a.on {{ background: #FFFFFF; color: #2B1626; border-color: #FFFFFF; }}
+svg .ax {{ fill: var(--soft); font: 10.5px var(--text); }}
+svg .pl {{ fill: var(--red); font: 600 13px var(--text); paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }}
+svg .ln {{ fill: none; stroke: var(--red); stroke-width: 2.5; }}
+svg .pt {{ fill: var(--red); stroke: var(--card); stroke-width: 2; }}
+svg .band {{ fill: var(--bluebg); }}
+svg .ln2 {{ fill: none; stroke: var(--blue); stroke-width: 2; stroke-dasharray: 5 4; }}
+svg .pt2 {{ fill: var(--card); stroke: var(--blue); stroke-width: 2; }}
+svg .target {{ stroke: var(--blue); stroke-width: 2; stroke-dasharray: 6 5; }}
+.tabs {{ position: sticky; top: 0; z-index: 20; display: flex; gap: 6px; padding: 10px 4vw; background: var(--paper);
+  border-top: 2px solid var(--red); border-bottom: 1px solid var(--line); }}
+.tabs a {{ color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; padding: 7px 16px; border-radius: 99px; }}
+.tabs a:hover {{ background: var(--btn); }}
+.tabnote {{ margin-left: auto; align-self: center; color: var(--soft); font-size: 14px; }}
+.tabs a.on {{ background: var(--red); color: var(--card); }}
 .pipe {{ grid-template-columns: repeat(5, 1fr); }}
 .grid.flow {{ display: flex; flex-wrap: wrap; }}
 .grid.flow > .card {{ flex: 1 1 300px; }}
-.step .num {{ font: 700 30px/1 "New York", Georgia, serif; color: var(--accent); }}
-.step .where {{ margin-top: auto !important; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }}
+.card.step {{ border-top-color: var(--red); }}
+.step .num {{ font: 400 52px/.9 var(--display); color: var(--red); }}
+.step .where {{ margin-top: auto !important; font-size: 12.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--blue); }}
 .measures {{ grid-template-columns: repeat(3, 1fr); }}
 .measure .cols, .measure .col {{ display: flex; flex-direction: column; gap: 10px; }}
 .measure.wide {{ grid-column: 1 / -1; }}
 .measure.wide .cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }}
 .measure.wide .tags {{ justify-content: space-between; }}
 @media (max-width: 1100px) {{ .measures {{ grid-template-columns: repeat(2, 1fr); }} }}
-.card.measure {{ border-top-color: var(--accent); }}
+.card.measure {{ border-top-color: var(--red); }}
 .tags {{ display: flex; gap: 8px; flex-wrap: wrap; }}
-.tag.ev {{ color: var(--good); background: var(--goodbg); }}
+.tag.ev {{ color: var(--blue); background: var(--bluebg); }}
 .tag.use {{ color: var(--soft); background: transparent; border: 1px solid var(--line); }}
 .lab {{ display: flex; flex-direction: column; }}
-.lab span {{ font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); margin-bottom: 2px; }}
-.bar2 {{ background: var(--goodbg); border-radius: 10px; padding: 10px 12px; }}
+.lab span {{ font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); margin-bottom: 2px; }}
+.bar2 {{ background: var(--bluebg); border-left: 4px solid var(--blue); border-radius: 0 10px 10px 0; padding: 10px 12px; }}
 .links {{ display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line); }}
-.links a, .considered a {{ color: var(--accent); font-weight: 600; text-decoration: none; }}
+.links a, .considered a {{ color: var(--red); font-weight: 600; text-decoration: none; }}
 .links a:hover, .considered a:hover {{ text-decoration: underline; }}
 .considered {{ margin: 0; padding: 0 0 0 20px; }}
 .considered li {{ margin-bottom: 6px; }}
@@ -403,29 +410,31 @@ svg .target {{ stroke: var(--good); stroke-width: 2; stroke-dasharray: 6 5; }}
 .row {{ display: grid; grid-template-columns: 76px minmax(220px, 1fr) 2fr auto; gap: 24px; align-items: center;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; color: inherit;
   text-decoration: none; }}
-.row:hover {{ background: var(--hover); border-color: var(--ink); }}
-.row .g {{ font: 700 40px/1 "New York", Georgia, serif; color: var(--title); text-align: center; }}
-.row h3 {{ margin: 2px 0 8px; font-size: 19px; }}
+.row:hover {{ background: var(--hover); border-color: var(--red); }}
+.row .g {{ font: 400 54px/1 var(--display); color: var(--red); text-align: center; }}
+.row h3 {{ margin: 2px 0 8px; font-size: 19px; font-weight: 600; }}
 .row p {{ margin: 0; }}
 .meta {{ display: flex; flex-direction: column; }}
-.date {{ font-size: 14px; color: var(--soft); }}
-.mini {{ height: 8px; border-radius: 99px; background: #7FB8F0; overflow: hidden; }}
-.mini i {{ display: block; height: 100%; background: #E57BA6; }}
+.date {{ font-size: 14px; color: var(--blue); }}
+.mini {{ height: 8px; border-radius: 99px; background: var(--blue); overflow: hidden; }}
+.mini i {{ display: block; height: 100%; background: var(--red); }}
 .tl {{ font-size: 14px; color: var(--soft); margin-top: 4px !important; }}
 .v {{ display: flex; flex-direction: column; gap: 8px; }}
 .one {{ display: flex; flex-direction: column; font-weight: 600; }}
-.one span {{ font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); }}
+.one span {{ font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--red); }}
 .selfr {{ color: var(--soft); font-size: 15px; }}
-.open {{ font-weight: 700; color: var(--accent); white-space: nowrap; }}
+.open {{ font-weight: 600; color: var(--red); white-space: nowrap; }}
 footer {{ padding: 0 4vw 48px; color: var(--soft); font-size: 14.5px; }}
 footer p {{ margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }}
 @media (max-width: 1200px) {{ .charts {{ grid-template-columns: repeat(2, 1fr); }} }}
 @media (max-width: 900px) {{ .row {{ grid-template-columns: 64px 1fr; }} .row .v, .row .open {{ grid-column: 1 / -1; }} }}
 @media (max-width: 760px) {{
   header, .wrap, footer {{ padding-left: 16px; padding-right: 16px; }}
-  .hero {{ grid-template-columns: 1fr; gap: 16px; }} .big {{ width: 96px; height: 96px; }} .big b {{ font-size: 48px; }}
-  header .top {{ display: block; }} .head {{ display: block; }} .tabnote {{ display: none; }}
-  .tabs {{ padding: 10px 16px; }} .sub {{ text-align: left; margin-top: 4px; }}
+  .hero {{ gap: 16px; }} .big {{ width: 108px; height: 108px; }} .big b {{ font-size: 46px; }} .big span {{ font-size: 8.5px; }}
+  h1 {{ font-size: 23px; }}
+  header .top {{ display: block; }} .head {{ display: block; margin-top: 36px; }} .tabnote {{ display: none; }}
+  .tabs {{ padding: 8px 12px; }} .sub {{ text-align: left; margin-top: 4px; }}
+  .focus {{ grid-template-columns: 1fr; gap: 8px; padding: 18px 20px; }}
   .charts, .grid {{ grid-template-columns: 1fr !important; }}
   .measures {{ grid-template-columns: 1fr; }} .measure.wide .cols {{ grid-template-columns: 1fr; }}
 }}

@@ -1,6 +1,6 @@
-<img src="docs/banner.png" alt="Earshot: a free alternative to Wispr Flow, and a personal coach for your calls. Open source, and your voice never leaves your Mac." width="100%">
+<img src="docs/banner.jpg" alt="Earshot: a free alternative to Wispr Flow, and a personal coach for your calls. Open source, and your voice never leaves your Mac." width="100%">
 
-![macOS 15+ on Apple Silicon](https://img.shields.io/badge/macOS_15+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-2B1626) ![Set up by Claude in one sentence](https://img.shields.io/badge/set_up-in_one_sentence-16653F)
+![macOS 15+ on Apple Silicon](https://img.shields.io/badge/macOS_15+-Apple_Silicon-111111?logo=apple) ![Licence: MIT](https://img.shields.io/badge/licence-MIT-C2281C) ![Set up by Claude in one sentence](https://img.shields.io/badge/set_up-in_one_sentence-557BA6)
 
 <table>
 <tr>
@@ -27,13 +27,17 @@ And it remembers. It tracks what keeps coming up, picks the one habit to work on
 </tr>
 </table>
 
+<img src="docs/dictate.jpg" alt="Dictation: hold Fn, talk, let go. The email to Sam is a made-up sample." width="100%">
+
 **Your voice stays on your Mac. The coaching is your call, every call.**
 
-![A made-up sample call: Melissa answers a question while the pitch timer counts down, then asks the questions on her card beside the call](docs/hero.gif)
+<img src="docs/call.jpg" alt="During the call: your plan for a made-up sample call, on a card beside the call" width="100%">
 
 - **Before the call:** your goal, an opener and questions to ask, drawn from what you're working on and any past call with the same people.
 - **During the call:** your plan on a card beside the call, and a countdown that tells you when an answer is running long.
 - **After the call:** the transcript, your grade, three things that worked and three to change, the follow-up questions you missed, and what you promised, already in Apple Reminders.
+
+<img src="docs/review.jpg" alt="After the call: the review for a made-up sample call, with your grade and the words to try next time" width="100%">
 
 Cloud notetakers send your voice to their servers. Earshot records, transcribes and measures every call on your Mac, and your audio stays there. If you use the Claude coaching, Earshot sends the transcript and supporting notes, on your own Claude plan. You can keep any call entirely local.
 
@@ -176,6 +180,8 @@ Claude installs everything and walks you through the few switches only you can f
 ### All my calls
 
 **Watch yourself get better.** One private page with every reviewed call: the latest grade, trend charts, and a summary of what keeps coming up across calls and what's getting better. A dashed line shows your self-ratings against the review's. A second tab, **The science**, explains every measure and links to the studies behind it.
+
+<img src="docs/better.jpg" alt="Watch yourself get better: the grade climbing from a D to a B across seven made-up sample calls" width="100%">
 
 ### My learnings
 
