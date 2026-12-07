@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""A stand-in for osascript talking to Reminders. Reminders live in FAKE_REMINDERS (a JSON list). FAKE_OSA_MODE:
+ok, fail (nothing added, error), added_then_fail (added, then an error, like a timeout after Reminders saved it),
+added_then_die (added, then the calling process is killed, like a crash before followups.json is saved)."""
+import json
+import os
+import signal
+import sys
+
+args = sys.argv[1:]
+if args[:1] != ["-"]:                       # a notification: nothing to do
+    sys.exit(0)
+script = sys.stdin.read()
+store = os.environ["FAKE_REMINDERS"]
+try:
+    items = json.load(open(store))
+except (OSError, ValueError):
+    items = []
+list_name, title, body, y, m, d, tag = args[1:8]
+if any(tag in r["body"] for r in items):
+    print("exists")
+    sys.exit(0)
+mode = os.environ.get("FAKE_OSA_MODE", "ok")
+if mode == "fail":
+    sys.exit("Reminders refused (made up)")
+items.append({"list": list_name, "title": title, "body": body, "due": "-".join(x for x in (y, m, d) if x)})
+json.dump(items, open(store, "w"))
+if mode == "added_then_fail":
+    sys.exit("timed out (made up)")
+if mode == "added_then_die":
+    os.kill(os.getppid(), signal.SIGKILL)
+print("added")

@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""A stand-in for `claude -p`: records what would have been sent, then answers with made-up JSON. Nothing leaves
+the Mac. Earshot passes `claude` only a few environment variables, so the fake finds its test folder from HOME (the
+test's home folder sits inside it): claude.log there gets one JSON line per request (its arguments, its input, and
+the names of the environment variables it was given, never their values), and fake.json there sets the answers."""
+import json
+import os
+import sys
+import time
+
+args = sys.argv[1:]
+prompt = sys.stdin.read()
+root = os.path.dirname(os.environ["HOME"])
+log = os.path.join(root, "claude.log")
+try:
+    opts = json.load(open(os.path.join(root, "fake.json")))
+except (OSError, ValueError):
+    opts = {}
+schema = json.loads(args[args.index("--json-schema") + 1]) if "--json-schema" in args else {}
+with open(log, "a") as f:
+    f.write(json.dumps({"args": args, "input": prompt, "env": sorted(os.environ), "cwd": os.getcwd(),
+                        "token_set": bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"))}) + "\n")
+time.sleep(float(opts.get("sleep", 0)))
+props = schema.get("properties", {})
+if "listening_scale" in props:
+    m = {"time": "0:05", "they_said": "made up words", "you_said": "made up words"}
+    out = {"call_title": "Sample call", "call_type": "Catch-up",
+           "goal_check": {"goal": "a made-up goal", "result": "Partly", "why": "made up"},
+           "verdict": "made up", "one_thing": {"habit": "pause", "why": "made up", "practice_line": "made up"},
+           "listening_scale": [{"part": p, "score": 5, "why": "made up", "moment": m}
+                               for p in ("Sensing", "Processing", "Responding")],
+           "wins": [{"title": "w", "moment": m, "why_it_worked": "made up"}] * 3,
+           "fixes": [{"title": "f", "moment": m, "what_happened": "made up", "try_this": "made up"}] * 3,
+           "missed_follow_ups": [{"time": "0:05", "they_said": "x", "ask": "y"}] * 4,
+           "reflections": {"count": 1, "questions": 1, "best": {"time": "0:05", "quote": "q", "note": "n"}},
+           "came_across": [{"kind": "Strength", "title": "t", "time": "0:05", "quote": "q", "note": "n"}] * 3,
+           "tighter_version": {"topic": "t", "time": "0:05", "took": "1 minute", "say_this": "s"},
+           "next_call": ["a", "b", "c"]}
+elif "items" in props:
+    out = opts.get("followups") or {"items": [
+        {"title": "Send the plan to Sam", "why": "Agreed with Sam (sample).", "quote": "I'll send you the plan by Friday",
+         "time": "0:12", "due": opts.get("due", "")},
+        {"title": "Book the follow-up call", "why": "Agreed.", "quote": "I never said this at all", "time": "0:30", "due": ""}]}
+elif "keeps_coming_up" in props:
+    out = {"headline": "made up", "keeps_coming_up": [{"title": "a", "detail": "b"}] * 2,
+           "getting_better": [{"title": "a", "detail": "b"}], "focus_next": "made up"}
+elif "opener" in props:
+    out = {"opener": "hi", "touch_on": [{"point": "p", "why": "w"}] * 3, "questions": ["q1", "q2", "q3"],
+           "watch_for": "w", "from_before": ""}
+else:
+    out = {}
+print(json.dumps({"is_error": False, "result": "", "structured_output": out}))

@@ -28,7 +28,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from earshot_privacy import may_send   # noqa: E402
+from earshot_privacy import after_call   # noqa: E402
 MODEL = os.path.join(HERE, "models", "ggml-large-v3-turbo-q5_0.bin")
 VAD = os.path.join(HERE, "models", "ggml-silero-v5.1.2.bin")   # finds the speech, so timestamps survive long silences
 WHISPER = "/opt/homebrew/bin/whisper-cli"
@@ -446,8 +446,7 @@ def main(folder):
     # says when each is ready.
     # Nothing goes to Claude unless earshot_privacy says this call may go by itself: coaching on, the step on in
     # settings.json, and the call marked to send. Anything missing or unreadable keeps it on the Mac.
-    review = may_send(folder, "call_reviews") and side == "both"     # no listening grade from half a conversation
-    follow = may_send(folder, "follow_ups") and side in ("both", "me")   # your promises need your microphone
+    review, follow = after_call(folder, side)
     steps = []
     if review:
         steps.append('"$0" "$1" "$3" --notify > "$3/review.log" 2>&1')

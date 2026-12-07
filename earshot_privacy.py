@@ -134,3 +134,10 @@ def follow_ups_mode():
         return v
     c = _read_json(choices_file()) or {}
     return c.get("follow_ups_mode") if c.get("follow_ups_mode") in ("review", "auto") else "review"
+
+
+def after_call(folder, side):
+    """What runs by itself when a call's transcript is made: (review, follow-ups). The review needs both sides (no
+    listening grade from half a conversation), follow-ups need your microphone."""
+    return (may_send(folder, "call_reviews") and side == "both",
+            may_send(folder, "follow_ups") and side in ("both", "me"))

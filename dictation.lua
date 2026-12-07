@@ -216,14 +216,15 @@ local function paste(text, target, again)
   if not again then remember(text) end
 end
 M.paste = paste                                                       -- for the checks
-M.pasteHeld = hs.hotkey.bind({ "ctrl", "alt" }, "v", function()
+function M.pasteHeld()                                               -- Control-Option-V
   if not held then hs.alert.show("No words waiting to paste"); return end
   if secureTyping() then hs.alert.show("A password field or secure typing is on, so nothing was pasted."); return end
   local text = held
   held = nil
   if heldTimer then heldTimer:stop() end
   rawPaste(text); remember(text)
-end)
+end
+M.pasteHeldKey = hs.hotkey.bind({ "ctrl", "alt" }, "v", M.pasteHeld)
 
 ------------------------------------------------------------------ snippets: say a short phrase, get saved text
 -- snippets.txt, one per line: "my website = https://example.com". The whole dictation has to be the
@@ -337,6 +338,8 @@ function transcribe(WAV)
       else paste(text .. " ", target) end
     end)
 end
+
+M.transcribe, M.targets = transcribe, targets                         -- for the checks
 
 ------------------------------------------------------------------ holding Fn, or double-tapping it for hands-free
 -- Hold Fn: records until you let go. Double-tap Fn: keeps recording with your hands free until you tap Fn

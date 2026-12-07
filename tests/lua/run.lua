@@ -1,0 +1,277 @@
+-- Lua checks for dictation.lua and meetings.lua, run in plain Lua with the Hammerspoon stand-in (stub.lua).
+--     lua tests/lua/run.lua
+-- Each check gets a fresh copy of Earshot in a throwaway folder, its own home folder and made-up calls. Nothing
+-- touches your real Hammerspoon, your calls or your clipboard.
+local HERE = debug.getinfo(1, "S").source:match("^@(.+)/[^/]+$") or "."
+if HERE:sub(1, 1) ~= "/" then local p = io.popen("pwd"); HERE = p:read("*l") .. "/" .. HERE; p:close() end
+local REPO = os.getenv("EARSHOT_CODE") or HERE:gsub("/tests/lua$", "")   -- or another copy, such as an older version
+package.path = HERE .. "/?.lua;" .. package.path
+
+local function sh(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
+local function run(cmd) local p = io.popen(cmd); local o = p:read("*a"); p:close(); return o end
+local function write(path, s) local f = assert(io.open(path, "w")); f:write(s); f:close() end
+local function read(path) local f = io.open(path); if not f then return nil end; local s = f:read("*a"); f:close(); return s end
+local function exists(path) return run("test -e " .. sh(path) .. " && echo y") == "y\n" end
+
+local realGetenv = os.getenv
+local S, root, install, home, meet
+
+-- A fresh world: Earshot copied to install/ (an apostrophe in the folder name on purpose), home/, meetings/.
+local function fresh(opts)
+  opts = opts or {}
+  package.loaded.stub = nil
+  S = require("stub")
+  root = run("mktemp -d /tmp/earshot-lua-XXXXXX"):gsub("%s+$", "")
+  install, home, meet = root .. "/Mel's Earshot", root .. "/home", root .. "/meetings"
+  run("mkdir -p " .. sh(install) .. " " .. sh(home .. "/.config/earshot") .. " " .. sh(meet) .. " " .. sh(root .. "/tmp"))
+  for _, f in ipairs({ "dictation.lua", "meetings.lua", "pitch.lua", "words.example.txt", "snippets.example.txt",
+                       "fixes.example.txt" }) do
+    run("cp " .. sh(REPO .. "/" .. f) .. " " .. sh(install .. "/" .. f))
+  end
+  write(install .. "/meeting_followups.py", "")
+  write(install .. "/settings.json", opts.settings or ('{"meetings_folder": "' .. meet .. '", "call_reviews": true, "follow_ups": true}'))
+  if opts.choice then write(home .. "/.config/earshot/choices.json", '{"cloud": "' .. opts.choice .. '"}') end
+  os.getenv = function(k)
+    if k == "HOME" then return home elseif k == "TMPDIR" then return root .. "/tmp/" end
+    return realGetenv(k)
+  end
+  hs.screen = { mainScreen = function() return { frame = function() return { x = 0, y = 0, w = 1440, h = 900 } end } end }
+  hs.webview.usercontent = { new = function()
+    return { setCallback = function(self, fn) S.panelCallback = fn; return self end }
+  end }
+  hs.webview.new = function()                               -- a panel: every call returns the panel, html is kept
+    return setmetatable({ html = function(self, s) S.panelHtml = s; return self end },
+      { __index = function() return function(self) return self end end })
+  end
+end
+local function load(name) return dofile(install .. "/" .. name) end
+local function call(name, meta)
+  local folder = meet .. "/" .. name
+  run("mkdir -p " .. sh(folder))
+  if meta then write(folder .. "/meeting.json", meta) end
+  return folder
+end
+local function done() os.getenv = realGetenv; run("rm -rf " .. sh(root)) end
+
+local checks, failed = {}, 0
+local function check(name, fn) checks[#checks + 1] = { name = name, fn = fn } end
+local function eq(a, b, what) if a ~= b then error((what or "") .. ": expected " .. tostring(b) .. ", got " .. tostring(a), 2) end end
+
+------------------------------------------------------------------ meetings.lua: the privacy rule
+check("the menu's privacy rule matches earshot_privacy.py, case by case", function()
+  local metas = { send = '{"local_only": false}', ["local"] = '{"local_only": true}', missing = "{}",
+    string = '{"local_only": "false"}', broken = "{not json" }
+  local choices = { on = '{"cloud": "on"}', off = '{"cloud": "off"}', unset = false, odd = '{"cloud": "yes"}', broken = "{x" }
+  local settings = { ["true"] = "true", missing = false, string = '"true"', one = "1" }
+  local n = 0
+  for sk, sv in pairs(settings) do
+    for ck, cv in pairs(choices) do
+      fresh({ settings = '{"meetings_folder": "' .. "MEET" .. '"' .. (sv and (', "call_reviews": ' .. sv) or "") .. "}" })
+      write(install .. "/settings.json", (read(install .. "/settings.json"):gsub("MEET", meet)))
+      if cv then write(home .. "/.config/earshot/choices.json", cv) end
+      local M = load("meetings.lua")
+      for mk, mv in pairs(metas) do
+        local f = call("2026-12-01 1000 " .. mk, mv)
+        local want = mk == "send" and ck == "on" and sk == "true"
+        eq(M.maySend(f, "call_reviews"), want, mk .. "/" .. ck .. "/" .. sk)
+        n = n + 1
+      end
+      done()
+    end
+  end
+  eq(n, 100, "cases")
+end)
+
+check("sending a call that may not go asks first, and No sends nothing", function()
+  fresh({ choice = "on" })
+  local M = load("meetings.lua")
+  local loc = call("2026-12-01 1000 local", '{"local_only": true}')
+  local ok, once = M.sendOK(loc, "for a review", "call_reviews")
+  eq(ok, false, "declined"); eq(#S.dialogs, 1, "asked")
+  assert(S.dialogs[1].title:find("Keep this call on my Mac"), S.dialogs[1].title)
+  S.answers = { "Send this once" }
+  ok, once = M.sendOK(loc, "for a review", "call_reviews")
+  eq(ok, true, "sent on yes"); eq(once, true, "as a one-time send")
+  local snd = call("2026-12-01 1100 send", '{"local_only": false}')
+  ok, once = M.sendOK(snd, "for a review", "call_reviews")
+  eq(ok, true, "allowed call"); eq(once, false, "no --send needed"); eq(#S.dialogs, 2, "not asked")
+  done()
+end)
+
+check("with coaching off, even a call marked to send asks first", function()
+  fresh({ choice = "off" })
+  local M = load("meetings.lua")
+  local snd = call("2026-12-01 1100 send", '{"local_only": false}')
+  local ok = M.sendOK(snd, "for a review", "call_reviews")
+  eq(ok, false, "declined"); assert(S.dialogs[1].title:find("coaching is off"))
+  done()
+end)
+
+check("a call recorded with coaching off or unchosen is saved as kept on the Mac", function()
+  for _, choice in ipairs({ "off", false }) do
+    fresh({ choice = choice or nil })
+    local M = load("meetings.lua")
+    M.start("a goal", false, false)
+    local name = run("ls " .. sh(meet) .. " | grep '^20'"):gsub("%s+$", "")
+    local meta = S.json.decode(read(meet .. "/" .. name .. "/meeting.json"))
+    eq(meta.local_only, true, tostring(choice))
+    done()
+  end
+end)
+
+check("the first-use choice is saved, and follow-ups ask first on a new Mac", function()
+  fresh()
+  local M = load("meetings.lua")
+  M.chooseCloud()
+  assert(S.panelHtml:find("Use Claude coaching", 1, true))
+  S.panelCallback({ body = { cloud = "on" } })
+  local c = S.json.decode(read(home .. "/.config/earshot/choices.json"))
+  eq(c.cloud, "on"); eq(c.follow_ups_mode, "review")
+  done()
+  fresh()                                                   -- a Mac that already had follow-ups keeps them automatic
+  local had = call("2026-11-01 1000 old", '{"local_only": false}')
+  write(had .. "/followups.json", '{"items": []}')
+  M = load("meetings.lua")
+  M.chooseCloud(); S.panelCallback({ body = { cloud = "on" } })
+  eq(S.json.decode(read(home .. "/.config/earshot/choices.json")).follow_ups_mode, "auto")
+  done()
+end)
+
+check("audio cleanup removes old recordings but never follows a link", function()
+  fresh({ choice = "on" })
+  local outside = root .. "/outside"
+  run("mkdir -p " .. sh(outside) .. " && echo keep > " .. sh(outside .. "/me.wav") .. " && echo keep > " .. sh(outside .. "/meeting.json"))
+  local f = call("2026-10-01 1000 Zoom", '{"local_only": true}')
+  write(f .. "/them.wav", "old audio")
+  run("ln -s " .. sh(outside .. "/me.wav") .. " " .. sh(f .. "/me.wav"))
+  run("ln -s " .. sh(outside) .. " " .. sh(meet .. "/2026-10-02 1000 Linked"))
+  run("touch -h -t 202609010000 " .. sh(f .. "/them.wav") .. " " .. sh(f .. "/me.wav") .. " " .. sh(outside .. "/me.wav"))
+  local M = load("meetings.lua")
+  M.cleanup(os.time())
+  eq(exists(f .. "/them.wav"), false, "old recording removed")
+  eq(exists(outside .. "/me.wav"), true, "a linked file's target is left alone")
+  eq(exists(f .. "/me.wav"), true, "the link itself is left alone")
+  done()
+end)
+
+------------------------------------------------------------------ dictation.lua
+local function dictation()
+  fresh({ choice = "on" })
+  return load("dictation.lua")
+end
+
+check("words go where you started talking", function()
+  local D = dictation()
+  D.paste("hello there ", { pid = 100, name = "Notes", win = 1 })
+  eq(#S.pasted, 1); eq(S.pasted[1].app, "Notes"); eq(S.pasted[1].text, "hello there ")
+  assert(read(install .. "/history.txt"):find("hello there"))
+  done()
+end)
+
+check("if you moved to another app, nothing is pasted and the words wait", function()
+  local D = dictation()
+  S.front = { pid = 200, name = "Slack", win = 7 }
+  D.paste("private words ", { pid = 100, name = "Notes", win = 1 })
+  eq(#S.pasted, 0, "pasted"); eq(D.held(), "private words ")
+  assert(S.alerts[#S.alerts]:find("Slack"))
+  D.pasteHeld()                                             -- Control-Option-V, where you are now
+  eq(#S.pasted, 1); eq(S.pasted[1].app, "Slack"); eq(D.held(), nil)
+  done()
+end)
+
+check("another window of the same app counts as moving", function()
+  local D = dictation()
+  S.front = { pid = 100, name = "Notes", win = 2 }
+  D.paste("x ", { pid = 100, name = "Notes", win = 1 })
+  eq(#S.pasted, 0)
+  done()
+end)
+
+check("a password field gets nothing, and nothing goes to history", function()
+  local D = dictation()
+  S.secure = true
+  D.paste("secret words ", { pid = 100, name = "Notes", win = 1 })
+  eq(#S.pasted, 0); eq((read(install .. "/history.txt") or ""):find("secret") , nil)
+  D.pasteHeld()
+  eq(#S.pasted, 0, "still refused while secure typing is on")
+  done()
+end)
+
+check("your clipboard comes back, images included", function()
+  local D = dictation()
+  hs.pasteboard.writeAllData({ ["public.png"] = "PNGDATA" })
+  D.paste("words ", { pid = 100, name = "Notes", win = 1 })
+  S.runTimers()
+  eq(S.board.items["public.png"], "PNGDATA"); eq(S.board.items["public.utf8-plain-text"], nil)
+  done()
+end)
+
+check("something you copy meanwhile isn't overwritten", function()
+  local D = dictation()
+  hs.pasteboard.setContents("old")
+  D.paste("words ", { pid = 100, name = "Notes", win = 1 })
+  hs.pasteboard.setContents("copied just now")
+  S.runTimers()
+  eq(hs.pasteboard.getContents(), "copied just now")
+  done()
+end)
+
+check("an empty clipboard is emptied again, so your words don't sit there", function()
+  local D = dictation()
+  D.paste("words ", { pid = 100, name = "Notes", win = 1 })
+  S.runTimers()
+  eq(hs.pasteboard.getContents(), nil)
+  done()
+end)
+
+check("two quick dictations queue, and your clipboard survives both", function()
+  local D = dictation()
+  hs.pasteboard.setContents("mine")
+  D.paste("one ", { pid = 100, name = "Notes", win = 1 })
+  D.paste("two ", { pid = 100, name = "Notes", win = 1 })
+  eq(#S.pasted, 1, "second waits")
+  S.runTimers(); S.runTimers()
+  eq(#S.pasted, 2); eq(S.pasted[2].text, "two "); eq(hs.pasteboard.getContents(), "mine")
+  done()
+end)
+
+check("a clip that fails is kept to try again; one that works is deleted", function()
+  local D = dictation()
+  local clip = root .. "/tmp/dictation-1-1.wav"
+  write(clip, string.rep("\0", 44) .. "audio")
+  D.targets[clip] = { pid = 100, name = "Notes", win = 1 }
+  D.transcribe(clip)
+  S.posts[1].fn(500, "server error")
+  eq(exists(clip), false, "original"); eq(exists(root .. "/tmp/earshot-retry.wav"), true, "kept for retry")
+  D.transcribe(root .. "/tmp/earshot-retry.wav")
+  S.posts[2].fn(200, "hello")
+  eq(exists(root .. "/tmp/earshot-retry.wav"), false, "deleted once its words are back")
+  done()
+end)
+
+check("a timeout keeps the clip too", function()
+  local D = dictation()
+  local clip = root .. "/tmp/dictation-1-2.wav"
+  write(clip, string.rep("\0", 44) .. "audio")
+  D.transcribe(clip)
+  local waiting = S.timers; S.timers = {}
+  for _, t in ipairs(waiting) do if t.secs == 20 and not t.stopped then t.fn() end end
+  eq(exists(root .. "/tmp/earshot-retry.wav"), true)
+  done()
+end)
+
+check("paused history saves nothing new", function()
+  local D = dictation()
+  hs.settings.set("earshot.historyPaused", true)
+  D.paste("not saved ", { pid = 100, name = "Notes", win = 1 })
+  eq((read(install .. "/history.txt") or ""):find("not saved"), nil)
+  done()
+end)
+
+for _, c in ipairs(checks) do
+  local ok, err = pcall(c.fn)
+  if not ok then failed = failed + 1; print("FAIL  " .. c.name .. "\n      " .. tostring(err)); pcall(done)
+  else print("ok    " .. c.name) end
+end
+print(string.format("\n%d of %d Lua checks passed.", #checks - failed, #checks))
+os.exit(failed == 0 and 0 or 1)

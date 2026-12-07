@@ -442,9 +442,26 @@ def play(time, they=None, you=None):
             f'<span class="len">· {length}</span></button>')
 
 
+def flat(s):
+    return " ".join(re.sub(r"[^a-z0-9']+", " ", str(s or "").lower()).split())
+
+
+def said(quote):
+    """Whether a quote is in the transcript, word for word apart from punctuation and case. Claude is asked to quote
+    exactly; one it couldn't have taken from the call is marked on the page, never shown as said."""
+    text = CLIPS.get("text", "")
+    parts = [flat(p) for p in re.split(r"\.\.\.|\u2026", str(quote or ""))]   # a trimmed quote: each piece must be there
+    return not text or all(p in text for p in parts if p)
+
+
+UNSURE = '<em class="unsure">Not found word for word in the transcript</em>'
+
+
 def moment(m, show_them=True):
-    them = f'<p class="said them"><span>They said</span>{t(m.get("they_said"))}</p>' if show_them and m.get("they_said") else ""
-    return f'{them}<p class="said you"><span>You said</span>{t(m.get("you_said"))}</p>'
+    def line(cls, label, q):
+        return f'<p class="said {cls}"><span>{label}</span>{t(q)}{"" if said(q) else UNSURE}</p>'
+    them = line("them", "They said", m.get("they_said")) if show_them and m.get("they_said") else ""
+    return them + line("you", "You said", m.get("you_said"))
 
 
 def grade(scores):
@@ -501,6 +518,11 @@ def page(folder, r):
     started = datetime.fromtimestamp(meta.get("started", os.path.getmtime(folder)))
     when = started.strftime("%A %-d %B, %-I:%M %p")
     load_turns(folder)
+    try:                                                   # every quote on the page is checked against this
+        CLIPS["text"] = flat(re.sub(r"\*\*(Me|Them)\*\* \(\d+:\d\d(:\d\d)?\):", " ",
+                                    open(os.path.join(folder, "transcript.md")).read()))
+    except OSError:
+        CLIPS["text"] = ""
     has_audio = os.path.exists(os.path.join(folder, "call.m4a"))
     try:
         length = re.search(r"a (\d+)-minute call", open(os.path.join(folder, "coach.md")).read()).group(1) + "-minute call"
@@ -713,6 +735,7 @@ header .top a.dl {{ color: var(--blue); text-decoration: underline; text-underli
 .said, .try {{ display: flex; flex-direction: column; }}
 .said {{ font-size: 16px; color: var(--ink); padding-left: 12px; border-left: 3px solid var(--line); }}
 .said.you {{ border-left-color: var(--red); }}
+.said .unsure {{ display: block; margin-top: 4px; font-size: 13px; font-style: normal; color: var(--soft); }}
 .said span, .try span {{ display: block; font-size: 12px; font-weight: 600; letter-spacing: .07em;
   text-transform: uppercase; color: var(--soft); margin-bottom: 2px; }}
 .why {{ color: var(--ink); }}
