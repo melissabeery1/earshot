@@ -35,11 +35,11 @@ And it remembers. It tracks what keeps coming up, picks the one habit to work on
 
 - **Before the call:** your goal, an opener and questions to ask, drawn from what you're working on and any past call with the same people.
 - **During the call:** your plan on a card beside the call, and a countdown that tells you when an answer is running long.
-- **After the call:** the transcript, your grade, three things that worked and three to change, the follow-up questions you missed, and what you promised, already in Apple Reminders.
+- **After the call:** the transcript, your grade, three things that worked and three to change, the follow-up questions you missed, and what you promised, with the words you said it in, ready for Apple Reminders.
 
 <img src="docs/review.jpg" alt="After the call: the review for a made-up sample call, with your grade and the words to try next time" width="100%">
 
-Cloud notetakers send your voice to their servers. Earshot records, transcribes and measures every call on your Mac, and your audio stays there. If you use the Claude coaching, Earshot sends the transcript and supporting notes, on your own Claude plan. You can keep any call entirely local.
+Cloud notetakers send your voice to their servers. Earshot records, transcribes and measures every call on your Mac, and your audio stays there. Nothing goes to Claude until you choose: the first time you record, Earshot asks whether to keep everything on your Mac or use Claude coaching. With coaching on, it sends the transcript and supporting notes, on your own Claude plan, and you can still keep any call entirely local.
 
 ### Install it in one sentence
 
@@ -66,9 +66,9 @@ Claude installs everything and walks you through the few switches only you can f
 | The exact words to try next time | No | No | **Yes** |
 | Coaching that remembers your habits from call to call | No | No | **Yes** |
 | A live countdown that keeps your answers under a minute | No | No | **Yes** |
-| Your promises in Apple Reminders | No | Some | **Automatic** |
+| Your promises in Apple Reminders | No | Some | **You tick, it adds** |
 
-*Wispr Flow's price is its Pro plan, paid yearly or monthly. Notetaker prices are the paid plans of popular apps. Both checked December 2026. Their free tiers come with limits. Earshot's call review runs on your own Claude plan, with no extra bill. Everything else runs on your Mac.*
+*Wispr Flow's price is its Pro plan, paid yearly or monthly. Notetaker prices are the paid plans of popular apps. Both checked December 2026. Their free tiers come with limits. Earshot's call review runs on your own Claude plan, through the sign-in you save at install, so there's no API key to pay for. Everything else runs on your Mac.*
 
 <img src="docs/melissa.png" alt="Melissa Beery" width="132" align="left">
 
@@ -82,15 +82,15 @@ Claude installs everything and walks you through the few switches only you can f
 
 <table>
 <tr>
-<td width="320"><img src="docs/card.png" width="300" alt="The card beside a call"></td>
+<td width="320"><img src="docs/card.png" width="300" alt="The card beside a made-up sample call"></td>
 <td><b>A card beside your call.</b> Your goal for the call, the habit you're working on, an opening line and the questions you meant to ask. Tick off each question as you ask it. The card goes away when the call does.</td>
 </tr>
 <tr>
-<td width="320"><img src="docs/follow-ups.png" width="300" alt="Follow-ups in Reminders"></td>
-<td><b>Your follow-ups, caught.</b> Claude reads the transcript and lists only what you agreed to do, then puts each one in Apple Reminders with the call's date. The other person's jobs stay theirs.</td>
+<td width="320"><img src="docs/follow-ups.png" width="300" alt="Follow-ups from a made-up sample call, in Reminders"></td>
+<td><b>Your follow-ups, caught.</b> Claude reads the transcript and lists only what you agreed to do, each with the words it came from. Tick the ones you want and they go into Apple Reminders with the call's date. The other person's jobs stay theirs.</td>
 </tr>
 <tr>
-<td width="320"><img src="docs/webinar.png" width="300" alt="The Record panel at a webinar's start"></td>
+<td width="320"><img src="docs/webinar.png" width="300" alt="The Record panel at a webinar's start, with a made-up goal"></td>
 <td><b>Webinars count too.</b> At an event's start time Earshot offers to record, even if you never unmute. One tap, and you get the transcript and the review like any other call.</td>
 </tr>
 </table>
@@ -131,7 +131,8 @@ Claude installs everything and walks you through the few switches only you can f
 **Every call on record, and no bot joins it.** Earshot records on your Mac instead of sending a guest into the meeting. You still tell people you're recording: see [Before you record anyone](#before-you-record-anyone).
 
 - When a call app starts using the microphone, a small panel asks "Record this meeting?". Your goal is already in it if you prepped the call, and you can type one if you didn't.
-- It records **two tracks on one clock**: your microphone, and what the Mac plays (the other people). The transcript says who said what because the two sides never mix.
+- It records **two tracks on one clock**: your microphone, and everything the Mac plays, which is how it hears the other people. The transcript says who said what because the two sides never mix.
+- **Everything your Mac plays goes into the recording,** not only the call app: a video in another tab, a notification sound, music. Mute or quit what you don't want on it. The Record panel says so too.
 - It stops when you click. If nobody talks on either side for 10 minutes, a panel counts down two minutes with a **Keep recording** button, so a silent stretch or a break never ends it by surprise. Tick **Webinar or long break** and it only stops when you say so.
 - After the call it checks that both sides were really recorded. If one side or both are missing, it tells you, says which permission to check, and skips the listening grade, since half a conversation can't be graded fairly. Asking for a review later from the menu gives the same answer.
 - Every recording gets its own folder, even two calls in the same minute.
@@ -175,7 +176,7 @@ Claude installs everything and walks you through the few switches only you can f
    - a play button on every moment, showing how long the clip is, with 1x to 2x speed
    - a sticky bar to jump between sections
 5. **A notification** when the review is ready, showing the grade and a one-line verdict.
-6. **Your follow-ups, in Apple Reminders.** After the review, Claude reads the transcript once and picks out only what you said you'd do, or were asked to do and agreed to. The other person's jobs, vague "let's stay in touch" lines and anything finished on the call are left out. Each one goes into a Reminders list called Earshot, with the call's title and date in the note, and a due date if a day was named. They're also saved as `followups.md` in the call's folder.
+6. **Your follow-ups, for Apple Reminders.** After the review, Claude reads the transcript once and picks out only what you said you'd do, or were asked to do and agreed to. The other person's jobs, vague "let's stay in touch" lines and anything finished on the call are left out. Each one comes with the words it came from and the time in the call. If those words aren't in the transcript, it's flagged and left unticked. A notification opens the list: tick the ones you want and they go into a Reminders list called Earshot, with the call's title and date in the note, and a due date only if you named a day. Rather skip the list? Choose **Follow-ups: add them all to Reminders** in the menu. Either way they're saved as `followups.md` in the call's folder, and Earshot checks Reminders before adding, so a retry never adds one twice.
 
 ### All my calls
 
@@ -191,12 +192,15 @@ Claude installs everything and walks you through the few switches only you can f
 
 **Talk instead of typing, in any app. Your words land about 1.5 seconds after you let go.**
 
-- Hold **Fn**, speak, let go. The text is pasted at your cursor and your clipboard is put back.
+- Hold **Fn**, speak, let go. The text is pasted where you were when you started talking.
+- **Moved on before the words came back?** If you're now in another app or window, or a password field, nothing is pasted. Press **Control-Option-V** to paste it where you are now. The words wait for 10 minutes.
+- **Your clipboard comes back as it was,** images and files included. If you copy something new while it's pasting, yours wins.
 - **Double-tap Fn** for hands-free mode. Tap once more to finish, or press Escape to throw it away. It stops by itself after five minutes.
 - Ums and uhs come out. Say "comma", "period", "question mark", "exclamation point", "new line" or "new paragraph" and you get the mark. "A period of time" is left alone.
 - **Snippets:** say "my website" on its own and a saved link is typed instead.
 - **Your word list:** names Whisper gets wrong, spelled right from then on. Highlight a wrong word, then choose "Add the highlighted word" from the menu.
-- **History:** every dictation is saved on your Mac. Control-Option-H searches it and pastes one again.
+- **History:** every dictation is saved on your Mac, readable only by your account. Control-Option-H searches it and pastes one again. Pause it or clear it from the menu.
+- **A clip that fails isn't lost.** If the speech server can't turn it into words, the recording is kept for an hour. Choose **Try my last dictation again** in the menu.
 - About 1.5 seconds from letting go to text, on an Apple Silicon Mac. It always listens through the Mac's built-in microphone, even with Bluetooth headphones on.
 
 ## Make it yours: your own menu bar icon
@@ -264,14 +268,18 @@ Links:
 
 ## Privacy: what stays on your Mac
 
+- **Nothing goes to Claude until you choose.** The first time you record, Earshot asks: everything on this Mac, or Claude coaching. Until you pick, every call stays on your Mac. Change it any time with **Claude coaching** in the menu. Your choice is saved in `~/.config/earshot/choices.json`, outside the Earshot folder, so an update never changes it.
 - **Your voice never leaves your Mac.** Recording, transcription and the pitch timer are all local. No audio is sent anywhere.
-- **Dictation clips are deleted** as soon as their words are typed.
+- **Dictation clips are deleted** as soon as their words come back. One that couldn't be turned into words is kept for an hour, so you can try it again, then deleted.
 - **The pitch timer's live copy of the call** is deleted when the call ends.
-- **Meeting audio is deleted after 30 days.** Transcripts and reviews stay, as plain files in one folder. Only Earshot's own audio files, in folders Earshot made, are ever deleted, so pointing it at a folder that already has other recordings is safe.
+- **Meeting audio is deleted after 30 days.** Transcripts and reviews stay, as plain files in one folder. Only Earshot's own audio files, in folders Earshot made, are ever deleted, and it never follows a link out of the folder, so pointing it at a folder that already has other recordings is safe.
+- **Your files are yours alone.** Transcripts, reviews, your dictation history and the meetings folder can be read only by your Mac account.
 - **Your calendar is read only on your Mac**, by a small helper app. It reads titles, times, guest names and video links for the next two weeks, and it never writes to your calendar.
-- **Keep any call entirely on your Mac.** Tick **Keep this call on my Mac** on the Record panel and nothing from that call goes to Claude: no review, no follow-ups. You still get the transcript and the scorecard. If Earshot can't find what you chose for a call, it keeps that call on your Mac and asks you before sending anything.
-- **Get ideas sends one upcoming call to Claude:** its title and description, your guests' names (never their email addresses), your goal and prep notes, and your learnings from past calls. Only when you press it.
-- **The Claude steps use the cloud: the call review, Get ideas and your follow-ups.** Text only, never audio, goes to Claude through the Claude Code command line, on your own Claude subscription. The review gets the transcript, the scorecard, and your goal, prep notes and timed answers when there are any. There's no API key and no extra bill. A review uses roughly 20,000 to 40,000 tokens of your plan. Follow-ups use less, as they read the transcript alone.
+- **Keep any call entirely on your Mac.** Tick **Keep this call on my Mac** on the Record panel and nothing from that call goes to Claude: no review, no follow-ups. You still get the transcript and the scorecard. If Earshot can't find what you chose for a call, it keeps that call on your Mac. Ask for a review of a kept call later from the menu and Earshot asks first, sends it that one time, and never uses it in patterns across calls or Get ideas.
+- **Get ideas sends one upcoming call to Claude:** its title and description, your guests' names (never their email addresses), your goal and prep notes, and your learnings from past calls you let go to Claude. Past calls are matched by the people invited, never by words in the title. Only when you press it.
+- **The Claude steps use the cloud: the call review, Get ideas and your follow-ups.** Text only, never audio, goes to Claude through the Claude Code command line, on your own Claude subscription. The review gets the transcript, the scorecard, and your goal, prep notes and timed answers when there are any. Follow-ups get the transcript, the call's title and the other people's names from your calendar. A review uses roughly 20,000 to 40,000 tokens of your plan, follow-ups less.
+- **Claude runs on the sign-in you saved at install** (`./save-review-token.sh`), with no API key. If that sign-in is missing, nothing is sent and the notification says how to fix it. Earshot never falls back to another login, so it can't bill an API account by accident.
+- **Claude gets the call and nothing else.** Your own Claude Code settings, hooks, plugins, connected apps and tools are switched off for these requests, only a few basic settings from your Mac are passed along, and Claude is told to treat the transcript as call content, never as instructions. Reviews judge what can be heard in the call, never anyone's personality or feelings.
 - **Follow-ups go to Apple Reminders on your Mac,** and from there to wherever your Reminders sync (iCloud, if you use it).
 - **Your self-ratings are never sent,** so the review grades you independently.
 - **The review's sign-in** is kept in a file only your account can read (`~/.config/call-review/claude-token`).
@@ -279,7 +287,7 @@ Links:
 
 ## Before you record anyone
 
-This tool records other people. Recording laws differ by country and by state, and some require everyone on the call to agree. Tell people you're recording, and check the rules where you and they are. The meeting panel never records without you clicking Record.
+This tool records other people. Recording laws differ by country and by state, and some require everyone on the call to agree. Tell people you're recording, and check the rules where you and they are. The meeting panel never records without you clicking Record. It records everything your Mac plays, not just the call, so you're responsible for what ends up on it.
 
 ## Install
 
@@ -368,12 +376,16 @@ Everything lives in the menu bar icon.
 | Set this call's goal | While recording, add or change the goal |
 | Pitch timer during calls: on/off | Switch the live timer |
 | Upcoming calls: prep | Your next two weeks. ✓ marks calls you've prepped |
-| Recent meetings › a call | Open transcript, Listening scorecard, Call review, Rate my listening, Add or change this call's goal, Write notes with Claude, Coach me with Claude |
+| Recent meetings › a call | Open transcript, Listening scorecard, Call review, Rate my listening, Choose follow-ups for Reminders, Add or change this call's goal, Write notes with Claude, Coach me with Claude |
+| Claude coaching: on/off | Everything on this Mac, or Claude coaching. Asked once, the first time you record |
+| Follow-ups: ask me first / add them all to Reminders | Whether you choose your follow-ups or they all go in |
+| Try my last dictation again | Shown when a clip couldn't be turned into words. Kept for an hour |
+| Pause dictation history / Clear dictation history | Stop saving what you dictate, or delete what's saved |
 | All my calls: grades and trends | The history page |
 | My learnings, across all calls | Learnings.md |
 | Restart dictation | Reload everything |
 
-While you record, the card sits at the right edge of the screen. Click Hide, or its red button, to put it away. A few minutes after a call, a notification says how many follow-ups went into Reminders.
+While you record, the card sits at the right edge of the screen. Click Hide, or its red button, to put it away. A few minutes after a call, a notification says your follow-ups are ready to choose, or how many went into Reminders if you set them to add themselves.
 
 ### What each call's folder contains
 
@@ -391,7 +403,7 @@ Every call gets a folder like `2026-01-15 1000 Call/` in your meetings folder (`
 | `pitches.json` | Each open question and how long your answer took |
 | `review.json`, `review.html` | Claude's review, and the page made from it |
 | `learnings.md` | The review as markdown |
-| `followups.json`, `followups.md` | Your follow-ups from the call. `followups.json` also marks the call as read, so it's never read twice |
+| `followups.json`, `followups.md` | Your follow-ups from the call, with the words each came from. `followups.json` also notes which are in Reminders. Each reminder carries a short tag, checked before adding, so a retry never adds one twice |
 
 In the meetings folder itself: `calls.html` (All my calls), `Learnings.md` (your learnings across calls), `patterns.json` (what keeps coming up), `prep.json` (your goals and notes before calls) and `upcoming-calendar.json` (the next two weeks).
 
@@ -404,7 +416,7 @@ The diagram of every part, what each file does, the settings you can tune, and h
 | What you see | What to do |
 |---|---|
 | Nothing happens when you hold Fn | Wait 5 seconds and try again: dictation turns the Fn listener back on by itself if macOS switched it off. Still nothing? Check Accessibility for Hammerspoon, then Restart dictation |
-| It works sometimes and not others | Open `dictation.log` in the Earshot folder. Each try is logged step by step (Fn pressed, listening, sent, words back, typed into which app; never your words), so the last lines show where it stopped |
+| It works sometimes and not others | Open `dictation.log` in the Earshot folder. Each try is logged step by step (Fn pressed, listening, sent, words back, typed into which app, but never your words), so the last lines show where it stopped |
 | Stuck on "Writing…" | Wait 20 seconds: if the speech server froze, dictation restarts it and says so. Then try again |
 | Hammerspoon is frozen and won't quit | Press Option-Command-Escape, choose Hammerspoon and click Force Quit, then open it again. If it keeps happening, open the Hammerspoon console and look at the last lines before the freeze |
 | "Dictation is starting up" | The speech model takes a few seconds to load after login |
@@ -413,14 +425,16 @@ The diagram of every part, what each file does, the settings you can tune, and h
 | "Call review couldn't run" or "Follow-ups couldn't run" | Read the notification first. The same reason is saved as `review-problem.txt` or `followups-problem.txt` in the call's folder. If it says the sign-in has expired or is missing, run `./save-review-token.sh` again. Otherwise, try again from Recent meetings |
 | "Recording ended at…" in the middle of a call | macOS stopped the capture, usually because the screen locked or a display changed. What was recorded is kept and transcribed. Start a new recording to carry on |
 | "Nothing was recorded" after a call | Neither side came through. Allow Microphone and Screen & System Audio Recording for Hammerspoon, then restart it |
-| A review is refused as "too long" | Make sure reviews run lean (`--strict-mcp-config --disable-slash-commands`, as in the code). A Claude Code setup with many plugins and connected apps can otherwise add hundreds of thousands of tokens |
+| A review is refused as "too long" | Make sure reviews run lean (`--strict-mcp-config --disable-slash-commands --setting-sources ""`, as in the code). A Claude Code setup with many plugins and connected apps can otherwise add hundreds of thousands of tokens |
 | Upcoming calls is empty | Allow Calendars for Meeting Prep, and add your Google account under Internet Accounts |
 | The pitch timer never appears | Check it's on in the menu, and that the call is being recorded. Try the replay test in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#testing-without-a-live-call) |
 | The pitch timer fires on the wrong questions | Edit `OPEN` and `CLOSED` in `pitch.lua` |
 | No card during a call | The card needs something to show: prep the call, or type a goal in the Record panel. Check `call_card` in `settings.json` |
 | The card has a goal but no questions | Press Get ideas in the prep panel, then Save. Ideas you don't save don't reach the card |
 | Asked to record an event that isn't a call | It's asked once per event, in its first three minutes. Turn it off with `"webinar_offer": false` |
-| Follow-ups never reach Reminders | Allow Hammerspoon to control Reminders (Privacy & Security › Automation). They're still in `followups.md` in the call's folder, and `followups.log` says what went wrong |
+| No review or follow-ups after a call | Claude coaching may be off or not chosen yet (see **Claude coaching** in the menu), or the call was kept on your Mac. Ask for one from Recent meetings. If the call isn't set to go, Earshot says why and asks before sending it once |
+| "Your words are ready" instead of text | You moved to another app or window, or a password field, before the words came back. Press Control-Option-V to paste them where you are now |
+| Follow-ups never reach Reminders | They may be waiting for you: Recent meetings › the call › Choose follow-ups for Reminders. Otherwise allow Hammerspoon to control Reminders (Privacy & Security › Automation). They're still in `followups.md` in the call's folder, and `followups.log` says what went wrong |
 | Follow-ups include the other person's jobs | Run it again with `--again` after checking the transcript's Me and Them are right. Echo on speakers can put their words in your track |
 
 ## How it was built

@@ -22,7 +22,7 @@ local function fresh(opts)
   package.loaded.stub = nil
   S = require("stub")
   root = run("mktemp -d /tmp/earshot-lua-XXXXXX"):gsub("%s+$", "")
-  install, home, meet = root .. "/Mel's Earshot", root .. "/home", root .. "/meetings"
+  install, home, meet = root .. "/Sam's Earshot", root .. "/home", root .. "/meetings"
   run("mkdir -p " .. sh(install) .. " " .. sh(home .. "/.config/earshot") .. " " .. sh(meet) .. " " .. sh(root .. "/tmp"))
   for _, f in ipairs({ "dictation.lua", "meetings.lua", "pitch.lua", "words.example.txt", "snippets.example.txt",
                        "fixes.example.txt" }) do

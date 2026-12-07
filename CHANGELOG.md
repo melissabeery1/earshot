@@ -1,0 +1,42 @@
+# What's new
+
+## 0.9, December 2026
+
+A pass on privacy and the bugs that could cost you words, a clipboard or a reminder. If you already use Earshot, the first time you record after updating it asks you one question.
+
+### You choose what goes to Claude
+
+- **Asked once, before anything is sent.** The first time you record, Earshot asks: everything on this Mac, or Claude coaching. Until you pick, every call stays on your Mac. Change it any time with **Claude coaching** in the menu.
+- **One rule for every way in.** The review, follow-ups, patterns across calls and Get ideas all check the same rule right before sending, whether a call just ended or you clicked something in the menu. If a setting or a call's choice is missing or can't be read, the call stays on your Mac.
+- **A kept call stays kept.** Ask for a review of a call you kept on your Mac and Earshot says so and asks first. Send it once and it goes that one time. It's never used later in patterns or Get ideas.
+- **Get ideas uses only what you let go.** Learnings from calls you kept on your Mac stay out of it. Past calls are matched by the people invited, no longer by a shared word in the title.
+- **Claude gets the call and nothing else.** Your own Claude Code settings, hooks, plugins and tools are switched off for Earshot's requests, only a few basic settings from your Mac are passed along, and the transcript is fenced off as call content. Without the sign-in saved by `./save-review-token.sh`, nothing is sent at all, so it can't fall back to another login.
+- **Reviews stick to what was said.** Claude is told not to guess at anyone's personality, motives or feelings. A quote that isn't word for word in the transcript is flagged on the review page.
+
+### Follow-ups: you pick, then they're added
+
+- After a call, a notification opens the list. Each follow-up shows the words it came from and when. Tick the ones you want and they go into Reminders. Ones whose words aren't in the transcript are flagged and left unticked.
+- A due date is only set when you named a day, and never before the call.
+- Never added twice: not by a retry, a Reminders timeout, a crash halfway, two runs at once or reading the call again.
+- Prefer the old way? **Follow-ups: add them all to Reminders** in the menu. If your Mac already had follow-ups going into Reminders, it keeps doing that.
+
+### Dictation
+
+- **Your words go where you started.** If you've moved to another app or window by the time they come back, or you're in a password field, nothing is pasted. Press **Control-Option-V** to paste them where you are now.
+- **Your clipboard survives,** images and files included, and something you copy mid-paste is never overwritten. Two quick dictations take turns instead of tripping over each other.
+- **A failed clip isn't lost.** It's kept for an hour. Choose **Try my last dictation again**.
+- **Your history is yours to stop.** **Pause dictation history** and **Clear dictation history** are in the menu. Nothing typed into a password field is saved.
+
+### Files and recording
+
+- Transcripts, reviews, history and the meetings folder can be read only by your Mac account.
+- Audio cleanup never follows a link out of the meetings folder.
+- Paths with an apostrophe or a space no longer break opening a file or installing.
+- The Record panel says plainly that it records everything your Mac plays, not just the call.
+- If the recorder stops mid-call, the message says when, instead of saying it couldn't start.
+
+### Under the hood
+
+- `./tests/run.sh`: 56 checks on made-up calls, with a fake Claude and a fake Reminders. They never send anything or use your Claude plan. [HOW-IT-WORKS.md](HOW-IT-WORKS.md#the-checks) lists them.
+- [PRIVACY.md](PRIVACY.md): every kind of data Earshot keeps, what can leave your Mac and how to delete it.
+- [TESTING.md](TESTING.md): what to try by hand on a real Mac.

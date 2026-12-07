@@ -6,6 +6,7 @@ What each part does, what you can tune, and how to test it all without a live ca
 - [The pieces](#the-pieces)
 - [Things you can tune](#things-you-can-tune)
 - [Testing without a live call](#testing-without-a-live-call)
+- [The checks](#the-checks)
 
 ## How it works
 
@@ -44,10 +45,11 @@ What each part does, what you can tune, and how to test it all without a live ca
 | `dictrec/dictrec.swift` | The dictation recorder. It always uses the built-in mic, starts in about 0.1 seconds and keeps recording 0.3 seconds after you let go |
 | `meetcap/meetcap.swift` | Records both sides of a call on one clock with ScreenCaptureKit. Reports both sides' loudness five times a second and keeps a live copy of their side for the pitch timer |
 | `calcheck/calcheck.swift` | **Meeting Prep.app**, a tiny app with no Dock icon that reads your calendar |
+| `earshot_privacy.py` | The one privacy rule every script asks before anything goes to Claude. If anything it needs is missing or unreadable, the call stays on your Mac |
 | `meeting_finish.py` | Echo removal, transcription, and merging the two sides into `transcript.md` |
 | `meeting_coach.py` | The scorecard: talk time, monologues, overlaps and pauses from the sound, questions from the words |
 | `meeting_review.py` | Asks Claude for the review as structured JSON, then builds the review page with timed clips |
-| `meeting_followups.py` | Asks Claude for your own follow-ups from a call and adds each one to Apple Reminders |
+| `meeting_followups.py` | Asks Claude for your own follow-ups from a call, checks each one's words against the transcript, and adds the ones you pick to Apple Reminders, never twice |
 | `meeting_ideas.py` | Get ideas: an opener, things to touch on, questions and the habit to watch, for the prep panel and the card |
 | `meeting_history.py` | Builds the All my calls page and asks Claude what keeps coming up across calls |
 | `save-review-token.sh` | Gives the review its own long-lived Claude sign-in |
@@ -60,14 +62,17 @@ What each part does, what you can tune, and how to test it all without a live ca
 | `words.example.txt`, `snippets.example.txt`, `fixes.example.txt` | Starting points for your word list, snippets and spelling fixes |
 | `models/` | The speech models and the warm-up clip (see `models/README.md`) |
 | `docs/` | The pictures in the README |
+| `tests/` | The checks: see [The checks](#the-checks) |
+| `PRIVACY.md` | Every kind of data Earshot keeps, where it lives, what can leave your Mac and how to delete it |
 
 ### Things you can tune
 
 | Where | What |
 |---|---|
 | `settings.json`: `answer_seconds` | The pitch timer's target (60) |
-| `settings.json`: `pitch_timer`, `call_reviews` | Turn the live timer or the Claude review off |
+| `settings.json`: `pitch_timer`, `call_reviews` | Turn the live timer or the Claude review off. Anything that sends to Claude counts as on only when it's exactly `true` |
 | `settings.json`: `call_card`, `webinar_offer`, `follow_ups` | Turn the card, the webinar offer or the follow-ups off |
+| `settings.json`: `follow_ups_mode` | `"review"` to choose your follow-ups first, `"auto"` to add them all. Left out, the choice from the menu is used |
 | `settings.json`: `reminders_list` | The Reminders list follow-ups go into ("Earshot") |
 | `settings.json`: `meetings_folder` | Where calls, reviews and the history page are kept |
 | `pitch.lua`: `THEM_ON`, `ME_ON` | How loud counts as talking on each side. Measured on a real call: 0.02 and 0.015 |
@@ -98,7 +103,7 @@ What each part does, what you can tune, and how to test it all without a live ca
   .venv/bin/python meeting_followups.py "<meeting folder>" --dry
   ```
 
-  Leave out `--dry` to add them. A call that's already been read is skipped, so add `--again` to read it once more.
+  Leave out `--dry` to read them for real. A call that's already been read is skipped, so add `--again` to read it once more. To add chosen ones by hand, pass `--approve` with their ids from `followups.json`.
 
 - **The card,** from the Hammerspoon console, with words of your own:
 
@@ -112,5 +117,26 @@ What each part does, what you can tune, and how to test it all without a live ca
   ```bash
   .venv/bin/python meeting_review.py "<meeting folder>" --page
   ```
+
+## The checks
+
+```bash
+./tests/run.sh
+```
+
+About a minute. 39 Python checks and 17 Lua checks, every one on made-up calls in a throwaway folder. A fake `claude` writes down what would have been sent instead of sending it, a fake Reminders keeps a list, and a stand-in for Hammerspoon drives `dictation.lua` and `meetings.lua` in plain Lua (`brew install lua`). Nothing touches your calls, your Claude sign-in, your clipboard or Reminders, and nothing uses your Claude plan.
+
+| File | What it checks |
+|---|---|
+| `test_privacy.py` | Every mix of coaching choice, settings and per-call choice, including missing and broken files. Only one mix sends by itself. Each script that talks to Claude refuses a call it may not send |
+| `test_derived.py` | A call kept on your Mac, or sent once by your click, never turns up later in patterns across calls or Get ideas. Past calls match by people, not title words |
+| `test_isolation.py` | Claude runs with your settings, hooks and plugins off, gets only a few basic settings from your Mac, finds the transcript fenced off, and gets nothing at all without the saved sign-in |
+| `test_followups.py` | Nothing reaches Reminders until chosen. Two runs at once, a crash between adding and saving, a Reminders timeout or a second read never add one twice. Due dates only when a day was said |
+| `test_quotes.py` | A review quote that isn't in the transcript is flagged on the page |
+| `lua/run.lua` | The menu's privacy rule matches the Python one, case by case. Asking before sending a kept call. Dictation pastes only where you started, keeps your clipboard, waits in a password field, keeps a failed clip and respects paused history. Cleanup never follows a link |
+
+To run the same checks against another copy of Earshot, such as an older version, set `EARSHOT_CODE` to its folder.
+
+What they can't cover, a real microphone, macOS permissions, Reminders itself and a fresh install, is in [TESTING.md](TESTING.md).
 
 Back to the [README](README.md).

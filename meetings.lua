@@ -180,15 +180,15 @@ end
 M.saveChoice = saveChoice                                            -- for the checks
 function M.chooseCloud(after)
   local now = cloudChoice()
-  webPanel(440, 452, [[
+  webPanel(440, 380, [[
     <h1>Claude coaching, or everything on this Mac?</h1>
     <p class="hint">Earshot records and transcribes on this Mac either way, and your audio never leaves it.</p>
     <p class="q">Keep everything on this Mac</p>
-    <p class="hint">Dictation, recording, transcripts and your listening scorecard. Nothing goes to Claude.</p>
+    <p class="hint">Dictation, recording, transcripts and your listening scorecard. Nothing&nbsp;goes to Claude.</p>
     <p class="q">Use Claude coaching</p>
     <p class="hint">After each call, its transcript, your goal and prep notes, the scorecard numbers and the other
       people's names from your calendar go to Claude, on your own Claude plan, for the call review and your follow-ups.
-      Past reviews feed the patterns across calls and Get ideas. You can still keep any one call on your Mac.</p>
+      Past&nbsp;reviews feed the patterns across calls and Get ideas. You&nbsp;can still keep any one call on your Mac.</p>
     <div class="row"><button class="]] .. (now == "on" and "no" or "go") .. [[" onclick="]] .. send("{cloud:'off'}") .. [[">Keep it on my Mac</button>
       <button class="]] .. (now == "on" and "go" or "no") .. [[" onclick="]] .. send("{cloud:'on'}") .. [[">Use Claude coaching</button></div>
     <p class="hint">Change it any time: Claude coaching, in this menu.</p>]],
@@ -242,6 +242,11 @@ local function waitingFollowUps(folder)
 end
 M.waitingFollowUps = waitingFollowUps
 local function esc(s) return (tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")) end
+local function dueLabel(d)                                         -- "2026-01-16" -> "Fri 16 Jan"
+  local y, m, day = tostring(d or ""):match("^(%d%d%d%d)-(%d%d)-(%d%d)$")
+  if not y then return nil end
+  return (os.date("%a %d %b", os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(day), hour = 12 })):gsub(" 0", " "))
+end
 function M.followUpsPanel(folder)
   local items = waitingFollowUps(folder)
   if #items == 0 then hs.alert.show("No follow-ups waiting for this call."); return end
@@ -249,12 +254,13 @@ function M.followUpsPanel(folder)
   for _, x in ipairs(items) do
     local ok = x.found ~= false
     rows[#rows + 1] = '<label class="fu"><input type="checkbox" data-id="' .. esc(x.id) .. '"' .. (ok and " checked" or "") .. '> <b>'
-      .. esc(x.title) .. "</b>" .. ((x.due or "") ~= "" and (" <span>· by " .. esc(x.due) .. "</span>") or "")
+      .. esc(x.title) .. "</b>" .. (dueLabel(x.due) and (" <span>· by " .. esc(dueLabel(x.due)) .. "</span>") or "")
       .. (x.quote and ('<span class="said">"' .. esc(x.quote) .. '" (' .. esc(x.time) .. ")</span>") or "")
       .. (ok and "" or '<span class="warn">Not found in the call. Check it before adding.</span>') .. "</label>"
   end
-  webPanel(440, math.min(640, 170 + 92 * #items), [[
-    <style>.fu{display:block;margin:10px 0;font-size:14px}.fu span{color:#6B6470}.said{display:block;margin:3px 0 0 22px;font-style:italic}
+  webPanel(440, math.min(640, 160 + 78 * #items), [[
+    <style>.fu{display:block;margin:10px 0;font-size:14px}.fu span{color:#6B6470}
+      .fu input{display:inline;width:auto;margin:0 6px 0 0;vertical-align:-2px}.said{display:block;margin:3px 0 0 22px;font-style:italic}
       .warn{display:block;margin:3px 0 0 22px;color:#B3261E !important}</style>
     <h1>Your follow-ups from this call</h1>
     <p class="hint">Tick the ones to add to Reminders. Each shows the words from the call it came from.</p>]]

@@ -6,8 +6,8 @@ said, and the words to try instead, and a play button for the moment itself.
     .venv/bin/python meeting_review.py "<meeting folder>" --page     only remake the page from review.json
 
 The judgment comes from Claude through the Claude Code command line (`claude -p`), which runs on your Claude
-subscription: no API key and no extra bill. If the command line isn't signed in, run `claude auth login` once.
-Only the transcript text goes to Claude; the audio stays on this Mac.
+subscription with the sign-in saved by ./save-review-token.sh, and no API key. Without that sign-in nothing is sent.
+Only text goes to Claude, and only when earshot_privacy allows it. The audio stays on this Mac.
 
 Grounded in published work, so the feedback isn't a made-up rubric:
   - Active-Empathic Listening Scale (Bodie 2011): sensing, processing, responding, rated 1 to 7.
