@@ -42,6 +42,7 @@ What each part does, what you can tune, and how to test it all without a live ca
 | `dictation.lua` | The Fn key, the speech server, the tidy step, snippets, history and the menu bar icon |
 | `meetings.lua` | The record, prep and self-rating panels, the card beside a call, the webinar offer, the calendar refresh, review notifications, the meetings menu |
 | `pitch.lua` | The live pitch timer: spots open questions on the other side and runs the one-minute countdown |
+| `prompter.lua` | The teleprompter. ffmpeg records the built-in mic to one temporary file, the last 4 seconds go to the speech server every 0.7 seconds, and what comes back is matched against the script to find your place |
 | `dictrec/dictrec.swift` | The dictation recorder. It always uses the built-in mic, starts in about 0.1 seconds and keeps recording 0.3 seconds after you let go |
 | `meetcap/meetcap.swift` | Records both sides of a call on one clock with ScreenCaptureKit. Reports both sides' loudness five times a second and keeps a live copy of their side for the pitch timer |
 | `calcheck/calcheck.swift` | **Meeting Prep.app**, a tiny app with no Dock icon that reads your calendar |
@@ -77,6 +78,9 @@ What each part does, what you can tune, and how to test it all without a live ca
 | `settings.json`: `meetings_folder` | Where calls, reviews and the history page are kept |
 | `pitch.lua`: `THEM_ON`, `ME_ON` | How loud counts as talking on each side. Measured on a real call: 0.02 and 0.015 |
 | `pitch.lua`: `OPEN`, `CLOSED` | The phrases that make a question open, and the ones that rule it out |
+| `prompter.lua`: `LISTEN_SECONDS` | How much of the latest sound each check hears (4 seconds) |
+| `prompter.lua`: `P.follow` | How sure it has to be before it moves you: 3 words in order going on, 4 going back |
+| `prompter.lua`: `WIDTHS` | The three panel widths **W** cycles through, as a share of the screen |
 | `meetings.lua`: `QUIET_STOP`, `STOP_WARN` | Seconds with nobody talking before the stop countdown (600), and how long it counts down (120) |
 | `meeting_coach.py` | The benchmark bars (talk share, monologue, follow-ups) |
 | `meeting_review.py`: `SCHEMA`, `PROMPT` | What the review contains and how Claude is asked for it |

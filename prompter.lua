@@ -1,0 +1,557 @@
+-- The teleprompter (9 Dec 2026). Paste a script, press Start, read it out loud: the text follows your voice.
+-- Control-Option-T, or the face menu > Teleprompter.
+--
+-- It hangs from the top of the screen around the camera, a black panel like part of the Mac, so your eyes stay
+-- near the lens; the words you're on glow amber and a small light under the camera breathes with your voice.
+-- While you read, the microphone goes to the speech server dictation already keeps running, a few seconds at a
+-- time; what it hears is matched against the script, and the line you're on stays in the glow. Pause and it waits; skip a sentence or
+-- go back to redo one and it finds you. Or choose Scroll steadily for a plain teleprompter at a set speed.
+--
+-- Everything stays on this Mac. The sound is kept in one temporary file while you read and deleted when you stop;
+-- nothing you read is saved anywhere but the script box itself.
+-- Loaded by dictation.lua.
+
+local P = {}
+local HERE = (debug.getinfo(1, "S").source:match("^@(.+)/[^/]+$"))
+local PORT = 8178                          -- the dictation speech server (dictation.lua)
+local FFMPEG = "/opt/homebrew/bin/ffmpeg"
+local RATE = 32000                         -- bytes a second: 16 kHz, 16-bit, one channel
+local LIVE = (os.getenv("TMPDIR") or "/tmp/") .. "earshot-prompter.raw"
+local LISTEN_SECONDS = 4                   -- how much of the latest sound each check hears
+
+------------------------------------------------------------------ words
+local NUMBERS = { ["0"] = "zero", ["1"] = "one", ["2"] = "two", ["3"] = "three", ["4"] = "four", ["5"] = "five",
+  ["6"] = "six", ["7"] = "seven", ["8"] = "eight", ["9"] = "nine", ["10"] = "ten", ["11"] = "eleven",
+  ["12"] = "twelve", ["20"] = "twenty", ["30"] = "thirty", ["40"] = "forty", ["50"] = "fifty", ["100"] = "hundred" }
+
+-- One word as the matcher sees it: lower case, letters and digits only ("Don't," -> "dont"), small numbers spelled.
+function P.norm(w)
+  w = w:lower():gsub("’", ""):gsub("'", ""):gsub("[^%w]", "")
+  return NUMBERS[w] or w
+end
+
+-- The script as shown (tokens: each word with its punctuation, and whether a new line or paragraph starts there)
+-- and as matched (words: normalised, each pointing back to its token; "AI-powered" is two words, one token).
+function P.parse(text)
+  local tokens, words = {}, {}
+  text = (text or ""):gsub("\r\n?", "\n")
+  local pos, brk = 1, 0
+  while true do
+    local s, e = text:find("%S+", pos)
+    if not s then break end
+    local gap = text:sub(pos, s - 1)
+    local _, nl = gap:gsub("\n", "")
+    brk = (#tokens == 0) and 0 or (nl >= 2 and 2 or nl)
+    tokens[#tokens + 1] = { t = text:sub(s, e), br = brk }
+    for part in text:sub(s, e):gmatch("[^%-–—/]+") do
+      local n = P.norm(part)
+      if n ~= "" then words[#words + 1] = { n = n, tok = #tokens } end
+    end
+    pos = e + 1
+  end
+  return tokens, words
+end
+
+function P.heard(text)
+  text = (text or ""):gsub("%[[^%]]*%]", " "):gsub("%([^%)]*%)", " ")   -- Whisper's notes: [BLANK_AUDIO], (music)
+  local out = {}
+  for w in text:gmatch("%S+") do
+    for part in w:gmatch("[^%-–—/]+") do
+      local n = P.norm(part)
+      if n ~= "" then out[#out + 1] = n end
+    end
+  end
+  return out
+end
+
+local function lev(a, b)
+  if math.abs(#a - #b) > 2 then return 3 end
+  local prev = {}
+  for j = 0, #b do prev[j] = j end
+  for i = 1, #a do
+    local cur = { [0] = i }
+    for j = 1, #b do
+      cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a:sub(i, i) == b:sub(j, j) and 0 or 1))
+    end
+    prev = cur
+  end
+  return prev[#b]
+end
+
+-- Close enough to be the same word as heard: exact, or a small slip on a longer word ("colour"/"color").
+function P.same(a, b)
+  if a == b then return true end
+  if #a < 4 or #b < 4 then return false end
+  return lev(a, b) <= (math.min(#a, #b) >= 7 and 2 or 1)
+end
+
+-- Where are you? script: the words from P.parse; pos: the next word to read; heard: P.heard of the latest few
+-- seconds. Returns the new next word, or nil if what was heard doesn't place you anywhere with confidence.
+-- Each place a little behind to well ahead of pos is tried as where you stopped, walking back through what was
+-- heard; the place with the most words matching in order wins, nearer places breaking ties. Going back takes more
+-- proof than going on, so a common word can't throw you back a paragraph.
+function P.follow(script, pos, heard)
+  local n = #heard
+  if n == 0 or #script == 0 then return nil end
+  local tail = {}
+  for i = math.max(1, n - 11), n do tail[#tail + 1] = heard[i] end
+  n = #tail
+  local best, bestScore
+  for e = math.max(1, pos - 25), math.min(#script, pos + 60) do
+    if P.same(tail[n], script[e].n) or (n > 1 and P.same(tail[n - 1], script[e].n)) then
+      local i, j, matched, misses = n, e, 0, 0
+      while i >= 1 and j >= 1 and j > e - 24 and misses <= 3 do
+        if P.same(tail[i], script[j].n) then matched = matched + 1; i = i - 1; j = j - 1
+        elseif j > 1 and P.same(tail[i], script[j - 1].n) then misses = misses + 1; j = j - 1     -- a word you skipped
+        elseif i > 1 and P.same(tail[i - 1], script[j].n) then misses = misses + 1; i = i - 1     -- a word you added
+        else misses = misses + 1; i = i - 1; j = j - 1 end
+      end
+      local next_ = e + 1
+      local back = next_ < pos - 2
+      local need = back and 4 or ((n <= 3 and next_ <= pos + 8) and math.min(2, n) or 3)
+      if matched >= need then
+        local score = matched - misses * 0.5 - math.abs(next_ - pos) * (back and 0.06 or 0.02)
+        if not bestScore or score > bestScore then best, bestScore = next_, score end
+      end
+    end
+  end
+  return best
+end
+
+------------------------------------------------------------------ the microphone
+-- Which input is the MacBook's own microphone. Asked once in the background when Earshot loads (asking while you
+-- wait froze Hammerspoon, and dictation with it, for as long as ffmpeg took). Until it answers: the default input.
+P.mic = "default"
+P.findMic = hs.task and hs.task.new(FFMPEG, function(_, out, err)
+  local audio = ((out or "") .. (err or "")):match("audio devices:(.*)$") or ""
+  for idx, name in audio:gmatch("%[(%d+)%] ([^\n]+)") do
+    if name:find("MacBook") or name:find("Built%-in") then P.mic = idx; return end
+  end
+end, { "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", "" })
+if P.findMic then P.findMic:start() end
+
+local function wavHeader(n)
+  local function le(v, k) local s = "" for _ = 1, k do s = s .. string.char(v % 256); v = v // 256 end return s end
+  return "RIFF" .. le(36 + n, 4) .. "WAVEfmt " .. le(16, 4) .. le(1, 2) .. le(1, 2) .. le(16000, 4) .. le(32000, 4)
+    .. le(2, 2) .. le(16, 2) .. "data" .. le(n, 4)
+end
+
+-- How loud the last tenth of a second was, 0 to 1, for the light that breathes with your voice.
+local function loudness(f, size)
+  local n = math.min(size, 3200)
+  n = n - n % 2
+  if n < 200 then return 0 end
+  f:seek("set", size - n)
+  local pcm = f:read(n) or ""
+  local sum, count = 0, 0
+  for i = 1, #pcm - 1, 8 do                                         -- every fourth sample is plenty
+    local v = string.unpack("<i2", pcm, i)
+    sum = sum + v * v; count = count + 1
+  end
+  if count == 0 then return 0 end
+  return math.min(1, math.sqrt(sum / count) / 6000)
+end
+
+------------------------------------------------------------------ the look
+-- Two shapes in one window. The script: a dark card under the menu bar to paste into. Reading: a black panel that
+-- hangs from the top edge of the screen, around the camera, like part of the Mac; the words you're on glow amber,
+-- what you've read fades away above, and a small light under the camera breathes with your voice.
+local win, st
+local CSS = [[
+  @font-face{font-family:Italiana;src:url('fonts/Italiana-Regular.ttf')}
+  :root{--size:34px;--notch:37px;--ink:#FBF7F0;--mut:#8D857C;--acc:#F2B35B;--rose:#E0785A}
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:transparent;overflow:hidden;
+    font-family:-apple-system,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink)}
+  button{font:600 13px -apple-system,sans-serif;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.06);color:var(--ink);padding:9px 18px;cursor:pointer;transition:background .2s,border-color .2s}
+  button:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.24)}
+
+  /* the script card */
+  #edit{position:absolute;inset:10px;border-radius:24px;display:flex;flex-direction:column;gap:16px;padding:26px 30px 24px;
+    background:radial-gradient(120% 80% at 50% -10%,rgba(242,179,91,.10),transparent 60%),rgba(14,12,11,.97);
+    border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  #edit header{display:flex;align-items:baseline;gap:16px}
+  #edit h1{margin:0;font:400 34px/1 Italiana,serif;letter-spacing:.04em}
+  #edit header .sub{color:var(--mut);font-size:13px;flex:1}
+  #edit .x{width:30px;height:30px;padding:0;font-size:15px;line-height:1;color:var(--mut)}
+  #edit textarea{flex:1;width:100%;resize:none;background:rgba(255,255,255,.035);color:var(--ink);
+    border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:20px 22px;outline:none;
+    font:400 21px/1.6 ui-serif,"New York",Georgia,serif;transition:border-color .2s}
+  #edit textarea:focus{border-color:rgba(242,179,91,.55)}
+  #edit textarea::placeholder{color:#5F5953}
+  .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+  .row .grow{flex:1}
+  .seg{display:inline-flex;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
+  .seg button{border:0;background:transparent;color:var(--mut);padding:7px 15px}
+  .seg button.on{background:rgba(255,255,255,.1);color:var(--ink)}
+  button.go{background:linear-gradient(135deg,var(--acc),var(--rose));border:0;color:#1B120B;padding:11px 28px;
+    box-shadow:0 6px 24px rgba(242,179,91,.25)}
+  button.go:hover{filter:brightness(1.06)}
+
+  /* reading: the panel under the camera */
+  #pill{position:absolute;left:22px;right:22px;top:0;bottom:0;background:#000;border-radius:0 0 34px 34px;display:none;
+    transform:translateY(-102%);transition:transform .5s cubic-bezier(.2,.8,.2,1);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  #pill.in{transform:none}
+  #pill:before,#pill:after{content:'';position:absolute;top:0;width:22px;height:22px}
+  #pill:before{left:-22px;background:radial-gradient(circle at 0 100%,transparent 21.5px,#000 22px)}
+  #pill:after{right:-22px;background:radial-gradient(circle at 100% 100%,transparent 21.5px,#000 22px)}
+  #strip{position:absolute;left:0;right:0;top:0;height:var(--notch);display:flex;align-items:center;padding:0 26px;
+    font-size:11px;letter-spacing:.06em;color:#6E675F}
+  #strip .grow{flex:1}
+  #state{white-space:nowrap} #state b{color:#B9B1A6;font-weight:600}
+  #tools{display:flex;gap:6px;opacity:0;transition:opacity .25s}
+  #pill:hover #tools{opacity:1}
+  #tools button{padding:3px 10px;font-size:11px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.1)}
+  #light{position:absolute;left:50%;top:calc(var(--notch) + 7px);width:7px;height:7px;margin-left:-3.5px;border-radius:50%;
+    background:var(--acc);box-shadow:0 0 10px var(--acc);transition:transform .1s linear,background .3s}
+  #light.off{background:#4A453F;box-shadow:none}
+  #stage{position:absolute;left:0;right:0;top:calc(var(--notch) + 18px);bottom:16px;overflow:hidden;
+    -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+  #glow{position:absolute;width:340px;height:calc(var(--size) * 2.1);border-radius:50%;pointer-events:none;
+    background:radial-gradient(closest-side,rgba(242,179,91,.95),rgba(224,120,90,.6) 52%,transparent);
+    filter:blur(20px);opacity:.8;transition:left .55s cubic-bezier(.2,.7,.2,1),top .55s cubic-bezier(.2,.7,.2,1),opacity .4s}
+  #text{position:relative;padding:0 6%;font:500 var(--size)/1.45 ui-serif,"New York",Georgia,serif;letter-spacing:.005em;
+    text-align:center;will-change:transform;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+  #text.steady,#glow.steady{transition:none}
+  #text span{cursor:pointer;color:rgba(251,247,240,.62);transition:color .45s}
+  #text span.read{color:rgba(251,247,240,.24)}
+  #text span.now{color:#fff;text-shadow:0 0 22px rgba(242,179,91,.45)}
+  #text .gap{display:block;height:.5em}
+  #count{position:absolute;inset:var(--notch) 0 0 0;display:none;align-items:center;justify-content:center;
+    font:300 calc(var(--size) * 2.6)/1 ui-serif,"New York",serif;color:var(--acc);text-shadow:0 0 30px rgba(242,179,91,.6)}
+  #end{position:absolute;inset:var(--notch) 0 0 0;display:none;align-items:center;justify-content:center;
+    font:400 calc(var(--size) * 1.05)/1 Italiana,serif;letter-spacing:.06em;color:var(--acc)}
+]]
+
+local JS = [[
+const post = m => window.webkit.messageHandlers.prompter.postMessage(m);
+const $ = id => document.getElementById(id);
+let spans = [], mode = 'voice', size = 34, speed = 40, paused = false, reading = false;
+let conf = 0, wps = 2.4, speaking = false, upd = 0, lag = 1, y = 0, shown = -1, last = 0, endAt = 0, counting = false;
+let drift = 0, lastVoice = 0;   // words past the last confirmed place, while the mic hears you talking
+function wordsIn(t){ return (t.match(/\S+/g) || []).length }
+function sum(){
+  const n = wordsIn($('script').value), s = Math.round(n / 2.4);
+  $('sum').textContent = n ? n + ' words · about ' + (s >= 60 ? Math.floor(s/60) + ' min ' + (s%60) + ' s' : s + ' s') + ' out loud' : '';
+}
+function setMode(m){ mode = m; document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.m === m)) }
+function setSize(s){ size = Math.max(22, Math.min(72, s)); document.documentElement.style.setProperty('--size', size + 'px') }
+function wantHeight(){ return Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notch')) + 18 + size * 1.45 * 3.3 + 16) }
+function start(){
+  const text = $('script').value;
+  if(!wordsIn(text)){ $('script').focus(); return }
+  post({start: true, script: text, mode: mode, size: size, speed: speed, height: wantHeight()});
+}
+function edit(){
+  reading = false; $('pill').classList.remove('in');
+  setTimeout(() => { $('pill').style.display = 'none'; $('end').style.display = 'none'; post({stop: true}) }, 420);
+}
+function show(list, m, notch){
+  document.documentElement.style.setProperty('--notch', notch + 'px');
+  mode = m; reading = true; paused = false; conf = 0; y = 0; shown = -1; speaking = false; endAt = 0; drift = 0;
+  const t = $('text'); t.innerHTML = ''; spans = [];
+  t.className = $('glow').className = mode === 'steady' ? 'steady' : '';
+  t.style.transform = 'translateY(0)';
+  list.forEach((k, i) => {
+    if(k.br === 2) t.appendChild(Object.assign(document.createElement('span'), {className: 'gap'}));
+    else if(k.br === 1) t.appendChild(document.createElement('br'));
+    const s = document.createElement('span'); s.textContent = k.t; s.onclick = () => jump(i);
+    t.appendChild(s); t.appendChild(document.createTextNode(' ')); spans.push(s);
+  });
+  $('edit').style.display = 'none'; $('pill').style.display = 'block'; $('end').style.display = 'none';
+  requestAnimationFrame(() => requestAnimationFrame(() => $('pill').classList.add('in')));
+  status(); light(0);
+  let n = 3; counting = true; $('count').style.display = 'flex'; $('count').textContent = n; $('stage').style.opacity = 0;
+  const c = setInterval(() => {
+    n--;
+    if(n > 0) $('count').textContent = n;
+    else { clearInterval(c); counting = false; $('count').style.display = 'none'; $('stage').style.opacity = 1; last = performance.now(); post({go: true}) }
+  }, 850);
+}
+function back(){ $('pill').style.display = 'none'; $('edit').style.display = 'flex'; $('script').focus() }
+function status(text){
+  const how = mode === 'voice' ? '<b>Following your voice</b>' : '<b>Scrolling</b> · ' + speed + ' · [ ] slower, faster';
+  $('state').innerHTML = paused ? '<b>Paused</b> · Space to carry on' : (text || how);
+  $('light').classList.toggle('off', paused || mode !== 'voice');
+}
+function light(v){ if(v > 0.1) lastVoice = performance.now(); $('light').style.transform = 'scale(' + (1 + Math.min(1, v) * 1.4).toFixed(2) + ')' }
+function follow(t, w, sp, lg){ conf = t; wps = w; speaking = sp; lag = lg; upd = performance.now(); drift = sp ? Math.min(wps * lg, 6) : 0 }
+function steadyNow(why){ mode = 'steady'; $('text').className = $('glow').className = 'steady'; status(why) }
+function lineTop(i){ const s = spans[Math.max(0, Math.min(spans.length - 1, i))]; return s ? s.offsetTop : 0 }
+function jump(i){
+  i = Math.max(0, Math.min(spans.length - 1, i));
+  conf = i; upd = performance.now(); speaking = false; drift = 0; endAt = 0; $('end').style.display = 'none'; $('stage').style.opacity = 1;
+  if(mode === 'steady') y = lineTop(i);
+  post({jump: i});
+}
+function finish(){
+  if(endAt) return; endAt = performance.now(); post({finished: true});
+  setTimeout(() => { if(!endAt) return; $('stage').style.opacity = 0; $('end').style.display = 'flex' }, 1600);
+}
+setInterval(() => {
+  if(!reading || !spans.length) return;
+  const now = performance.now(), dt = (now - last) / 1000; last = now;
+  let at;
+  if(mode === 'voice'){
+    // Between answers from the speech server, keep gliding at your pace while you're audibly talking (up to about
+    // two lines), so a slow answer doesn't freeze the text; it settles back when the next answer says where you are.
+    const voiced = now - lastVoice < 700 || (speaking && now - upd < 2500);
+    if(voiced && !paused) drift = Math.min(drift + wps * dt, 14);
+    at = Math.min(spans.length - 1, Math.floor(conf + drift));
+    y = lineTop(at);
+    if(conf >= spans.length - 1) finish();
+  } else {
+    if(!paused && !counting) y += speed * dt;
+    at = 0; for(let i = 0; i < spans.length; i++){ if(spans[i].offsetTop <= y + 2) at = i; else break }
+    conf = at;
+    if(y > lineTop(spans.length - 1)){ y = lineTop(spans.length - 1); finish() }
+  }
+  const lineH = size * 1.45, mid = $('stage').clientHeight * 0.42 - lineH / 2;
+  $('text').style.transform = 'translateY(' + (mid - y) + 'px)';
+  const s = spans[at];
+  if(s){
+    const g = $('glow'), tx = $('text').offsetLeft;
+    g.style.left = (s.offsetLeft + s.offsetWidth / 2 - 170) + 'px';
+    g.style.top = (mid + lineH / 2 - g.offsetHeight / 2) + 'px';
+    g.style.opacity = paused || counting ? 0 : .8;
+  }
+  if(at !== shown){
+    spans.forEach((x, i) => { x.classList.toggle('read', i < conf); x.classList.toggle('now', i >= conf && x.offsetTop === lineTop(at)) });
+    shown = at;
+  }
+}, 100);
+function key(e){
+  if(!reading){
+    if(e.key === 'Enter' && e.metaKey){ e.preventDefault(); start() }
+    else if(e.key === 'Escape') post({close: true});
+    return;
+  }
+  if(e.key === 'Escape') edit();
+  else if(e.key === ' '){ e.preventDefault(); paused = !paused; post({pause: paused}); status() }
+  else if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    const t0 = lineTop(conf); let i = conf;
+    if(e.key === 'ArrowDown'){ while(i < spans.length - 1 && spans[i].offsetTop <= t0) i++ }
+    else { while(i > 0 && spans[i].offsetTop >= t0) i--; const t1 = lineTop(i); while(i > 0 && spans[i - 1].offsetTop === t1) i-- }
+    jump(i);
+  }
+  else if(e.key === '=' || e.key === '+') resize(size + 3);
+  else if(e.key === '-') resize(size - 3);
+  else if(e.key === 'w') post({wider: true});
+  else if(e.key === ']'){ speed = Math.min(200, speed + 5); status(); post({prefs: {speed}}) }
+  else if(e.key === '['){ speed = Math.max(5, speed - 5); status(); post({prefs: {speed}}) }
+}
+function resize(s){ setSize(s); post({prefs: {size}, height: wantHeight()}) }
+document.addEventListener('keydown', key);
+]]
+
+local function page(script, mode, size, speed)
+  local esc = (script or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+  return "<!doctype html><meta charset='utf-8'><style>" .. CSS .. [[</style>
+<div id="edit">
+  <header><h1>Teleprompter</h1><span class="sub">Read it out loud and it follows you. Everything stays on this Mac.</span>
+    <button class="x" onclick="post({close:true})" title="Done (Esc)">✕</button></header>
+  <textarea id="script" placeholder="Paste or type your script." oninput="sum()">]] .. esc .. [[</textarea>
+  <div class="row">
+    <button onclick="post({paste:true})">Paste what I copied</button>
+    <span id="sum"></span><span class="grow"></span>
+    <span class="seg"><button data-m="voice" onclick="setMode('voice')">Follow my voice</button><button data-m="steady" onclick="setMode('steady')">Scroll steadily</button></span>
+    <button class="go" onclick="start()">Start &nbsp;⌘↩</button>
+  </div>
+</div>
+<div id="pill">
+  <div id="strip"><span id="state"></span><span class="grow"></span>
+    <span id="tools"><button onclick="key({key:' ',preventDefault(){}})">Pause</button><button onclick="resize(size-3)">A−</button><button onclick="resize(size+3)">A+</button><button onclick="post({wider:true})">Wider</button><button onclick="edit()">Script</button></span></div>
+  <div id="light" class="off"></div>
+  <div id="stage"><div id="glow"></div><div id="text"></div></div>
+  <div id="count"></div>
+  <div id="end">That's a wrap</div>
+</div>
+<script>]] .. JS .. string.format("setMode(%q); setSize(%d); speed = %d; sum(); document.getElementById('script').focus();",
+    mode, size, speed) .. "</script>"
+end
+
+local function js(code) if win then win:evaluateJavaScript(code) end end
+
+------------------------------------------------------------------ where the window goes
+local function cameraScreen()
+  for _, s in ipairs(hs.screen.allScreens()) do
+    if (s:name() or ""):find("Built%-in") then return s end
+  end
+  return hs.screen.mainScreen()
+end
+
+local WIDTHS = { 0.42, 0.52, 0.64 }
+local function cardFrame()
+  local f = cameraScreen():frame()
+  local w, h = math.min(1020, math.floor(f.w * 0.62)), math.min(640, math.floor(f.h * 0.68))
+  return { x = f.x + (f.w - w) / 2, y = f.y + 18, w = w, h = h }
+end
+local function pillFrame(h)
+  local s = cameraScreen()
+  local full = s:fullFrame()
+  local frac = WIDTHS[hs.settings.get("earshot.prompterWidth") or 2] or WIDTHS[2]
+  local w = math.max(620, math.floor(full.w * frac)) + 44                 -- 44: room for the curved shoulders
+  return { x = full.x + (full.w - w) / 2, y = full.y, w = w, h = h or 260 }
+end
+local function notchHeight()
+  local s = cameraScreen()
+  return math.max(24, s:frame().y - s:fullFrame().y)                        -- the menu bar: the camera strip on a notched Mac
+end
+
+------------------------------------------------------------------ following your voice
+local function stopListening()
+  if not st then return end
+  if st.ticker then st.ticker:stop(); st.ticker = nil end
+  if st.meter then st.meter:stop(); st.meter = nil end
+  if st.mic then st.mic:terminate(); st.mic = nil end
+  os.remove(LIVE)
+end
+
+local function listen()
+  if not st or st.paused or st.inflight or st.finished then return end
+  local f = io.open(LIVE, "rb")
+  local size = f and f:seek("end") or 0
+  if size < RATE * 0.8 then
+    if f then f:close() end
+    if hs.timer.secondsSinceEpoch() - st.began > 8 then   -- a busy Mac can take a while to start the mic
+      stopListening()
+      js("steadyNow('<b>The microphone isn\\'t coming through</b> · scrolling instead · [ ] slower, faster')")
+    end
+    return
+  end
+  local n = math.min(size, LISTEN_SECONDS * RATE)
+  n = n - n % 2
+  f:seek("set", size - n)
+  local pcm = f:read(n); f:close()
+  local before = {}
+  for i = math.max(1, st.pos - 25), math.min(#st.words, st.pos - 1) do before[#before + 1] = st.tokens[st.words[i].tok].t end
+  local b = "----prompter" .. tostring(math.random(1e9))
+  local function field(k, v) return "--" .. b .. '\r\nContent-Disposition: form-data; name="' .. k .. '"\r\n\r\n' .. v .. "\r\n" end
+  local body = field("response_format", "text") .. field("audio_ctx", "512")
+    .. (#before > 0 and field("prompt", table.concat(before, " ")) or "")
+    .. "--" .. b .. '\r\nContent-Disposition: form-data; name="file"; filename="p.wav"\r\nContent-Type: audio/wav\r\n\r\n'
+    .. wavHeader(#pcm) .. pcm .. "\r\n--" .. b .. "--\r\n"
+  local sent, mine = hs.timer.secondsSinceEpoch(), st
+  st.inflight = true
+  local guard = hs.timer.doAfter(12, function() if st == mine then st.inflight = false end end)
+  hs.http.asyncPost("http://127.0.0.1:" .. PORT .. "/inference", body,
+    { ["Content-Type"] = "multipart/form-data; boundary=" .. b },
+    function(status, text)
+      guard:stop()
+      if st ~= mine then return end
+      st.inflight = false
+      if st.paused then return end
+      if status ~= 200 then
+        st.fails = st.fails + 1
+        if st.fails >= 3 then
+          stopListening()
+          js("steadyNow('<b>The speech server isn\\'t answering</b> · scrolling instead · [ ] slower, faster')")
+        end
+        return
+      end
+      st.fails = 0
+      local now = hs.timer.secondsSinceEpoch()
+      local heard = P.heard(text)
+      local at = P.follow(st.words, st.pos, heard)
+      if P.trace then P.trace[#P.trace + 1] = string.format("%.1f %.1fs pos %d -> %s | %s", now - st.began, now - sent, st.pos, tostring(at), (text or ""):gsub("%s+", " ")) end
+      if at and at ~= st.pos then
+        if at > st.pos and st.lastMove then
+          local rate = (at - st.pos) / math.max(0.5, now - st.lastMove)
+          st.wps = math.max(1.2, math.min(4.5, st.wps * 0.6 + rate * 0.4))
+        end
+        st.pos, st.lastMove = at, now
+      end
+      local tok = st.pos > #st.words and #st.tokens - 1 or st.words[st.pos].tok - 1    -- the window counts from 0
+      js(string.format("follow(%d, %.2f, %s, %.2f)", tok, st.wps, tostring(#heard > 0 and at ~= nil), now - sent + 0.3))
+    end)
+end
+
+local function startListening()
+  stopListening()
+  os.remove(LIVE)
+  st.mic = hs.task.new(FFMPEG, nil, { "-hide_banner", "-loglevel", "error", "-f", "avfoundation",
+    "-i", ":" .. P.mic, "-ac", "1", "-ar", "16000", "-f", "s16le", "-flush_packets", "1", "-y", LIVE })
+  st.mic:start()
+  st.began = hs.timer.secondsSinceEpoch()
+  st.meter = hs.timer.doEvery(0.1, function()
+    if not st or not win then return end
+    local f = io.open(LIVE, "rb")
+    if not f then return end
+    local v = loudness(f, f:seek("end")); f:close()
+    js(string.format("light(%.2f)", st.paused and 0 or v))
+  end)
+end
+
+------------------------------------------------------------------ messages from the window
+local function onMessage(m)
+  if type(m) ~= "table" then return end
+  if m.paste then
+    js("document.getElementById('script').value = " .. hs.json.encode({ hs.pasteboard.getContents() or "" }):sub(2, -2) .. "; sum();")
+  elseif m.start then
+    local tokens, words = P.parse(m.script)
+    if #words == 0 then return end
+    hs.settings.set("earshot.prompterScript", m.script)
+    hs.settings.set("earshot.prompterMode", m.mode)
+    stopListening()
+    st = { tokens = tokens, words = words, pos = 1, wps = 2.4, fails = 0, mode = m.mode, height = m.height,
+           began = hs.timer.secondsSinceEpoch() }
+    local list = {}
+    for i, t in ipairs(tokens) do list[i] = { t = t.t, br = t.br } end
+    if win then win:frame(pillFrame(m.height)); win:level(hs.drawing.windowLevels.popUpMenu) end
+    if win then js("show(" .. hs.json.encode(list) .. ", '" .. (m.mode == "steady" and "steady" or "voice") .. "', " .. notchHeight() .. ")") end
+    if m.mode ~= "steady" then startListening() end                -- the mic opens during the countdown
+  elseif m.go and st and st.mode ~= "steady" then
+    st.ticker = hs.timer.doEvery(0.7, listen)
+  elseif m.jump and st then
+    st.pos = #st.words + 1
+    for i, w in ipairs(st.words) do if w.tok - 1 >= m.jump then st.pos = i; break end end
+    st.lastMove, st.finished = nil, false
+  elseif m.pause ~= nil and st then
+    st.paused = m.pause
+  elseif m.finished and st then
+    st.finished = true
+  elseif m.stop then
+    stopListening(); st = nil
+    if win then win:level(hs.drawing.windowLevels.floating); win:frame(cardFrame()); js("back()") end
+  elseif m.close then
+    P.close()
+  elseif m.wider and win and st then
+    local i = (hs.settings.get("earshot.prompterWidth") or 2) % #WIDTHS + 1
+    hs.settings.set("earshot.prompterWidth", i)
+    win:frame(pillFrame(st.height))
+  end
+  if m.prefs then
+    if m.prefs.size then hs.settings.set("earshot.prompterSize", m.prefs.size) end
+    if m.prefs.speed then hs.settings.set("earshot.prompterSpeed", m.prefs.speed) end
+  end
+  if m.height and st and win and not m.start then st.height = m.height; win:frame(pillFrame(m.height)) end
+end
+
+------------------------------------------------------------------ opening and closing
+function P.open()
+  if win then win:show(); win:bringToFront(true); return end
+  local uc = hs.webview.usercontent.new("prompter")
+  uc:setCallback(function(msg) onMessage(msg.body) end)
+  win = hs.webview.new(cardFrame(), { developerExtrasEnabled = false }, uc)
+  win:windowStyle({ "borderless" }):transparent(true):allowTextEntry(true):shadow(false)
+  win:level(hs.drawing.windowLevels.floating)
+  win:html(page(hs.settings.get("earshot.prompterScript") or "", hs.settings.get("earshot.prompterMode") or "voice",
+    hs.settings.get("earshot.prompterSize") or 34, hs.settings.get("earshot.prompterSpeed") or 40), "file://" .. HERE .. "/")
+  win:show(); win:bringToFront(true)
+  P.win = win                                                       -- for checking it from the console
+end
+
+function P.close() stopListening(); st = nil; if win then win:delete(); win = nil; P.win = nil end end
+
+-- Where you are: the next word to read and how many there are (for the checks and the console).
+function P.where() if st then return st.pos, #st.words end end
+P.LIVE = LIVE
+-- For testing with no window on screen: send the window's messages straight in, and get the page it would show.
+P.message, P.page, P.listenNow = function(m) onMessage(m) end, page, listen
+
+-- While it's listening, the call recorder doesn't ask whether this is a call (dictation.busy() says so).
+function P.busy() return st ~= nil and st.mic ~= nil end
+
+P.hotkey = hs.hotkey.bind({ "ctrl", "alt" }, "t", function() P.open() end)
+return P

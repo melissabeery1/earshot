@@ -1,5 +1,19 @@
 # What's new
 
+## 0.10, December 2026
+
+### A teleprompter that follows your voice
+
+- **Control-Option-T,** or **Teleprompter** in the menu. Paste a script and press Start.
+- A black panel drops down from the top of the screen around your camera. The words you're on glow amber, what you've read fades out, and a small light under the camera pulses as you talk.
+- It listens on your Mac with the speech engine dictation already runs. Pause and it waits. Skip ahead or go back to redo a line and it finds you. If the microphone or the speech server isn't working, it switches to a steady scroll and says so.
+- While it's listening, the call recorder doesn't ask whether you're on a call.
+
+### Fixes
+
+- **Transcripts no longer slow dictation.** Call transcripts run at low priority, so a long one finishes a little later instead of making dictation crawl.
+- **A speech server stuck at startup is restarted.** One that never began listening was missed by the check every 2.5 minutes. It's now restarted once it has had 90 seconds to start.
+
 ## 0.9, December 2026
 
 A pass on privacy and the bugs that could cost you words, a clipboard or a reminder. If you already use Earshot, the first time you record after updating it asks you one question.

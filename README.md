@@ -149,6 +149,17 @@ Claude installs everything and walks you through the few switches only you can f
 - It stops when they take the floor or you pause, then flashes your time. Click it to hide it.
 - Yes/no and scheduling questions ("Can you hear me?", "Are you going to that?") are ignored.
 
+### The teleprompter
+
+**Read a script to camera without losing your place.**
+
+- Press **Control-Option-T**, or choose **Teleprompter** in the menu. Paste your script and press Start.
+- A black panel drops down from the top of the screen around your camera, so your eyes stay near the lens. The words you're on glow amber, and what you've read fades out above.
+- It follows your voice. Stop to think and it waits. Skip a sentence or go back to redo a line and it finds you. A small light under the camera pulses as you talk.
+- Prefer a plain scroll? Choose **Scroll steadily**, then **[** and **]** set the speed.
+- While it's up: **Space** pauses, **↑ ↓** move a line, click any word to jump there, **− +** change the size, **W** makes it wider, **Esc** goes back to your script.
+- It listens with the same speech engine as dictation, on your Mac. The sound is kept in one temporary file while you read and deleted when you stop.
+
 ### The card beside your call
 
 **Your plan for the call, right where you can see it.**
@@ -370,6 +381,7 @@ Everything lives in the menu bar icon.
 | Menu item | What it does |
 |---|---|
 | Search what I've dictated (Control-Option-H) | Find any past dictation and paste it again |
+| Teleprompter (Control-Option-T) | Paste a script and read it to camera. It follows your voice |
 | Add the highlighted word to my word list | Teach it a name it keeps getting wrong |
 | Edit my word list / Edit my snippets / Edit my transcript spelling fixes | Open the files |
 | Record a meeting now | Start recording without waiting for a call app |
