@@ -461,4 +461,11 @@ def main(folder):
 
 
 if __name__ == "__main__":
+    # 9 Dec 2026: a two-hour call took the Mac for half an hour and dictation crawled beside it. The transcript
+    # now runs at low priority (and whisper-cli with it), so whatever you're doing comes first; it just
+    # finishes a little later when the Mac is busy.
+    try:
+        os.nice(10)
+    except OSError:
+        pass
     main(sys.argv[1])
