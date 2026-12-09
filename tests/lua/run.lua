@@ -333,6 +333,19 @@ check("the teleprompter listens on this Mac only, keeps the call prompt away, an
   done()
 end)
 
+check("reaching the end of the script turns the teleprompter's mic off at once", function()
+  local D = dictation()
+  local P = D.prompter
+  P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
+  local mic = S.tasks[#S.tasks]
+  write(P.LIVE, string.rep("\0", 32000 * 2))
+  P.message({ finished = true })
+  eq(mic.terminated, true, "the mic is off"); eq(exists(P.LIVE), false, "the sound file is deleted")
+  eq(D.busy(), false, "not busy, so the call recorder can ask again")
+  P.message({ close = true })
+  done()
+end)
+
 check("if the speech server fails three times, the teleprompter stops listening and scrolls instead", function()
   local P = dictation().prompter
   P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })

@@ -156,6 +156,7 @@ Claude installs everything and walks you through the few switches only you can f
 - Press **Control-Option-T**, or choose **Teleprompter** in the menu. Paste your script and press Start.
 - A black panel drops down from the top of the screen around your camera, so your eyes stay near the lens. The words you're on glow amber, and what you've read fades out above.
 - It follows your voice. Stop to think and it waits. Skip a sentence or go back to redo a line and it finds you. A small light under the camera pulses as you talk.
+- When you reach the last word, the mic goes off, a martini comes out for a toast, and the panel slides back up and puts itself away.
 - Prefer a plain scroll? Choose **Scroll steadily**, then **[** and **]** set the speed.
 - While it's up: **Space** pauses, **↑ ↓** move a line, click any word to jump there, **− +** change the size, **W** makes it wider, **Esc** goes back to your script.
 - It listens with the same speech engine as dictation, on your Mac. The sound is kept in one temporary file while you read and deleted when you stop.
