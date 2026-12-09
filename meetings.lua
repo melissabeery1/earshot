@@ -220,7 +220,7 @@ local function ask(onRecord, asked, webinar)
       onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[}">]] .. (cloud and ([[
     <label class="keep"><input type="checkbox" id="k"> Keep this call on my Mac. <span>Nothing goes to Claude, so no ]] .. cloud .. [[.</span></label>]]) or "") .. [[
     <label class="keep"><input type="checkbox" id="w"]] .. (webinar and " checked" or "") .. [[> Webinar or long break. <span>Don't stop on its own.</span></label>
-    <p class="hint">Records your microphone and everything your Mac plays, not just the call. Let the others know you're recording.</p>
+    <p class="hint" style="margin-top:16px">Records your microphone and everything your Mac plays, not just the call. Let the others know you're recording.</p>
     <div class="row"><button class="go" onclick="]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[">Record</button>
       <button class="no" onclick="]] .. send("{go:false}") .. [[">]] .. (asked and "Not now" or "Cancel") .. [[</button></div>]],
     function(b)
