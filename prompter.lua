@@ -221,6 +221,23 @@ local CSS = [[
     font:300 calc(var(--size) * 2.6)/1 ui-serif,"New York",serif;color:var(--acc);text-shadow:0 0 30px rgba(242,179,91,.6)}
   #end{position:absolute;inset:var(--notch) 0 0 0;display:none;align-items:center;justify-content:center;
     font:400 calc(var(--size) * 1.05)/1 Italiana,serif;letter-spacing:.06em;color:var(--acc)}
+  /* the wrap: a martini swings in for a toast, then the panel slides back up and goes away */
+  #end .martini{height:calc(var(--size) * 2.9);margin-right:calc(var(--size) * .35);margin-top:calc(var(--size) * -.3);overflow:visible;
+    transform-origin:50% 88%;opacity:0;filter:drop-shadow(0 0 14px rgba(242,179,91,.35))}
+  #end .glass,#end .pick{fill:none;stroke:url(#gold);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  #end .pick{stroke-width:1.8}
+  #end .drink{fill:rgba(242,179,91,.22)}
+  #end .olive{fill:#8C9A45} #end .pimento{fill:#E0785A}
+  #end .spark{fill:#F6C98A;opacity:0;transform-box:fill-box;transform-origin:center}
+  #end span{opacity:0}
+  #end.show .martini{animation:toast 1.2s cubic-bezier(.3,1.5,.5,1) forwards}
+  #end.show span{animation:rise .9s .3s ease-out forwards}
+  #end.show .spark{animation:twinkle 1.4s .7s ease-in-out infinite}
+  #end.show .s2{animation-delay:1.1s}
+  @keyframes toast{0%{opacity:0;transform:translateY(14px) rotate(-22deg) scale(.8)}
+    55%{opacity:1;transform:translateY(-3px) rotate(9deg) scale(1.02)}100%{opacity:1;transform:rotate(-3deg)}}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes twinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.1)}}
 ]]
 
 local JS = [[
@@ -243,12 +260,13 @@ function start(){
   post({start: true, script: text, mode: mode, size: size, speed: speed, height: wantHeight()});
 }
 function edit(){
-  reading = false; $('pill').classList.remove('in');
+  reading = false; endAt = 0; $('pill').classList.remove('in');      // endAt = 0 also cancels a pending close
   setTimeout(() => { $('pill').style.display = 'none'; $('end').style.display = 'none'; post({stop: true}) }, 420);
 }
 function show(list, m, notch){
   document.documentElement.style.setProperty('--notch', notch + 'px');
   mode = m; reading = true; paused = false; conf = 0; y = 0; shown = -1; speaking = false; endAt = 0; drift = 0;
+  $('end').style.display = 'none'; $('end').classList.remove('show'); $('stage').style.opacity = 1;
   const t = $('text'); t.innerHTML = ''; spans = [];
   t.className = $('glow').className = mode === 'steady' ? 'steady' : '';
   t.style.transform = 'translateY(0)';
@@ -280,14 +298,19 @@ function steadyNow(why){ mode = 'steady'; $('text').className = $('glow').classN
 function lineTop(i){ const s = spans[Math.max(0, Math.min(spans.length - 1, i))]; return s ? s.offsetTop : 0 }
 function jump(i){
   i = Math.max(0, Math.min(spans.length - 1, i));
-  conf = i; upd = performance.now(); speaking = false; drift = 0; endAt = 0; $('end').style.display = 'none'; $('stage').style.opacity = 1;
+  conf = i; upd = performance.now(); speaking = false; drift = 0; endAt = 0; unwrap();
   if(mode === 'steady') y = lineTop(i);
   post({jump: i});
 }
+// The end: the mic goes off at once, a martini comes out, then the panel slides back up and the teleprompter closes.
+// Clicking a word or pressing an arrow before then cancels it and carries on reading from there.
 function finish(){
-  if(endAt) return; endAt = performance.now(); post({finished: true});
-  setTimeout(() => { if(!endAt) return; $('stage').style.opacity = 0; $('end').style.display = 'flex' }, 1600);
+  if(endAt) return; const at = endAt = performance.now(); post({finished: true});
+  setTimeout(() => { if(endAt !== at) return; $('stage').style.opacity = 0; $('end').style.display = 'flex'; $('end').classList.add('show') }, 1200);
+  setTimeout(() => { if(endAt !== at) return; $('pill').classList.remove('in') }, 5200);
+  setTimeout(() => { if(endAt !== at) return; post({close: true}) }, 5800);
 }
+function unwrap(){ $('end').style.display = 'none'; $('end').classList.remove('show'); $('stage').style.opacity = 1; $('pill').classList.add('in') }
 setInterval(() => {
   if(!reading || !spans.length) return;
   const now = performance.now(), dt = (now - last) / 1000; last = now;
@@ -313,7 +336,7 @@ setInterval(() => {
     const g = $('glow'), tx = $('text').offsetLeft;
     g.style.left = (s.offsetLeft + s.offsetWidth / 2 - 170) + 'px';
     g.style.top = (mid + lineH / 2 - g.offsetHeight / 2) + 'px';
-    g.style.opacity = paused || counting ? 0 : .8;
+    g.style.opacity = paused || counting || endAt ? 0 : .8;
   }
   if(at !== shown){
     spans.forEach((x, i) => { x.classList.toggle('read', i < conf); x.classList.toggle('now', i >= conf && x.offsetTop === lineTop(at)) });
@@ -365,7 +388,15 @@ local function page(script, mode, size, speed)
   <div id="light" class="off"></div>
   <div id="stage"><div id="glow"></div><div id="text"></div></div>
   <div id="count"></div>
-  <div id="end">That's a wrap</div>
+  <div id="end"><svg class="martini" viewBox="0 0 72 84" aria-hidden="true">
+    <defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6C98A"/><stop offset="1" stop-color="#E0785A"/></linearGradient></defs>
+    <path class="drink" d="M15 19 H57 L36 41 Z"/>
+    <path class="glass" d="M8 11 H64 L36 41 V72 M22 74 H50"/>
+    <path class="pick" d="M53 2 L35 33"/>
+    <circle class="olive" cx="40" cy="25" r="5.2"/><circle class="pimento" cx="41.6" cy="23.6" r="1.7"/>
+    <path class="spark" d="M64 22 l1.4 3.6 3.6 1.4 -3.6 1.4 -1.4 3.6 -1.4 -3.6 -3.6 -1.4 3.6 -1.4 Z"/>
+    <path class="spark s2" d="M5 28 l1 2.6 2.6 1 -2.6 1 -1 2.6 -1 -2.6 -2.6 -1 2.6 -1 Z"/>
+  </svg><span>That's a wrap</span></div>
 </div>
 <script>]] .. JS .. string.format("setMode(%q); setSize(%d); speed = %d; sum(); document.getElementById('script').focus();",
     mode, size, speed) .. "</script>"
@@ -506,11 +537,15 @@ local function onMessage(m)
   elseif m.jump and st then
     st.pos = #st.words + 1
     for i, w in ipairs(st.words) do if w.tok - 1 >= m.jump then st.pos = i; break end end
+    if st.finished and st.mode ~= "steady" then                    -- went back after the end: listen again
+      startListening(); st.ticker = hs.timer.doEvery(0.7, listen)
+    end
     st.lastMove, st.finished = nil, false
   elseif m.pause ~= nil and st then
     st.paused = m.pause
   elseif m.finished and st then
     st.finished = true
+    stopListening()                                                -- the mic goes off as soon as you reach the end
   elseif m.stop then
     stopListening(); st = nil
     if win then win:level(hs.drawing.windowLevels.floating); win:frame(cardFrame()); js("back()") end
