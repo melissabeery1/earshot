@@ -150,6 +150,7 @@ hs.task = { new = function(path, done, a, b)
   local t = { path = path, args = args or {}, done = done }
   function t:start() S.tasks[#S.tasks + 1] = self; return self end
   function t:isRunning() return true end
+  function t:terminate() self.terminated = true; return self end
   function t:setInput() return self end
   function t:setEnvironment() return self end
   return t

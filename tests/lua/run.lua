@@ -24,7 +24,7 @@ local function fresh(opts)
   root = run("mktemp -d /tmp/earshot-lua-XXXXXX"):gsub("%s+$", "")
   install, home, meet = root .. "/Sam's Earshot", root .. "/home", root .. "/meetings"
   run("mkdir -p " .. sh(install) .. " " .. sh(home .. "/.config/earshot") .. " " .. sh(meet) .. " " .. sh(root .. "/tmp"))
-  for _, f in ipairs({ "dictation.lua", "meetings.lua", "pitch.lua", "words.example.txt", "snippets.example.txt",
+  for _, f in ipairs({ "dictation.lua", "meetings.lua", "pitch.lua", "prompter.lua", "words.example.txt", "snippets.example.txt",
                        "fixes.example.txt" }) do
     run("cp " .. sh(REPO .. "/" .. f) .. " " .. sh(install .. "/" .. f))
   end
@@ -287,6 +287,58 @@ check("paused history saves nothing new", function()
   hs.settings.set("earshot.historyPaused", true)
   D.paste("not saved ", { pid = 100, name = "Notes", win = 1 })
   eq((read(install .. "/history.txt") or ""):find("not saved"), nil)
+  done()
+end)
+
+------------------------------------------------------------------ prompter.lua: the teleprompter
+local SCRIPT = [[Hi, I'm Melissa. For twenty years I produced animation at studios like DreamWorks and Paramount.
+
+Now I make AI films and the tools behind them. Today I want to show you how a teleprompter can follow your voice, so you never lose your place again.
+
+Let's start with the basics. Write your script, paste it in, and read it out loud.]]
+
+check("the teleprompter finds your place: reading, mishearing, skipping, going back, not ad-libs", function()
+  local P = dictation().prompter
+  local tokens, words = P.parse(SCRIPT)
+  local function at(pos, said)
+    local p = P.follow(words, pos, P.heard(said))
+    return p and (words[p] and tokens[words[p].tok].t or "END") or "nowhere"
+  end
+  eq(at(1, "Hi, I'm Melissa. For 20 years"), "I", "the start, a number as digits")
+  eq(at(9, "produced animation at studios like Dreamworks and"), "Paramount.", "reading on")
+  eq(at(17, "now i make a i films and the tools behind them today"), "I", "a misheard word")
+  eq(at(20, "let's start with the basics write your"), "script,", "a skipped sentence")
+  eq(at(40, "today I want to show you how a teleprompter"), "can", "going back to redo a line")
+  eq(at(30, "the"), "nowhere", "one common word moves nothing")
+  eq(at(20, "um so yeah basically what I'm doing here is"), "nowhere", "an ad-lib moves nothing")
+  eq(at(55, "paste it in and read it out loud"), "END", "the end")
+  done()
+end)
+
+check("the teleprompter listens on this Mac only, keeps the call prompt away, and deletes its sound", function()
+  local D = dictation()
+  local P = D.prompter
+  P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
+  eq(D.busy(), true, "busy while listening, so the call recorder doesn't ask")
+  local mic = S.tasks[#S.tasks]
+  assert(mic.path:find("ffmpeg"), "the mic is ffmpeg"); eq(mic.args[#mic.args], P.LIVE, "recording to its one temporary file")
+  write(P.LIVE, string.rep("\0", 32000 * 2))                         -- two seconds of sound
+  P.listenNow()
+  eq(#S.posts, 1, "one check sent"); eq(S.posts[1].url, "http://127.0.0.1:8178/inference", "to the speech server on this Mac")
+  S.posts[1].fn(200, " Hi, I'm Melissa. For twenty years")
+  eq(P.where(), 7, "the place moved to the next word to read")
+  P.message({ stop = true })
+  eq(D.busy(), false, "not busy once stopped"); eq(mic.terminated, true, "the mic is off")
+  eq(exists(P.LIVE), false, "the sound file is deleted")
+  done()
+end)
+
+check("if the speech server fails three times, the teleprompter stops listening and scrolls instead", function()
+  local P = dictation().prompter
+  P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
+  write(P.LIVE, string.rep("\0", 32000 * 2))
+  for i = 1, 3 do P.listenNow(); S.posts[i].fn(500, "error") end
+  eq(P.busy(), false, "listening stopped"); eq(exists(P.LIVE), false, "the sound file is deleted")
   done()
 end)
 

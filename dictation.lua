@@ -55,6 +55,7 @@ local function killStrays()
   hs.execute("pkill -f " .. pat .. "; sleep 0.5; pkill -9 -f " .. pat)
   hs.timer.usleep(200000)
 end
+local serverSince = 0                                               -- when the current server was started
 local function startServer()
   if server and server:isRunning() then return end
   killStrays()
@@ -65,6 +66,7 @@ local function startServer()
   mine:setEnvironment({ GGML_METAL_RESIDENCY_KEEP_ALIVE_S = "86400", HOME = os.getenv("HOME"), PATH = "/opt/homebrew/bin:/usr/bin:/bin" })
   server = mine
   server:start()
+  serverSince = hs.timer.secondsSinceEpoch()
 end
 killStrays()                                                      -- leftovers from an earlier load
 -- A server can freeze without quitting: it keeps its port but never answers, so every clip would sit on
@@ -583,6 +585,8 @@ if M.menu then
     { title = string.format("This week: %s words%s", words, wpm > 0 and (" · about " .. wpm .. " a minute") or ""), disabled = true },
     { title = "-" },
     { title = "Search what I've dictated  (Control-Option-H)", fn = history },
+    { title = "Teleprompter  (Control-Option-T)", disabled = not M.prompter,
+      fn = function() if M.prompter then M.prompter.open() end end },
     { title = historyPaused() and "Resume dictation history" or "Pause dictation history", fn = function()
       hs.settings.set("earshot.historyPaused", not historyPaused())
       hs.alert.show(historyPaused() and "Dictation history paused: nothing new is saved." or "Dictation history is back on.")
@@ -618,13 +622,18 @@ if M.menu then
   end)
 end
 M.listening = function(on) if M.menu then M.menu:setIcon(on and M.faceListening or M.faceIdle, false) end end
-M.busy = function() return rec ~= nil end                            -- the meeting recorder skips its prompt while you dictate
+M.busy = function() return rec ~= nil or (M.prompter ~= nil and M.prompter.busy()) end
+-- (the meeting recorder skips its prompt while you dictate or read to the teleprompter)
 
 -- Keep the model warm: every 2.5 minutes a 1.5-second test clip, skipped while you're dictating.
 M.warm = hs.timer.doEvery(150, function()
   if rec or working then return end
   hs.task.new("/usr/bin/curl", function(code)
-    if code == 28 and not rec and not working then restartServer("the warm-up clip got no answer") end
+    -- 9 Dec 2026: a server can also get stuck while starting and never open its port. curl then says it couldn't
+    -- connect (7) rather than timing out (28), and nothing restarted it. Given 90 seconds to start, that counts too.
+    if rec or working then return end
+    if code == 28 then restartServer("the warm-up clip got no answer")
+    elseif code == 7 and hs.timer.secondsSinceEpoch() - serverSince > 90 then restartServer("it never started listening") end
   end, { "-s", "-m", "20", "-o", "/dev/null", "-F", "file=@" .. WARM,
     "-F", "response_format=text", "-F", "audio_ctx=512", "http://127.0.0.1:" .. PORT .. "/inference" }):start()
 end)
@@ -644,4 +653,10 @@ startServer()
 startRecorder()
 M.tap:start()
 hs.alert.show("Dictation ready: hold Fn and talk")
+-- The teleprompter (prompter.lua, 9 Dec 2026): read a script aloud and it follows your voice. Control-Option-T.
+if hs.fs.attributes(HERE .. "/prompter.lua") then
+  local ok, p = pcall(dofile, HERE .. "/prompter.lua")
+  if ok then M.prompter = p else print("dictation: the teleprompter didn't load: " .. tostring(p)) end
+end
+
 return M
