@@ -12,7 +12,7 @@
 
 ### Leave a call out of your average
 
-- A webinar you only watched no longer drags your grade down. Tick **A webinar I'm watching** in the Record panel, or pick **Leave this call out of my average** under any call in the menu. The review stays, marked **Not counted**. Your latest grade, the trend charts, Learnings.md and the summary of what keeps coming up all leave it out. **Count this call in my average again** puts it back.
+- A webinar you only watched no longer drags your grade down. Tick **A webinar I'm watching** in the Record panel, click **Don't grade this one** beside any call on All my calls, or pick **Leave this call out of my average** under it in the menu. The review stays, marked **Not counted**. Your latest grade, the trend charts, Learnings.md and the summary of what keeps coming up all leave it out. **Grade it again** puts it back.
 - Before, the Webinar tick only kept the recording going.
 
 ### Fixes

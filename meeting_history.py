@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+from urllib.parse import quote
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -327,13 +328,14 @@ def page(every, pats):
         bar = (f'<div class="mini"><i style="width:{c["share"] * 100:.0f}%"></i></div>'
                f'<p class="tl">{t(f"Talked {clock_s(c["talk"])} · listened {clock_s(c["listen"])}")}</p>') if c["share"] is not None else ""
         rows.append(f'''
-    <a class="row{" out" if c["out"] else ""}" href="{html.escape(c["name"])}/review.html">
+    <div class="row{" out" if c["out"] else ""}">
       <div class="g">{e(c["letter"])}{'<span>Not counted</span>' if c["out"] else ""}</div>
       <div class="meta"><p class="date">{t(c["when"].strftime("%a %-d %b, %-I:%M %p") + f" · {c['minutes']:.0f} min" + ((" · " + c["type"]) if c["type"] else ""))}</p>
         <h3>{t(c["title"])}</h3>{bar}</div>
       <div class="v"><p>{t(r["verdict"])}</p>{selfr}<p class="one"><span>The one thing</span>{t(r["one_thing"]["habit"])}</p></div>
-      <div class="open">Open review &rarr;</div>
-    </a>''')
+      <div class="act"><a class="open" href="{html.escape(quote(c["name"]))}/review.html">Open review &rarr;</a>
+        <a class="gt" href="hammerspoon://earshot-grade?call={html.escape(quote(c["name"]))}&amp;count={1 if c["out"] else 0}">{"Grade it again" if c["out"] else "Don't grade this one"}</a></div>
+    </div>''')
 
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -437,7 +439,14 @@ svg .target {{ stroke: var(--blue); stroke-width: 2; stroke-dasharray: 6 5; }}
 .row {{ display: grid; grid-template-columns: 76px minmax(220px, 1fr) 2fr auto; gap: 24px; align-items: center;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; color: inherit;
   text-decoration: none; }}
+.row {{ position: relative; }}
 .row:hover {{ background: var(--hover); border-color: var(--red); }}
+/* the whole card opens the review; "Don't grade this one" sits on top and asks Earshot to leave the call out */
+.row .open::after {{ content: ""; position: absolute; inset: 0; border-radius: 14px; }}
+.row .act {{ display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }}
+.row .gt {{ position: relative; z-index: 1; font-size: 13.5px; color: var(--soft); text-decoration: underline;
+  text-underline-offset: 3px; white-space: nowrap; }}
+.row .gt:hover {{ color: var(--red); }}
 .row .g {{ font: 400 54px/1 var(--display); color: var(--red); text-align: center; }}
 .row.out .g {{ color: var(--soft); opacity: .55; }}
 .row.out .g span {{ display: block; margin-top: 6px; font-family: inherit; font-size: 10px; font-weight: 600; line-height: 1.2; letter-spacing: .08em; text-transform: uppercase; }}
@@ -452,11 +461,11 @@ svg .target {{ stroke: var(--blue); stroke-width: 2; stroke-dasharray: 6 5; }}
 .one {{ display: flex; flex-direction: column; font-weight: 600; }}
 .one span {{ font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--red); }}
 .selfr {{ color: var(--soft); font-size: 15px; }}
-.open {{ font-weight: 600; color: var(--red); white-space: nowrap; }}
+.open {{ font-weight: 600; color: var(--red); white-space: nowrap; text-decoration: none; }}
 footer {{ padding: 0 4vw 48px; color: var(--soft); font-size: 14.5px; }}
 footer p {{ margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }}
 @media (max-width: 1200px) {{ .charts {{ grid-template-columns: repeat(2, 1fr); }} }}
-@media (max-width: 900px) {{ .row {{ grid-template-columns: 64px 1fr; }} .row .v, .row .open {{ grid-column: 1 / -1; }} }}
+@media (max-width: 900px) {{ .row {{ grid-template-columns: 64px 1fr; }} .row .v, .row .act {{ grid-column: 1 / -1; }} .row .act {{ align-items: flex-start; }} }}
 @media (max-width: 760px) {{
   header, .wrap, footer {{ padding-left: 16px; padding-right: 16px; }}
   .hero {{ gap: 16px; }} .big {{ width: 108px; height: 108px; }} .big b {{ font-size: 46px; }} .big span {{ font-size: 8.5px; }}
@@ -497,6 +506,12 @@ footer p {{ margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }}
     document.querySelectorAll(".tabs a").forEach(function (a) {{ a.classList.toggle("on", a.dataset.tab === want); }});
   }}
   window.addEventListener("hashchange", function () {{ show(); window.scrollTo(0, 0); }}); show();
+  // Earshot rebuilds this page when a call is left out or counted again; reload once it has.
+  document.querySelectorAll(".row .gt").forEach(function (a) {{
+    a.addEventListener("click", function () {{
+      a.textContent = "Updating…"; setTimeout(function () {{ location.reload(); }}, 9000);
+    }});
+  }});
 }})();
 </script>
 </body></html>
