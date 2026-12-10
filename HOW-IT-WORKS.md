@@ -72,7 +72,7 @@ What each part does, what you can tune, and how to test it all without a live ca
 |---|---|
 | `settings.json`: `answer_seconds` | The pitch timer's target (60) |
 | `settings.json`: `pitch_timer`, `call_reviews` | Turn the live timer or the Claude review off. Anything that sends to Claude counts as on only when it's exactly `true` |
-| `settings.json`: `call_card`, `webinar_offer`, `follow_ups` | Turn the card, the webinar offer or the follow-ups off |
+| `settings.json`: `call_card`, `webinar_offer`, `follow_ups`, `morning_prep` | Turn the card, the webinar offer, the follow-ups or the morning prep window off. `morning_prep_hour` (7) is when the morning window can first open |
 | `settings.json`: `follow_ups_mode` | `"review"` to choose your follow-ups first, `"auto"` to add them all. Left out, the choice from the menu is used |
 | `settings.json`: `reminders_list` | The Reminders list follow-ups go into ("Earshot") |
 | `settings.json`: `meetings_folder` | Where calls, reviews and the history page are kept |

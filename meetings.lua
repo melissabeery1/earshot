@@ -376,6 +376,7 @@ function thinking() {
 </style>]]
 
 function M.prepFor(ev)
+  if ev and not ev.adhoc and M.prepOverlay then return M.prepOverlay(ev) end   -- a calendar call: the overlay
   local all = readPrep()
   local p = prepOf(all, ev) or {}
   local function esc(x) return (x or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub('"', "&quot;") end
@@ -526,7 +527,7 @@ M.calTimer = hs.timer.doEvery(600, M.refreshCalendar)
 hs.timer.doAfter(20, M.refreshCalendar)
 
 local function upcomingMenu()
-  local items, prep = {}, readPrep()
+  local items, prep = { { title = "Prep today's calls", fn = function() M.prepOverlay() end }, { title = "-" } }, readPrep()
   for i, ev in ipairs(upcoming()) do
     if i > 12 then break end
     local p = prepOf(prep, ev)
@@ -1037,6 +1038,320 @@ local function recent()
   if #items == 0 then items = { { title = "No meetings yet", disabled = true } } end
   return items
 end
+
+------------------------------------------------------------------ morning prep: today's calls, in an overlay
+-- A large window over the middle of the screen (her ask, 10 Dec 2026: "a window overlay", not a menu). Today's events
+-- on the left, each with a tick: ticked are the real calls (a guess from the invite and the title; she corrects it).
+-- "Draft prep" asks Claude (meeting_ideas.py) for each ticked call in turn: a goal when she hasn't written one, an
+-- opener, things to touch on, questions and the habit to watch. The right side is the call she clicked: her goal,
+-- what it's about and her notes (saved as she types), and the ideas. Everything goes in Meetings/prep.json in the
+-- same shape the Morning page's prep window uses (ideas, card), so the card beside a call shows it.
+-- It opens by itself once a morning (the first time she's at the Mac after 7, with a call still to come today, not
+-- while recording, dictating or reading the teleprompter), from "Prep today's calls" in the menu, and for any call
+-- picked under Upcoming calls. Turn the morning one off with "morning_prep": false in settings.json.
+local CALL_WORDS = { "call", "online", "zoom", "meet", "sync", "chat", "interview", "1:1", "1 on 1", "catch up", "catch-up",
+  "check-in", "check in", "teams", "webinar", "livestream", "masterclass", "workshop", "training", "demo", "pitch" }
+function M.likelyCall(ev, p)
+  if ev.invited or (ev.video or "") ~= "" or #(ev.people or {}) > 0 then return true end
+  if p and ((p.goal or "") ~= "" or type(p.ideas) == "table") then return true end
+  local t = (ev.title or ""):lower()
+  for _, w in ipairs(CALL_WORDS) do if t:find(w, 1, true) then return true end end
+  return false
+end
+
+-- Today's events still to come (or under way), oldest first; plus `also`, a call picked from the menu on another day.
+function M.todaysCalls(now, also)
+  now = now or os.time()
+  local today, out, have = os.date("%Y-%m-%d", now), {}, {}
+  for _, ev in ipairs(upcoming()) do
+    local t, e = evTime(ev), evTime(ev, "end")
+    if t and os.date("%Y-%m-%d", t) == today and (e or t) > now then out[#out + 1] = ev; have[ev.id] = true end
+  end
+  if also and not have[also.id] then table.insert(out, 1, also) end
+  return out
+end
+
+local function names(people)                                       -- "Sam Lee <sam@x.com>" -> "Sam Lee"
+  local out = {}
+  for _, p in ipairs(people or {}) do
+    local n = tostring(p):gsub("%s*<[^>]*>", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    out[#out + 1] = n ~= "" and n or tostring(p)
+  end
+  return out
+end
+
+local function clockOf(ev)
+  local t = evTime(ev)
+  if not t then return ev.start or "" end
+  local s = os.date("%I:%M %p", t):gsub("^0", "")
+  if os.date("%Y-%m-%d", t) ~= os.date("%Y-%m-%d") then s = (os.date("%a %d %b", t):gsub(" 0", " ")) .. ", " .. s end
+  return s
+end
+
+-- One call's prep, merged into prep.json: what she typed is kept, ideas replace older ideas, and the card is rebuilt.
+local function cardOf(p)
+  local I = type(p.ideas) == "table" and p.ideas or {}
+  local qs = {}
+  for i, q in ipairs(type(I.questions) == "table" and I.questions or {}) do if i <= 5 then qs[#qs + 1] = q end end
+  return { goal = p.goal or "", opener = I.opener or "", questions = qs, watch_for = I.watch_for or "" }
+end
+function M.savePrep(ev, fields)
+  local all = readPrep()
+  local p = prepOf(all, ev) or {}
+  for k, v in pairs(fields) do p[k] = v end
+  p.title, p.start, p.saved = p.title or ev.title, p.start or ev.start, os.time()
+  if type(p.ideas) == "table" or type(p.card) == "table" then p.card = cardOf(p) end
+  all[ev.id] = p
+  writePrep(all)
+  return p
+end
+
+local OVERLAY_HTML = [==[
+<!doctype html><meta charset="utf-8">
+<style>
+/* Earshot's printed look, the same as All my calls and the review page (meeting_history.py): cream card stock,
+   matchbook red and blue ink, Italiana capitals. Every colour is a variable, so this window follows those pages. */
+@font-face { font-family: Italiana; src: url("fonts/Italiana-Regular.ttf"); }
+:root { --paper: #F2E8D5; --card: #FBF6EC; --ink: #2B2326; --soft: #6E6264; --line: #DDCFB6;
+  --red: #C2281C; --redbg: #F6DDD5; --blue: #557BA6; --bluebg: #E2E9F1; --btn: #F1E6D1; --hover: #FFFBF3;
+  --display: "Italiana", "Didot", "Bodoni 72", Georgia, serif;
+  --text: "Helvetica Neue", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; font: 16px/1.5 var(--text); color: var(--ink); }
+#veil { position: fixed; inset: 0; background: rgba(43,35,38,.38); opacity: 0; transition: opacity .3s; }
+#box { position: fixed; left: 50%; top: 50%; width: min(1240px, 88vw); height: min(800px, 86vh);
+  transform: translate(-50%, -47%) scale(.985); opacity: 0; transition: opacity .3s, transform .35s cubic-bezier(.2,.8,.2,1);
+  background-color: var(--paper); border-top: 4px solid var(--red); border-radius: 18px; box-shadow: 0 30px 90px rgba(43,35,38,.4);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(1000px 600px at 12% 8%, rgba(255,250,238,.55), transparent 70%);
+  display: grid; grid-template-columns: minmax(300px, 32%) 1fr; overflow: hidden; }
+body.in #veil { opacity: 1; } body.in #box { opacity: 1; transform: translate(-50%, -50%); }
+.k { font: 600 12px/1.3 var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
+#left { border-right: 2px solid var(--line); padding: 30px 26px 22px; display: flex; flex-direction: column; min-height: 0; }
+#left h1 { font: 400 clamp(34px, 3vw, 48px)/1.02 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 4px; }
+#left .hint { color: var(--soft); font-size: 14.5px; margin: 8px 0 16px; }
+#rows { flex: 1; overflow-y: auto; margin: 0 -8px; padding: 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.r { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: start; padding: 12px 12px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.r:hover { background: var(--hover); border-color: var(--red); } .r.on { border-color: var(--red); box-shadow: inset 4px 0 0 var(--red); }
+.r input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--red); cursor: pointer; }
+.r .t { font-size: 13px; color: var(--blue); } .r .n { font-size: 16.5px; font-weight: 600; line-height: 1.3; }
+.r.off { background: transparent; } .r.off .n, .r.off .t { opacity: .5; }
+.chip { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px;
+  border-radius: 99px; white-space: nowrap; margin-top: 1px; }
+.chip.ready { color: var(--blue); background: var(--bluebg); } .chip.busy, .chip.bad { color: var(--red); background: var(--redbg); }
+#left .foot { padding-top: 16px; border-top: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+button { font: 600 15px var(--text); cursor: pointer; color: var(--card); background: var(--red); border: 0; border-radius: 99px; padding: 12px 20px; }
+button:hover { filter: brightness(1.08); }
+button.ghost { background: var(--btn); color: var(--ink); border: 1px solid var(--line); padding: 8px 16px; font-weight: 500; }
+button.ghost:hover { background: var(--hover); border-color: var(--red); filter: none; }
+button:disabled { opacity: .45; cursor: default; filter: none; }
+#right { padding: 30px 40px 26px; overflow-y: auto; position: relative; }
+#x { position: absolute; top: 24px; right: 26px; }
+#right h2 { font: 400 clamp(30px, 2.8vw, 44px)/1.05 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 150px 6px 0; }
+#right .when { color: var(--soft); font-size: 15px; padding-bottom: 14px; border-bottom: 2px solid var(--line); }
+label { display: block; margin: 18px 0 7px; }
+input[type=text], textarea { width: 100%; font: 16px/1.5 var(--text); color: var(--ink); background: var(--card);
+  border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; outline: none; transition: border-color .2s; }
+input[type=text]:focus, textarea:focus { border-color: var(--red); }
+input::placeholder, textarea::placeholder { color: #A89C93; }
+textarea { resize: vertical; }
+.drafted { font-size: 13px; color: var(--soft); margin-top: 6px; }
+#cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; }
+#ideas { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; background: var(--card); border: 1px solid var(--line);
+  border-top: 4px solid var(--blue); border-radius: 14px; padding: 18px 20px; }
+#ideas ul { margin: 6px 0 0; padding: 0; list-style: none; }
+#ideas li { padding: 8px 0; border-top: 1px solid var(--line); }
+#ideas li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
+#ideas p { margin: 6px 0 0; }
+/* practise next: the matchbook label box, as on All my calls */
+.focus { margin-top: 20px; border: 3px solid var(--red); border-radius: 18px; padding: 14px 18px;
+  font: 400 clamp(20px, 1.7vw, 26px)/1.1 var(--display); text-transform: uppercase; color: var(--red); }
+.focus .k { color: var(--red); margin-bottom: 6px; }
+.empty { color: var(--soft); margin-top: 30px; }
+.saved { position: absolute; right: 40px; bottom: 16px; font-size: 13px; color: var(--soft); opacity: 0; transition: opacity .4s; }
+.saved.show { opacity: 1; }
+</style>
+<div id="veil" onclick="done()"></div>
+<div id="box">
+  <div id="left">
+    <div class="k" id="date"></div><h1>Today's calls</h1>
+    <p class="hint">Tick the real calls. Earshot drafts a goal, an opener and questions for each, from your learnings.</p>
+    <div id="rows"></div>
+    <div class="foot"><button id="go" onclick="draft()">Draft prep</button></div>
+  </div>
+  <div id="right"><button class="ghost" id="x" onclick="done()">✕ Close</button><div id="pane"></div>
+    <div class="saved" id="saved">Saved</div></div>
+</div>
+<script>
+const post = m => window.webkit.messageHandlers.prep.postMessage(m);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+let C = [], cur = 0, busy = {}, timer = null;
+function done(){ document.body.classList.remove('in'); setTimeout(() => post({close: true}), 260) }
+function chip(c, i){
+  if(busy[i] === 'busy') return '<span class="chip busy">Drafting…</span>';
+  if(busy[i] === 'bad') return '<span class="chip bad">Try again</span>';
+  if(c.prep && c.prep.ideas) return '<span class="chip ready">Ready</span>';
+  if(c.prep && c.prep.goal) return '<span class="chip ready">Goal set</span>';
+  return '';
+}
+function rows(){
+  $('rows').innerHTML = C.map((c, i) => `<div class="r${i === cur ? ' on' : ''}${c.tick ? '' : ' off'}" onclick="pick(${i})">
+    <input type="checkbox" ${c.tick ? 'checked' : ''} onclick="event.stopPropagation(); tick(${i}, this.checked)">
+    <div><div class="t">${esc(c.time)}</div><div class="n">${esc(c.title)}</div></div>${chip(c, i)}</div>`).join('')
+    || '<p class="empty">Nothing left on your calendar today.</p>';
+  const n = todo().length, ticked = C.filter(c => c.tick).length, going = Object.values(busy).includes('busy');
+  $('go').disabled = !n || going;
+  $('go').textContent = going ? 'Drafting…' : n ? `Draft prep for ${n} ${n === 1 ? 'call' : 'calls'}` : ticked ? 'Your ticked calls are ready' : 'Tick a call to draft its prep';
+}
+function tick(i, v){ C[i].tick = v; post({tick: i, on: v}); rows() }
+function pick(i){ cur = i; rows(); pane() }
+function list(a){ return (a || []).map(x => typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li>${esc(x.point)}<span class="why">${esc(x.why)}</span></li>`).join('') }
+function pane(){
+  const c = C[cur];
+  if(!c){ $('pane').innerHTML = '<p class="empty">Pick a call on the left.</p>'; return }
+  const p = c.prep || {}, I = p.ideas;
+  const drafted = I && p.goal && p.goal === I.goal ? '<div class="drafted">Drafted by Claude. Change it to your own words.</div>' : '';
+  $('pane').innerHTML = `<div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when">${esc(c.who)}</div>
+    <div id="cols"><div>
+    <label class="k" for="g">What do you want from this call?</label><textarea id="g" rows="2" maxlength="200" placeholder="e.g. find out what their team needs and whether there's paid work">${esc(p.goal)}</textarea>${drafted}
+    <label class="k" for="a">What's it about?</label><textarea id="a" rows="2" maxlength="600">${esc(p.about)}</textarea>
+    <label class="k" for="nt">Your notes</label><textarea id="nt" rows="4" maxlength="2000">${esc(p.notes)}</textarea>
+    ${C.focus ? `<div class="focus"><div class="k">Your focus right now</div>${esc(C.focus)}</div>` : ''}
+    </div><div id="ideas">${I ? `
+      ${I.from_before ? `<div><div class="k">From last time</div><p>${esc(I.from_before)}</p></div>` : ''}
+      <div><div class="k">Open with</div><p>${esc(I.opener)}</p></div>
+      <div><div class="k">Questions to ask</div><ul>${list(I.questions)}</ul></div>
+      <div><div class="k">Things to touch on</div><ul>${list(I.touch_on)}</ul></div>
+      <div><div class="k">Watch for</div><p>${esc(I.watch_for)}</p></div>` : `<div><div class="k">Claude's ideas</div><p style="color:var(--soft)">None yet. Draft prep, or get ideas for just this call.</p></div>`}
+      <div><button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
+    </div></div>`;
+  ['g', 'a', 'nt'].forEach(id => $(id).addEventListener('input', save));
+}
+function fields(){ return {goal: $('g').value, about: $('a').value, notes: $('nt').value} }
+function save(){
+  const c = C[cur], i = cur; c.prep = Object.assign(c.prep || {}, fields());
+  clearTimeout(timer); timer = setTimeout(() => { post(Object.assign({save: i}, fields())); $('saved').classList.add('show');
+    setTimeout(() => $('saved').classList.remove('show'), 1200) }, 500);
+}
+function todo(){ return C.map((c, i) => c.tick && !(c.prep && c.prep.ideas) && busy[i] !== 'busy' ? i : -1).filter(i => i >= 0) }
+function draft(){ const ids = todo(); ids.forEach(i => busy[i] = 'busy'); post({draft: ids}); rows(); pane() }
+function one(){ if($('g')) post(Object.assign({save: cur}, fields())); busy[cur] = 'busy'; post({draft: [cur]}); rows(); pane() }
+function drafted(i, prep, err){ busy[i] = err ? 'bad' : ''; if(prep) C[i].prep = prep; rows(); if(i === cur) pane() }
+function nope(ids){ ids.forEach(i => busy[i] = ''); rows(); pane() }
+function load(calls, at, focus, date){ C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in'))) }
+document.addEventListener('keydown', e => { if(e.key === 'Escape') done() });
+</script>]==]
+
+local overlay
+function M.closeOverlay() local o = overlay; overlay = nil; M.overlay = nil; if o then pcall(function() o:delete() end) end end
+
+-- dry: return what the page would be loaded with, open nothing (for the checks).
+function M.prepOverlay(focusEv, dry)
+  local calls, all = M.todaysCalls(os.time(), focusEv), readPrep()
+  local ticks = hs.settings.get("earshot.prepTicks") or {}
+  local list, at = {}, 0
+  for i, ev in ipairs(calls) do
+    local p = prepOf(all, ev)
+    local tick = ticks[ev.id]
+    if tick == nil then tick = M.likelyCall(ev, p) end
+    if focusEv and ev.id == focusEv.id then at, tick = i - 1, true end
+    local who = #(ev.people or {}) > 0 and ("With " .. table.concat(names(ev.people), ", ")) or (ev.calendar or "")
+    list[i] = { title = ev.title or "A call", time = clockOf(ev), who = who, tick = tick, prep = p or {} }
+  end
+  if dry then return list, calls end
+  M.closeOverlay(); closePanel()
+  local f = hs.screen.mainScreen():fullFrame()
+  local uc = hs.webview.usercontent.new("prep")
+  overlay = hs.webview.new(f, { developerExtrasEnabled = false }, uc)
+  M.overlay = overlay
+  local mine = overlay
+  local queue, running = {}, false
+  local function js(code) if overlay == mine then mine:evaluateJavaScript(code) end end
+  local function nextDraft()
+    if running or #queue == 0 then return end
+    running = true
+    local i = table.remove(queue, 1)
+    local ev, p = calls[i + 1], prepOf(readPrep(), calls[i + 1]) or {}
+    local call = { title = ev.title, when = when(ev), people = ev.people or {}, about = p.about or "", goal = p.goal or "",
+                   notes = p.notes or "" }
+    local file = os.getenv("TMPDIR") .. "call-ideas-" .. i .. ".json"
+    hs.json.write(call, file, false, true)
+    M.draftTask = hs.task.new(PYTHON, function(_, out)
+      M.draftTask = nil; running = false
+      os.remove(file)
+      local ok, d = pcall(hs.json.decode, out or "")
+      if ok and type(d) == "table" and not d.error then
+        local fresh = prepOf(readPrep(), ev) or {}
+        local goal = (fresh.goal or "") ~= "" and fresh.goal or (d.goal or "")    -- her own goal always wins
+        d.at = os.time() * 1000                                                   -- milliseconds, as the Morning page keeps it
+        local saved = M.savePrep(ev, { goal = goal, ideas = d })
+        js("drafted(" .. i .. "," .. hs.json.encode(saved) .. ")")
+      else
+        js("drafted(" .. i .. ",null,true)")
+      end
+      if #queue == 0 and overlay ~= mine then
+        hs.alert.show("Prep is ready for " .. ev.title, 3)                       -- drafted after the window was closed
+      end
+      nextDraft()
+    end, { HERE .. "/meeting_ideas.py", file, table.unpack(M.draftExtra or {}) })
+    M.draftTask:start()
+  end
+  uc:setCallback(function(msg)
+    local b = msg.body or {}
+    if b.close then M.closeOverlay()
+    elseif b.tick then
+      local t = hs.settings.get("earshot.prepTicks") or {}
+      local ev = calls[b.tick + 1]; if ev then t[ev.id] = b.on == true; hs.settings.set("earshot.prepTicks", t) end
+    elseif b.save then
+      local ev = calls[b.save + 1]
+      if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "" }) end
+    elseif b.draft then
+      M.draftExtra = {}
+      if cloudChoice() ~= "on" then                                   -- coaching off: only this once, if you say so
+        local answer = hs.dialog.blockAlert("Claude coaching is off.", "Drafting prep sends each call's title, what you "
+          .. "typed about it and the names on its invite to Claude. Send it this once?", "Send this once", "Cancel")
+        if answer ~= "Send this once" then js("nope(" .. hs.json.encode(b.draft) .. ")"); return end
+        M.draftExtra = { "--send" }
+      end
+      for _, i in ipairs(b.draft) do queue[#queue + 1] = i end
+      nextDraft()
+    end
+  end)
+  overlay:windowStyle({ "borderless" }):transparent(true):allowTextEntry(true):shadow(false)
+  overlay:level(hs.drawing.windowLevels.floating)
+  local focus, date = focusNow(), (os.date("%A %d %B"):gsub(" 0", " "))
+  local loaded = false
+  overlay:navigationCallback(function(action)
+    if action == "didFinishNavigation" and not loaded then
+      loaded = true
+      js("load(" .. hs.json.encode(list) .. "," .. at .. "," .. hs.json.encode(focus) .. "," .. hs.json.encode(date) .. ")")
+    end
+  end)
+  overlay:html(OVERLAY_HTML, "file://" .. HERE .. "/")
+  overlay:show(); overlay:bringToFront(true)
+  return overlay
+end
+
+-- Once a morning: the first time after 7 (morning_prep_hour) that you're at the Mac with a call still to come today.
+function M.morningPrep(now)
+  now = now or os.time()
+  if SETTINGS.morning_prep == false then return false end
+  local day = os.date("%Y-%m-%d", now)
+  if hs.settings.get("earshot.morningPrepDay") == day then return false end
+  if tonumber(os.date("%H", now)) < (tonumber(SETTINGS.morning_prep_hour) or 7) then return false end
+  if active or panel or overlay or (dictation and dictation.busy and dictation.busy()) then return false end
+  if hs.host.idleTime() > 120 then return false end                      -- not at the Mac: wait until you are
+  local any = false
+  for _, ev in ipairs(M.todaysCalls(now)) do if M.likelyCall(ev, prepOf(readPrep(), ev)) then any = true; break end end
+  if not any then return false end
+  hs.settings.set("earshot.morningPrepDay", day)
+  M.prepOverlay()
+  return true
+end
+M.morningTimer = hs.timer.doEvery(120, function() pcall(M.morningPrep) end)
 
 function M.menuItems()
   -- Built item by item: a missing item left as a gap (nil) in the list would cut off everything after it.
