@@ -1241,10 +1241,13 @@ function one(){ if($('g')) post(Object.assign({save: cur}, fields())); busy[cur]
 function drafted(i, prep, err){ busy[i] = err ? 'bad' : ''; if(prep) C[i].prep = prep; rows(); if(i === cur) pane() }
 function nope(ids){ ids.forEach(i => busy[i] = ''); rows(); pane() }
 function load(calls, at, focus, date){ C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
-  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in'))) }
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in')));
+  setTimeout(() => document.body.classList.add('in'), 80) }      // in case the frames don't come: never stay invisible
 document.addEventListener('keydown', e => { if(e.key === 'Escape') done() });
 </script>]==]
 
+-- A string as a JavaScript literal (hs.json.encode takes only tables).
+local function jsString(v) return (hs.json.encode({ tostring(v or "") }):sub(2, -2)) end
 local overlay
 function M.closeOverlay() local o = overlay; overlay = nil; M.overlay = nil; if o then pcall(function() o:delete() end) end end
 
@@ -1327,7 +1330,7 @@ function M.prepOverlay(focusEv, dry)
   overlay:navigationCallback(function(action)
     if action == "didFinishNavigation" and not loaded then
       loaded = true
-      js("load(" .. hs.json.encode(list) .. "," .. at .. "," .. hs.json.encode(focus) .. "," .. hs.json.encode(date) .. ")")
+      js("load(" .. (#list > 0 and hs.json.encode(list) or "[]") .. "," .. at .. "," .. jsString(focus) .. "," .. jsString(date) .. ")")
     end
   end)
   overlay:html(OVERLAY_HTML, "file://" .. HERE .. "/")

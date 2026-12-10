@@ -175,7 +175,7 @@ end)
 check("morning prep: today's calls are guessed, your goal is never overwritten, and it opens once a morning", function()
   fresh({ choice = "on" })
   local M = load("meetings.lua")
-  local base = os.time({ year = 2026, month = 12, day = 10, hour = 9, min = 0 })
+  local base = os.time({ year = 2031, month = 12, day = 10, hour = 9, min = 0 })   -- in the future, so the clock never matters
   local function ev(id, title, h, extra)
     local e = { id = id, title = title, is_call = true, start = "2026-12-10T" .. h, start_ts = base + (h * 3600) - 9 * 3600,
                 end_ts = base + (h * 3600) - 8 * 3600, people = {} }
@@ -197,6 +197,20 @@ check("morning prep: today's calls are guessed, your goal is never overwritten, 
   eq(p.card.opener, "Hi", "card opener"); eq(#p.card.questions, 2, "card questions")
   local saved = hs.json.read(meet .. "/prep.json")
   eq(saved.a.goal, "My own goal", "written to prep.json")
+  -- the real window: it opens and is filled in once the page has loaded
+  local scr = { frame = function() return { x = 0, y = 25, w = 1440, h = 875 } end,
+                fullFrame = function() return { x = 0, y = 0, w = 1440, h = 900 } end }
+  hs.screen.mainScreen = function() return scr end
+  local navFn, ran = nil, {}
+  hs.webview.new = function()
+    return setmetatable({ navigationCallback = function(self, fn) navFn = fn; return self end,
+                          evaluateJavaScript = function(self, code) ran[#ran + 1] = code; return self end },
+      { __index = function() return function(self) return self end end })
+  end
+  M.prepOverlay()
+  navFn("didFinishNavigation")
+  eq(#ran, 1, "the page is filled in"); eq(ran[1]:sub(1, 6), "load([", "with today's calls")
+  M.closeOverlay()
   local list = M.prepOverlay(M.events[5], true)
   eq(list[1].title, "Sample call tomorrow (made up)", "a call picked from the menu leads, ticked")
   eq(list[1].tick, true, "picked call ticked")
