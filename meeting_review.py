@@ -161,6 +161,86 @@ MOMENT = {"type": "object", "properties": {
     "you_said": {"type": "string", "description": "a short quote of the user, under 25 words"}},
     "required": ["time", "they_said", "you_said"]}
 
+# The research each Where to grow card comes from. Claude picks one per card (the "research" field); the page
+# shows its finding and links to the study and to its card on All my calls > The science (the "sci" anchor).
+BODIE = ("Bodie 2011, Communication Quarterly", "https://doi.org/10.1080/01463373.2011.583495")
+GONG = ("Gong: the talk-to-listen ratio", "https://www.gong.io/blog/talk-to-listen-conversion-ratio")
+GROW_SCIENCE = {
+    "follow_up": ("Follow-up questions", "Huang et al. 2017",
+                  "People who asked more questions, especially follow-ups on what was just said, were liked more by the person they talked to.",
+                  ("Huang, Yeomans, Brooks, Minson & Gino 2017, JPSP", "https://doi.org/10.1037/pspi0000097"), "sci-follow"),
+    "reflection": ("Reflections", "MITI 4.2",
+                   "Giving back what someone said or meant, before adding your own, keeps them talking and feeling heard. Counsellors are trained to it.",
+                   ("MITI 4.2 coding manual, University of New Mexico", "https://casaa.unm.edu/assets/docs/miti4_2.pdf"), "sci-reflect"),
+    "sensing": ("Sensing", "Bodie 2011",
+                "The first part of active-empathic listening: picking up what someone said and what they meant, including what they only hinted at.",
+                BODIE, "sci-aels"),
+    "processing": ("Processing", "Bodie 2011",
+                   "The second part of active-empathic listening: remembering what they said and connecting it to what comes next.",
+                   BODIE, "sci-aels"),
+    "responding": ("Responding", "Bodie 2011",
+                   "The third part of active-empathic listening: showing them, in words, that you understood.",
+                   BODIE, "sci-aels"),
+    "talk_share": ("Talk share", "Gong call data",
+                   "Across hundreds of thousands of sales calls, winning calls sat between about 43% and 57% seller talk, and lost calls ran higher.",
+                   GONG, "sci-talk"),
+    "monologue": ("Long monologues", "Gong call data",
+                  "Long seller monologues went with lost deals. Gong's advice is to hand the floor back within two and a half minutes.",
+                  ("Gong help: call stats and monologues", "https://help.gong.io/docs/understand-your-team-s-call-stats"), "sci-mono"),
+    "overlap": ("Talking over", "Tannen 1984, Li 2001",
+                "Talking along with someone can be friendly. Starting while they're mid-thought and taking the floor is what reads as interrupting.",
+                ("Li 2001, cooperative and intrusive interruptions", "https://www.interruptions.net/literature/Li-JLSP01.pdf"), "sci-overlap"),
+    "wait_time": ("Waiting for the answer", "Rowe 1986",
+                  "When teachers waited three seconds or more after asking, they got longer, fuller and more confident answers.",
+                  ("Rowe 1986, Journal of Teacher Education", "https://doi.org/10.1177/002248718603700110"), "sci-wait"),
+    "good_news": ("Responding to good news", "Gable et al. 2004",
+                  "When someone shares good news, an engaged, enthusiastic reply builds the relationship. A flat reply, or one that turns to yourself, doesn't.",
+                  ("Gable, Reis, Impett & Asher 2004, JPSP", "https://doi.org/10.1037/0022-3514.87.2.228"), "sci-news"),
+    "righting_reflex": ("Understanding before advice", "Miller & Rollnick 2023",
+                        "Motivational interviewing names the urge to fix things the righting reflex, and trains people to reflect and ask before they advise.",
+                        ("Miller & Rollnick, Motivational Interviewing, 4th edition", "https://www.guilford.com/books/Motivational-Interviewing/Miller-Rollnick/9781462552795"), "sci-advice"),
+}
+GROW_KEYS = list(GROW_SCIENCE) + ["none"]
+
+# Reviews from before the research field: a best guess from the card's own words, most specific first.
+GROW_GUESS = [
+    ("overlap", r"talk(ed|ing)? over|took the floor|interrupt|mid-thought|over (him|her|them)\b|let (him|her|them) finish|cut (in|off)"),
+    ("wait_time", r"answer(ed)? it yourself|then gave your own|filled the gap|let them answer|before (he|she|they) could answer"),
+    ("good_news", r"\bwin\b|good news|their news|celebrat|proud"),
+    ("righting_reflex", r"advice|comfort|the fix\b|worry|feeling"),
+    ("reflection", r"reflect|their summary"),
+    ("monologue", r"minutes|over a minute|backstory|kept (going|explaining)|tangent|long (story|answer)|stop when|trim"),
+    ("talk_share", r"talk share"),
+    ("follow_up", r"follow-up|question|\bask|pick up|push on|hand(ed)? (it )?back|stay(ed)? on|missed"),
+    ("sensing", r"hint|notice|lost|didn't hear"),
+]
+
+
+def grow_research(f):
+    """Which study a Where to grow card comes from: Claude's pick, or a guess for older reviews."""
+    if f.get("research") in GROW_KEYS:
+        return f["research"]
+    title = f.get("title", "").lower()
+    if re.search(r"\brecord|\bmic\b|microphone|transcript|goal to yourself", title):
+        return "none"                          # a recording or setup fix, not a listening habit
+    words = title + " " + f.get("what_happened", "").lower()
+    for key, pat in GROW_GUESS:
+        if re.search(pat, words):
+            return key
+    return "responding"
+
+
+def science_line(key):
+    """The research box on a Where to grow card: the idea, its finding, the study, and how Earshot uses it."""
+    if key not in GROW_SCIENCE:
+        return '<p class="sci-why none"><span>The research</span>None needed: this one is about the recording, not your listening.</p>'
+    name, cite, found, (study, url), anchor = GROW_SCIENCE[key]
+    return f'''<div class="sci-why"><span>The research</span><b>{t(name)}</b> <i>{e(cite)}</i>
+          <p>{t(found)}</p>
+          <p class="sci-links"><a href="{html.escape(url)}" target="_blank" rel="noopener">{e(study)} &#8599;</a>
+            <a href="../calls.html#{anchor}">How Earshot uses it &rarr;</a></p></div>'''
+
+
 SCHEMA = {"type": "object", "properties": {
     "call_title": {"type": "string", "description": "a short title for the call naming the other person if known, e.g. 'Catch-up with Sam', under 6 words"},
     "call_type": {"type": "string", "enum": ["Catch-up", "Pitching or presenting", "Being interviewed or advised",
@@ -191,8 +271,14 @@ SCHEMA = {"type": "object", "properties": {
         "title": {"type": "string", "description": "under 8 words"},
         "moment": MOMENT,
         "what_happened": {"type": "string", "description": "one or two sentences"},
-        "try_this": {"type": "string", "description": "the exact words the user could have said instead"}},
-        "required": ["title", "moment", "what_happened", "try_this"]}},
+        "try_this": {"type": "string", "description": "the exact words the user could have said instead"},
+        "research": {"type": "string", "enum": GROW_KEYS, "description":
+                     "the published idea this fix comes from: follow_up (Huang 2017), reflection (MITI), sensing / processing / "
+                     "responding (Bodie 2011), talk_share or monologue (Gong), overlap (taking the floor mid-thought), "
+                     "wait_time (asking, then not leaving room for the answer, Rowe 1986), good_news (how you met their good "
+                     "news, Gable 2004), righting_reflex (advice or comfort before understanding, Miller & Rollnick). "
+                     "none only for a recording or setup problem"}},
+        "required": ["title", "moment", "what_happened", "try_this", "research"]}},
     "missed_follow_ups": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "object", "properties": {
         "time": {"type": "string"},
         "they_said": {"type": "string", "description": "under 20 words"},
@@ -235,6 +321,8 @@ Rules:
   what the other person just said are the ones tied to being liked), reflections versus questions (MITI: a
   reflection gives back what they said or meant. 1 per question is beginning proficiency, 2 is competent).
 - Count reflections and questions-to-the-other-person yourself, the way a MITI coder would.
+- Ground every fix in the research: pick the idea it comes from (its research field) and let what_happened show
+  why that idea matters on this call. Don't cite a study for a recording or setup problem.
 - Be direct, specific and kind. No flattery, no generic advice. Every "try this" is words the user could actually say.
 - Write in plain words, short sentences, no jargon, no em dashes.
 - Judge only what can be heard in the call: what was said, and how the talk went back and forth. Don't guess at
@@ -565,6 +653,7 @@ def page(folder, r):
         {moment(f["moment"])}
         <p class="why">{t(f["what_happened"])}</p>
         <p class="try"><span>Try this</span>&ldquo;{t(f["try_this"])}&rdquo;</p>
+        {science_line(grow_research(f))}
         <div class="foot">{play(f["moment"]["time"], f["moment"].get("they_said"), f["moment"].get("you_said"))}</div>
       </div>''' for f in r["fixes"])
 
@@ -756,6 +845,15 @@ header .top a.dl {{ color: var(--blue); text-decoration: underline; text-underli
 .try {{ background: var(--try); border-left: 4px solid var(--red); border-radius: 0 10px 10px 0; padding: 12px 14px;
   font-weight: 600; color: var(--ink); }}
 .card.ask .try {{ background: var(--bluebg); border-left-color: var(--blue); }}
+.sci-why {{ border-top: 1px solid var(--line); padding-top: 12px; font-size: 15px; color: var(--ink); }}
+.sci-why > span {{ display: block; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--soft); margin-bottom: 4px; }}
+.sci-why i {{ color: var(--soft); font-style: normal; }}
+.sci-why p {{ margin-top: 4px; color: var(--soft); }}
+.sci-why.none {{ color: var(--soft); }}
+.sci-links {{ display: flex; flex-wrap: wrap; gap: 4px 16px; }}
+.sci-links a {{ color: var(--red); font-weight: 600; text-decoration: none; }}
+.sci-links a:hover {{ text-decoration: underline; }}
 .foot {{ margin-top: auto; padding-top: 4px; }}
 .play {{ font: 600 14px var(--text); color: var(--ink); background: var(--btn);
   border: 1px solid var(--line); border-radius: 99px; padding: 6px 13px; cursor: pointer; }}
@@ -833,7 +931,7 @@ body.playing {{ padding-bottom: 72px; }}
   <div class="head" id="worked"><h2>{t("What worked")}</h2><p class="sub">{t("Keep doing these.")}</p></div>
   <div class="grid three">{wins}</div>
 
-  <div class="head" id="grow"><h2>{t("Where to grow")}</h2><p class="sub">{t("What happened, and the words to use next time.")}</p></div>
+  <div class="head" id="grow"><h2>{t("Where to grow")}</h2><p class="sub">{t("What happened, the words to use next time, and the research each one comes from.")}</p></div>
   <div class="grid three">{fixes}</div>
 
   <div class="head" id="followups"><h2>{t("Follow-ups you could have asked")}</h2><p class="sub">{t("Questions that build on what they just said are the ones tied to being liked (Huang et al. 2017).")}</p></div>
