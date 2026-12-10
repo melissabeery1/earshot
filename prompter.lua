@@ -329,7 +329,10 @@ setInterval(() => {
     if(voiced && !paused) drift = Math.min(drift + wps * dt, 14);
     at = Math.min(spans.length - 1, Math.floor(conf + drift));
     y = lineTop(at);
-    if(conf >= spans.length - 1) finish();
+    // The end: hearing the very last word, or (9 Dec 2026, it never wrapped when the last words were missed or
+    // changed) being on the last line or within 8 words of the end and then quiet for 2.5 seconds.
+    const near = conf >= spans.length - 9 || lineTop(conf) === lineTop(spans.length - 1);
+    if(conf >= spans.length - 1 || (near && !paused && lastVoice && now - lastVoice > 2500 && now - upd > 2500)) finish();
   } else {
     if(!paused && !counting) y += speed * dt;
     at = 0; for(let i = 0; i < spans.length; i++){ if(spans[i].offsetTop <= y + 2) at = i; else break }
@@ -441,6 +444,7 @@ local function notchHeight()
 end
 
 ------------------------------------------------------------------ following your voice
+P.trace = {}
 local function stopListening()
   if not st then return end
   if st.ticker then st.ticker:stop(); st.ticker = nil end
@@ -495,7 +499,8 @@ local function listen()
       local now = hs.timer.secondsSinceEpoch()
       local heard = P.heard(text)
       local at = P.follow(st.words, st.pos, heard)
-      if P.trace then P.trace[#P.trace + 1] = string.format("%.1f %.1fs pos %d -> %s | %s", now - st.began, now - sent, st.pos, tostring(at), (text or ""):gsub("%s+", " ")) end
+      P.trace[#P.trace + 1] = string.format("%.1f %.1fs pos %d -> %s | %s", now - st.began, now - sent, st.pos, tostring(at), ((text or ""):gsub("%s+", " ")))
+      if #P.trace > 400 then table.remove(P.trace, 1) end
       if at and at ~= st.pos then
         if at > st.pos and st.lastMove then
           local rate = (at - st.pos) / math.max(0.5, now - st.lastMove)
@@ -515,6 +520,7 @@ local function startListening()
     "-i", ":" .. P.mic, "-ac", "1", "-ar", "16000", "-f", "s16le", "-flush_packets", "1", "-y", LIVE })
   st.mic:start()
   st.began = hs.timer.secondsSinceEpoch()
+  P.trace = {}                    -- what each check heard this run, in memory only, for working out a bad run
   st.meter = hs.timer.doEvery(0.1, function()
     if not st or not win then return end
     local f = io.open(LIVE, "rb")
