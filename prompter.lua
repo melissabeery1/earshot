@@ -497,7 +497,12 @@ local function listen()
   hs.http.asyncPost("http://127.0.0.1:" .. PORT .. "/inference", body,
     { ["Content-Type"] = "multipart/form-data; boundary=" .. b },
     function(status, text)
-      if st ~= mine or req ~= st.req then return end                  -- stopped, or given up on: too late
+      if st ~= mine then return end                                  -- stopped
+      if req ~= st.req then                                          -- given up on: too late, so only noted
+        P.trace[#P.trace + 1] = string.format("%.1f a late answer came after %.1f s", hs.timer.secondsSinceEpoch() - st.began,
+          hs.timer.secondsSinceEpoch() - sent)
+        return
+      end
       st.inflight = false
       if st.paused then return end
       if status ~= 200 then
