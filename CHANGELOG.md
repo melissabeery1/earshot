@@ -7,6 +7,7 @@
 - **Control-Option-T,** or **Teleprompter** in the menu. Paste a script and press Start.
 - Your script box and the reading panel both hang from the top of the screen around your camera, in black, so they look like part of the screen. The reading panel drops down from there. The words you're on glow amber, what you've read fades out, and a small light under the camera pulses as you talk.
 - It listens on your Mac with the speech engine dictation already runs. Pause and it waits. Skip ahead or go back to redo a line and it finds you. If the microphone or the speech server isn't working, it switches to a steady scroll and says so.
+- **✕ Done** at the top of the panel, or Control-Option-T again, turns it off at any point. Web addresses in a pasted script are left out, since you won't read them aloud.
 - When you reach the end, the mic goes off, a martini comes out for a toast, and the panel puts itself away.
 - While it's listening, the call recorder doesn't ask whether you're on a call.
 

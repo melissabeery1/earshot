@@ -39,6 +39,9 @@ function P.parse(text)
   while true do
     local s, e = text:find("%S+", pos)
     if not s then break end
+    if text:sub(s, e):match("^[%(%[<]?https?://") or text:sub(s, e):match("^[%(%[<]?www%.") then
+      pos = e + 1; goto continue                                    -- a web address isn't read aloud: left out
+    end
     local gap = text:sub(pos, s - 1)
     local _, nl = gap:gsub("\n", "")
     brk = (#tokens == 0) and 0 or (nl >= 2 and 2 or nl)
@@ -48,6 +51,7 @@ function P.parse(text)
       if n ~= "" then words[#words + 1] = { n = n, tok = #tokens } end
     end
     pos = e + 1
+    ::continue::
   end
   return tokens, words
 end
@@ -208,6 +212,8 @@ local CSS = [[
   #state{white-space:nowrap} #state b{color:#B9B1A6;font-weight:600}
   #tools{display:flex;gap:6px;opacity:0;transition:opacity .25s}
   #pill:hover #tools{opacity:1}
+  #done{margin-left:10px;padding:3px 12px;font-size:11px;color:#E8E0D4;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.18)}
+  #done:hover{background:rgba(242,179,91,.3)}
   #tools button{padding:3px 10px;font-size:11px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.1)}
   #light{position:absolute;left:50%;top:calc(var(--notch) + 7px);width:7px;height:7px;margin-left:-3.5px;border-radius:50%;
     background:var(--acc);box-shadow:0 0 10px var(--acc);transition:transform .1s linear,background .3s}
@@ -250,7 +256,7 @@ local CSS = [[
 local JS = [[
 const post = m => window.webkit.messageHandlers.prompter.postMessage(m);
 const $ = id => document.getElementById(id);
-let spans = [], mode = 'voice', size = 34, speed = 40, paused = false, reading = false;
+let spans = [], mode = 'voice', chosen = 'voice', size = 34, speed = 40, paused = false, reading = false;
 let conf = 0, wps = 2.4, speaking = false, upd = 0, lag = 1, y = 0, shown = -1, last = 0, endAt = 0, counting = false;
 let drift = 0, lastVoice = 0;   // words past the last confirmed place, while the mic hears you talking
 function wordsIn(t){ return (t.match(/\S+/g) || []).length }
@@ -258,13 +264,13 @@ function sum(){
   const n = wordsIn($('script').value), s = Math.round(n / 2.4);
   $('sum').textContent = n ? n + ' words · about ' + (s >= 60 ? Math.floor(s/60) + ' min ' + (s%60) + ' s' : s + ' s') + ' out loud' : '';
 }
-function setMode(m){ mode = m; document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.m === m)) }
+function setMode(m){ mode = chosen = m; document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.m === m)) }
 function setSize(s){ size = Math.max(22, Math.min(72, s)); document.documentElement.style.setProperty('--size', size + 'px') }
 function wantHeight(){ return Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notch')) + 18 + size * 1.45 * 3.3 + 16) }
 function start(){
   const text = $('script').value;
   if(!wordsIn(text)){ $('script').focus(); return }
-  post({start: true, script: text, mode: mode, size: size, speed: speed, height: wantHeight()});
+  post({start: true, script: text, mode: chosen, size: size, speed: speed, height: wantHeight()});
 }
 function edit(){
   reading = false; endAt = 0; $('pill').classList.remove('in');      // endAt = 0 also cancels a pending close
@@ -394,7 +400,8 @@ local function page(script, mode, size, speed, notch)
 </div>
 <div id="pill">
   <div id="strip"><span id="state"></span><span class="grow"></span>
-    <span id="tools"><button onclick="key({key:' ',preventDefault(){}})">Pause</button><button onclick="resize(size-3)">A−</button><button onclick="resize(size+3)">A+</button><button onclick="post({wider:true})">Wider</button><button onclick="edit()">Script</button></span></div>
+    <span id="tools"><button onclick="key({key:' ',preventDefault(){}})">Pause</button><button onclick="resize(size-3)">A−</button><button onclick="resize(size+3)">A+</button><button onclick="post({wider:true})">Wider</button><button onclick="edit()">Script</button></span>
+    <button id="done" onclick="post({close:true})" title="Turn it off (Control-Option-T)">✕ Done</button></div>
   <div id="light" class="off"></div>
   <div id="stage"><div id="glow"></div><div id="text"></div></div>
   <div id="count"></div>
@@ -600,7 +607,7 @@ end
 
 ------------------------------------------------------------------ opening and closing
 function P.open()
-  if win then win:show(); win:bringToFront(true); return end
+  if win then return P.close() end                                   -- Control-Option-T again turns it off
   local uc = hs.webview.usercontent.new("prompter")
   uc:setCallback(function(msg) onMessage(msg.body) end)
   win = hs.webview.new(cardFrame(), { developerExtrasEnabled = false }, uc)

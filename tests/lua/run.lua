@@ -363,6 +363,30 @@ check("the teleprompter listens on this Mac only, keeps the call prompt away, an
   done()
 end)
 
+check("the teleprompter skips web addresses, and Control-Option-T turns it off when it's up", function()
+  local D = dictation()
+  local P = D.prompter
+  local tokens, words = P.parse("Read this (https://example.com/p/one): then www.example.com and stop.")
+  local shown = {}
+  for _, t in ipairs(tokens) do shown[#shown + 1] = t.t end
+  eq(table.concat(shown, " "), "Read this then and stop.", "addresses left out")
+  eq(#words, 5, "and not listened for")
+  local scr = { name = function() return "Built-in Retina Display" end,
+                frame = function() return { x = 0, y = 37, w = 1512, h = 945 } end,
+                fullFrame = function() return { x = 0, y = 0, w = 1512, h = 982 } end }
+  hs.screen.allScreens = function() return { scr } end
+  hs.screen.mainScreen = function() return scr end
+  P.open()                                                         -- Control-Option-T: the panel comes up
+  eq(P.win ~= nil, true, "open")
+  P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
+  local mic = S.tasks[#S.tasks]
+  P.open()                                                         -- Control-Option-T again, mid-read
+  eq(P.win, nil, "turned off")
+  eq(mic.terminated, true, "closing turns the mic off")
+  eq(D.busy(), false, "and it's not busy")
+  done()
+end)
+
 check("reaching the end of the script turns the teleprompter's mic off at once", function()
   local D = dictation()
   local P = D.prompter
