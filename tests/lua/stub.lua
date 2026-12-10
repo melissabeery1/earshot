@@ -110,7 +110,11 @@ hs.json = {
     local ok, v = pcall(json.decode, s)
     return ok and v or nil
   end,
-  decode = json.decode, encode = function(v) return json.encode(v) end,
+  decode = json.decode,
+  encode = function(v)                       -- like Hammerspoon's: a table only, or it's an error
+    if type(v) ~= "table" then error("incorrect type '" .. type(v) .. "' for argument 1 (expected table)", 2) end
+    return json.encode(v)
+  end,
   write = function(v, path) local f = io.open(path, "w"); f:write(json.encode(v)); f:close(); return true end,
 }
 hs.fs = {
