@@ -454,7 +454,20 @@ local function stopListening()
 end
 
 local function listen()
-  if not st or st.paused or st.inflight or st.finished then return end
+  if not st or st.paused or st.finished then return end
+  -- 9 Dec 2026: one answer never came back and a separate 12-second timer failed to free it, so the text froze
+  -- for good. The check runs here instead, on the loop that runs every 0.7 s: after 5 s it gives up on that answer
+  -- (a late one is ignored) and carries on. Three in a row without an answer and it scrolls steadily instead.
+  if st.inflight then
+    if hs.timer.secondsSinceEpoch() - st.sentAt < 5 then return end
+    st.inflight = false; st.fails = st.fails + 1
+    P.trace[#P.trace + 1] = string.format("%.1f no answer after 5 s, carrying on", hs.timer.secondsSinceEpoch() - st.began)
+    if st.fails >= 3 then
+      stopListening()
+      js("steadyNow('<b>The speech server isn\\'t answering</b> · scrolling instead · [ ] slower, faster')")
+      return
+    end
+  end
   local f = io.open(LIVE, "rb")
   local size = f and f:seek("end") or 0
   if size < RATE * 0.8 then
@@ -478,17 +491,18 @@ local function listen()
     .. "--" .. b .. '\r\nContent-Disposition: form-data; name="file"; filename="p.wav"\r\nContent-Type: audio/wav\r\n\r\n'
     .. wavHeader(#pcm) .. pcm .. "\r\n--" .. b .. "--\r\n"
   local sent, mine = hs.timer.secondsSinceEpoch(), st
-  st.inflight = true
-  local guard = hs.timer.doAfter(12, function() if st == mine then st.inflight = false end end)
+  st.req = (st.req or 0) + 1
+  local req = st.req
+  st.inflight, st.sentAt = true, sent
   hs.http.asyncPost("http://127.0.0.1:" .. PORT .. "/inference", body,
     { ["Content-Type"] = "multipart/form-data; boundary=" .. b },
     function(status, text)
-      guard:stop()
-      if st ~= mine then return end
+      if st ~= mine or req ~= st.req then return end                  -- stopped, or given up on: too late
       st.inflight = false
       if st.paused then return end
       if status ~= 200 then
         st.fails = st.fails + 1
+        P.trace[#P.trace + 1] = string.format("%.1f speech server said %s", hs.timer.secondsSinceEpoch() - st.began, tostring(status))
         if st.fails >= 3 then
           stopListening()
           js("steadyNow('<b>The speech server isn\\'t answering</b> · scrolling instead · [ ] slower, faster')")
