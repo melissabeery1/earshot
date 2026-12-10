@@ -189,8 +189,20 @@ local function focusNow()
   local app, win = hs.application.frontmostApplication(), hs.window.focusedWindow()
   return { pid = app and app:pid(), name = app and app:name() or "?", win = win and win:id() }
 end
+-- 9 Dec 2026: secure typing is switched on for the whole Mac by whichever app has a password field, and Chrome
+-- sometimes leaves it on after you've moved away. Then every dictation was refused everywhere. Now it only counts
+-- when the app you're in is the one that turned it on (or that can't be told). Asked only when it's on, so free.
 local function secureTyping()                                         -- a password field, or Secure Keyboard Entry
-  return hs.eventtap.isSecureInputEnabled and hs.eventtap.isSecureInputEnabled() or false
+  if not (hs.eventtap.isSecureInputEnabled and hs.eventtap.isSecureInputEnabled()) then return false end
+  local out = hs.execute("/usr/sbin/ioreg -d1 -k IOConsoleUsers -w0")
+  local pid = tonumber(type(out) == "string" and out:match('kCGSSessionSecureInputPID"=(%d+)') or "")
+  local front = hs.application.frontmostApplication()
+  if pid and front and front:pid() ~= pid then
+    local owner = hs.application.applicationForPID and hs.application.applicationForPID(pid)
+    trace("secure typing is on in " .. (owner and owner:name() or ("app " .. pid)) .. ", not here: pasting")
+    return false
+  end
+  return true
 end
 -- Words that couldn't go where you were: kept in memory only, for 10 minutes, until you paste them with
 -- Control-Option-V. Never switched back to the old app for you.
