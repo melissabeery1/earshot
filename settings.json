@@ -5,6 +5,7 @@
   "call_reviews": true,
   "call_card": true,
   "webinar_offer": true,
+  "morning_prep": true,
   "follow_ups": true,
   "reminders_list": "Earshot"
 }

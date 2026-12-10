@@ -25,6 +25,8 @@ from meeting_history import MEET, calls, kept_patterns, shared   # noqa: E402
 from earshot_privacy import cloud_choice, may_reuse   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
+    "goal": {"type": "string", "description": "what they want from this call: theirs if they gave one, kept as it is; "
+             "if not, the most likely goal for a call like this, in plain words as they'd say it, under 16 words"},
     "opener": {"type": "string", "description": "a natural first thing to say once hellos are done, under 25 words"},
     "touch_on": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "object", "properties": {
         "point": {"type": "string", "description": "a topic or point to raise, under 12 words"},
@@ -34,7 +36,7 @@ SCHEMA = {"type": "object", "properties": {
                   "description": "open questions to ask them, each under 20 words"},
     "watch_for": {"type": "string", "description": "their own habit most likely to show up on this call, and what to do instead, under 30 words"},
     "from_before": {"type": "string", "description": "if a past call with these people is given, one sentence on what to pick up from it; else empty"}},
-    "required": ["opener", "touch_on", "questions", "watch_for", "from_before"]}
+    "required": ["goal", "opener", "touch_on", "questions", "watch_for", "from_before"]}
 
 
 def who(people):
@@ -101,6 +103,7 @@ def main():
     prompt = (
         "The user has a call coming up and wants a few ideas before it. Give them things to touch on, open questions "
         "to ask, a natural opener, and the one habit of theirs to watch on this call, taken from their learnings. "
+        "If they didn't say what they want from the call, suggest the most likely goal; it's a draft they can change. "
         "Fit everything to what this call is about and what they want from it. Concrete and specific to this call, "
         "not generic advice. Plain words, short sentences, no em dashes, no flattery. Speak to them as 'you'.\n"
         + UNTRUSTED + "\n\n"

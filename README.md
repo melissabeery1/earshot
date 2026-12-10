@@ -121,7 +121,9 @@ Claude installs everything and walks you through the few switches only you can f
 
 **Walk in knowing what you want from the call.**
 
-- Your next two weeks of calendar events show in the menu. Click one to write what you want from the call, plus prep notes: questions to ask, things to mention.
+- **Every morning, your day's calls.** The first time you're at your Mac after 7, a prep window opens over the middle of the screen with today's events. Earshot ticks the ones that look like calls (a video link, guests, or words like call, sync or online). Fix the ticks and press **Draft prep**. For each ticked call, Claude drafts a goal (if you haven't written one), an opener, questions, things to touch on and the habit to watch. Your own goal is never replaced.
+- Click a call on the left to see its prep on the right: your goal, what it's about and your notes, saved as you type, beside Claude's ideas. **Prep today's calls** in the menu opens it any time. Turn the morning window off with `"morning_prep": false` in settings.json.
+- Your next two weeks of calendar events show in the menu. Click one to open it in the same window.
 - When a call is booked, a notification invites you to prep it. An hour before a prepped call, you're reminded of your goal.
 - **Get ideas.** Say what the call is about and press Get ideas. In about 15 seconds Claude suggests an opener, things to touch on, questions to ask and the habit of yours to watch, based on your learnings and any past call with the same people. **Add** puts an idea in your prep notes.
 - A call that isn't on your calendar can be prepped too: Upcoming calls: prep › Prep a call that's not on my calendar.
@@ -391,7 +393,7 @@ Everything lives in the menu bar icon.
 | Record a meeting now | Start recording without waiting for a call app |
 | Set this call's goal | While recording, add or change the goal |
 | Pitch timer during calls: on/off | Switch the live timer |
-| Upcoming calls: prep | Your next two weeks. ✓ marks calls you've prepped |
+| Upcoming calls: prep | Prep today's calls, then your next two weeks. ✓ marks calls you've prepped |
 | Recent meetings › a call | Open transcript, Listening scorecard, Call review, Rate my listening, Choose follow-ups for Reminders, Add or change this call's goal, Write notes with Claude, Coach me with Claude |
 | Claude coaching: on/off | Everything on this Mac, or Claude coaching. Asked once, the first time you record |
 | Follow-ups: ask me first / add them all to Reminders | Whether you choose your follow-ups or they all go in |

@@ -11,6 +11,12 @@
 - When you reach the end, the mic goes off, a martini comes out for a toast, and the panel puts itself away.
 - While it's listening, the call recorder doesn't ask whether you're on a call.
 
+### Your day's calls, prepped each morning
+
+- The first time you're at your Mac after 7, a prep window opens over the screen with today's events, the likely calls already ticked. **Draft prep** has Claude draft a goal, an opener, questions and what to touch on for each ticked call. Your own goal is never replaced.
+- The same window opens from **Prep today's calls** and from any call under Upcoming calls, in the look of All my calls. What you type saves as you go and reaches the card beside the call.
+- Get ideas now suggests a goal when you haven't written one.
+
 ### Leave a call out of your average
 
 - A webinar you only watched no longer drags your grade down. Tick **A webinar I'm watching** in the Record panel, click **Don't grade this one** beside any call on All my calls, or pick **Leave this call out of my average** under it in the menu. The review stays, marked **Not counted**. Your latest grade, the trend charts, Learnings.md and the summary of what keeps coming up all leave it out. **Grade it again** puts it back.

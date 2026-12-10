@@ -172,6 +172,48 @@ check("Don't grade this one on All my calls leaves only that reviewed call out, 
   done()
 end)
 
+check("morning prep: today's calls are guessed, your goal is never overwritten, and it opens once a morning", function()
+  fresh({ choice = "on" })
+  local M = load("meetings.lua")
+  local base = os.time({ year = 2026, month = 12, day = 10, hour = 9, min = 0 })
+  local function ev(id, title, h, extra)
+    local e = { id = id, title = title, is_call = true, start = "2026-12-10T" .. h, start_ts = base + (h * 3600) - 9 * 3600,
+                end_ts = base + (h * 3600) - 8 * 3600, people = {} }
+    for k, v in pairs(extra or {}) do e[k] = v end
+    return e
+  end
+  M.events = { ev("a", "Sample sync with Sam (made up)", 13), ev("b", "Sample lunch (made up)", 12),
+               ev("c", "Sample dentist (made up)", 15, { video = "https://example.com/j/1" }),
+               ev("old", "Sample earlier call (made up)", 8), ev("tmw", "Sample call tomorrow (made up)", 33) }
+  eq(M.likelyCall(M.events[1]), true, "a call word in the title")
+  eq(M.likelyCall(M.events[2]), false, "lunch isn't ticked")
+  eq(M.likelyCall(M.events[3]), true, "a video link counts")
+  local today = M.todaysCalls(base)
+  eq(#today, 3, "only today's, still to come"); eq(today[1].id, "b", "oldest first")
+  -- your goal stays when Claude's draft comes back; the card is built for the call card
+  M.savePrep(M.events[1], { goal = "My own goal", notes = "my notes" })
+  local p = M.savePrep(M.events[1], { ideas = { goal = "Claude's goal", opener = "Hi", questions = { "q1", "q2" }, watch_for = "w" } })
+  eq(p.goal, "My own goal", "her goal kept"); eq(p.notes, "my notes", "her notes kept")
+  eq(p.card.opener, "Hi", "card opener"); eq(#p.card.questions, 2, "card questions")
+  local saved = hs.json.read(meet .. "/prep.json")
+  eq(saved.a.goal, "My own goal", "written to prep.json")
+  local list = M.prepOverlay(M.events[5], true)
+  eq(list[1].title, "Sample call tomorrow (made up)", "a call picked from the menu leads, ticked")
+  eq(list[1].tick, true, "picked call ticked")
+  -- once a morning: not before 7, not while away, then once only
+  hs.host = { idleTime = function() return 10 end }
+  local opened = 0
+  M.prepOverlay = function() opened = opened + 1 end
+  eq(M.morningPrep(base - 3 * 3600), false, "not at 6 am")
+  hs.host = { idleTime = function() return 900 end }
+  eq(M.morningPrep(base), false, "not while you're away from the Mac")
+  hs.host = { idleTime = function() return 10 end }
+  eq(M.morningPrep(base), true, "opens when you're back")
+  eq(M.morningPrep(base + 600), false, "and only once that day")
+  eq(opened, 1, "opened once")
+  done()
+end)
+
 ------------------------------------------------------------------ dictation.lua
 local function dictation()
   fresh({ choice = "on" })
