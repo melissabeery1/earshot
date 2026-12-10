@@ -167,9 +167,16 @@ local CSS = [[
   button:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.24)}
 
   /* the script card */
-  #edit{position:absolute;inset:10px;border-radius:24px;display:flex;flex-direction:column;gap:16px;padding:26px 30px 24px;
-    background:radial-gradient(120% 80% at 50% -10%,rgba(242,179,91,.10),transparent 60%),rgba(14,12,11,.97);
-    border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  /* it hangs from the top of the screen around the camera, in the same black as the menu bar strip, so it reads
+     as part of the screen rather than a window floating over it. It slides down when it opens. */
+  #edit{position:absolute;left:22px;right:22px;top:0;bottom:30px;border-radius:0 0 34px 34px;display:flex;
+    flex-direction:column;gap:16px;padding:calc(var(--notch) + 22px) 30px 24px;
+    background:radial-gradient(90% 60% at 50% 0,rgba(242,179,91,.08),transparent 70%),#000;
+    box-shadow:0 18px 50px rgba(0,0,0,.4);transform:translateY(-102%);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  #edit.in{transform:none}
+  #edit:before,#edit:after{content:'';position:absolute;top:0;width:22px;height:22px}
+  #edit:before{left:-22px;background:radial-gradient(circle at 0 100%,transparent 21.5px,#000 22px)}
+  #edit:after{right:-22px;background:radial-gradient(circle at 100% 100%,transparent 21.5px,#000 22px)}
   #edit header{display:flex;align-items:baseline;gap:16px}
   #edit h1{margin:0;font:400 34px/1 Italiana,serif;letter-spacing:.04em}
   #edit header .sub{color:var(--mut);font-size:13px;flex:1}
@@ -276,7 +283,7 @@ function show(list, m, notch){
     const s = document.createElement('span'); s.textContent = k.t; s.onclick = () => jump(i);
     t.appendChild(s); t.appendChild(document.createTextNode(' ')); spans.push(s);
   });
-  $('edit').style.display = 'none'; $('pill').style.display = 'block'; $('end').style.display = 'none';
+  $('edit').style.display = 'none'; $('edit').classList.remove('in'); $('pill').style.display = 'block'; $('end').style.display = 'none';
   requestAnimationFrame(() => requestAnimationFrame(() => $('pill').classList.add('in')));
   status(); light(0);
   let n = 3; counting = true; $('count').style.display = 'flex'; $('count').textContent = n; $('stage').style.opacity = 0;
@@ -286,7 +293,7 @@ function show(list, m, notch){
     else { clearInterval(c); counting = false; $('count').style.display = 'none'; $('stage').style.opacity = 1; last = performance.now(); post({go: true}) }
   }, 850);
 }
-function back(){ $('pill').style.display = 'none'; $('edit').style.display = 'flex'; $('script').focus() }
+function back(){ $('pill').style.display = 'none'; $('edit').style.display = 'flex'; requestAnimationFrame(() => requestAnimationFrame(() => $('edit').classList.add('in'))); $('script').focus() }
 function status(text){
   const how = mode === 'voice' ? '<b>Following your voice</b>' : '<b>Scrolling</b> · ' + speed + ' · [ ] slower, faster';
   $('state').innerHTML = paused ? '<b>Paused</b> · Space to carry on' : (text || how);
@@ -368,7 +375,7 @@ function resize(s){ setSize(s); post({prefs: {size}, height: wantHeight()}) }
 document.addEventListener('keydown', key);
 ]]
 
-local function page(script, mode, size, speed)
+local function page(script, mode, size, speed, notch)
   local esc = (script or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
   return "<!doctype html><meta charset='utf-8'><style>" .. CSS .. [[</style>
 <div id="edit">
@@ -398,8 +405,9 @@ local function page(script, mode, size, speed)
     <path class="spark s2" d="M5 28 l1 2.6 2.6 1 -2.6 1 -1 2.6 -1 -2.6 -2.6 -1 2.6 -1 Z"/>
   </svg><span>That's a wrap</span></div>
 </div>
-<script>]] .. JS .. string.format("setMode(%q); setSize(%d); speed = %d; sum(); document.getElementById('script').focus();",
-    mode, size, speed) .. "</script>"
+<script>]] .. JS .. string.format("document.documentElement.style.setProperty('--notch', '%dpx'); setMode(%q); setSize(%d); speed = %d; sum(); "
+    .. "requestAnimationFrame(() => requestAnimationFrame(() => $('edit').classList.add('in'))); document.getElementById('script').focus();",
+    notch or 37, mode, size, speed) .. "</script>"
 end
 
 local function js(code) if win then win:evaluateJavaScript(code) end end
@@ -413,10 +421,12 @@ local function cameraScreen()
 end
 
 local WIDTHS = { 0.42, 0.52, 0.64 }
-local function cardFrame()
-  local f = cameraScreen():frame()
-  local w, h = math.min(1020, math.floor(f.w * 0.62)), math.min(640, math.floor(f.h * 0.68))
-  return { x = f.x + (f.w - w) / 2, y = f.y + 18, w = w, h = h }
+local function cardFrame()                                          -- hangs from the top, around the camera
+  local s = cameraScreen()
+  local f, full = s:frame(), s:fullFrame()
+  local w = math.min(1020, math.floor(full.w * 0.62)) + 44                -- 44: room for the curved shoulders
+  local h = (f.y - full.y) + math.min(600, math.floor(f.h * 0.62)) + 30   -- 30: room for the shadow
+  return { x = full.x + (full.w - w) / 2, y = full.y, w = w, h = h }
 end
 local function pillFrame(h)
   local s = cameraScreen()
@@ -548,7 +558,7 @@ local function onMessage(m)
     stopListening()                                                -- the mic goes off as soon as you reach the end
   elseif m.stop then
     stopListening(); st = nil
-    if win then win:level(hs.drawing.windowLevels.floating); win:frame(cardFrame()); js("back()") end
+    if win then win:frame(cardFrame()); js("back()") end
   elseif m.close then
     P.close()
   elseif m.wider and win and st then
@@ -570,9 +580,9 @@ function P.open()
   uc:setCallback(function(msg) onMessage(msg.body) end)
   win = hs.webview.new(cardFrame(), { developerExtrasEnabled = false }, uc)
   win:windowStyle({ "borderless" }):transparent(true):allowTextEntry(true):shadow(false)
-  win:level(hs.drawing.windowLevels.floating)
+  win:level(hs.drawing.windowLevels.popUpMenu)                       -- above the menu bar, like the panel
   win:html(page(hs.settings.get("earshot.prompterScript") or "", hs.settings.get("earshot.prompterMode") or "voice",
-    hs.settings.get("earshot.prompterSize") or 34, hs.settings.get("earshot.prompterSpeed") or 40), "file://" .. HERE .. "/")
+    hs.settings.get("earshot.prompterSize") or 34, hs.settings.get("earshot.prompterSpeed") or 40, notchHeight()), "file://" .. HERE .. "/")
   win:show(); win:bringToFront(true)
   P.win = win                                                       -- for checking it from the console
 end

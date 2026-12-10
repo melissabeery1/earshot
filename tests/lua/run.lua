@@ -197,6 +197,18 @@ check("a password field gets nothing, and nothing goes to history", function()
   done()
 end)
 
+check("secure typing left on by another app (Chrome) doesn't stop your words", function()
+  local D = dictation()
+  S.secure = true; S.securePid = 94101                                -- Chrome, in the background
+  D.paste("hello there ", { pid = 100, name = "Notes", win = 1 })
+  eq(#S.pasted, 1, "pasted into Notes"); eq(S.pasted[1].text, "hello there ")
+  S.securePid = 100                                                   -- now Notes itself has a password field
+  D.paste("secret ", { pid = 100, name = "Notes", win = 1 })
+  eq(#S.pasted, 1, "nothing pasted into the password field")
+  S.secure, S.securePid = nil, nil
+  done()
+end)
+
 check("your clipboard comes back, images included", function()
   local D = dictation()
   hs.pasteboard.writeAllData({ ["public.png"] = "PNGDATA" })

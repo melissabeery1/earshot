@@ -5,13 +5,14 @@
 ### A teleprompter that follows your voice
 
 - **Control-Option-T,** or **Teleprompter** in the menu. Paste a script and press Start.
-- A black panel drops down from the top of the screen around your camera. The words you're on glow amber, what you've read fades out, and a small light under the camera pulses as you talk.
+- Your script box and the reading panel both hang from the top of the screen around your camera, in black, so they look like part of the screen. The reading panel drops down from there. The words you're on glow amber, what you've read fades out, and a small light under the camera pulses as you talk.
 - It listens on your Mac with the speech engine dictation already runs. Pause and it waits. Skip ahead or go back to redo a line and it finds you. If the microphone or the speech server isn't working, it switches to a steady scroll and says so.
 - When you reach the end, the mic goes off, a martini comes out for a toast, and the panel puts itself away.
 - While it's listening, the call recorder doesn't ask whether you're on a call.
 
 ### Fixes
 
+- **Dictation pastes even when Chrome has left secure typing on.** A password field turns on secure typing for the whole Mac, and Chrome sometimes leaves it on after you move away. Earshot then refused every paste, everywhere. It now only refuses when the app you're in is the one with secure typing on.
 - **Transcripts no longer slow dictation.** Call transcripts run at low priority, so a long one finishes a little later instead of making dictation crawl.
 - **A speech server stuck at startup is restarted.** One that never began listening was missed by the check every 2.5 minutes. It's now restarted once it has had 90 seconds to start.
 
