@@ -640,6 +640,19 @@ function M.leaveOut(folder, out, why, rebuild)
   end, { HERE .. "/meeting_review.py", folder, "--page" }):start()
 end
 
+-- The "Don't grade this one" and "Grade it again" links on All my calls:
+-- hammerspoon://earshot-grade?call=<call folder name>&count=0 (leave it out) or 1 (grade it again).
+-- Only a reviewed call's own folder, by name, is ever touched.
+function M.gradeLink(params)
+  local name = type(params) == "table" and params.call or ""
+  if not name:match("^%d%d%d%d%-%d%d%-%d%d %d%d%d%d") or name:find("/", 1, true) or name:find("..", 1, true) then return false end
+  local folder = MEET .. "/" .. name
+  if not hs.fs.attributes(folder .. "/review.json") then return false end
+  M.leaveOut(folder, params.count ~= "1", "you chose", true)
+  return true
+end
+hs.urlevent.bind("earshot-grade", function(_, params) M.gradeLink(params) end)
+
 function M.start(goal, localOnly, noStop)
   if active then return end
   closePanel()

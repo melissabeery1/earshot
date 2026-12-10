@@ -194,7 +194,7 @@ Claude installs everything and walks you through the few switches only you can f
 
 **Watch yourself get better.** One private page with every reviewed call: the latest grade, trend charts, and a summary of what keeps coming up across calls and what's getting better. A dashed line shows your self-ratings against the review's. A second tab, **The science**, explains every measure and links to the studies behind it.
 
-**Leave a call out of your average.** A webinar or a talk you only watched would drag your grade down, since you never got to listen back. Tick **A webinar I'm watching** when you start recording, or later pick **Leave this call out of my average** under the call in the menu. Its review stays, marked **Not counted**, but your grade, the trend charts, Learnings.md and the summary of what keeps coming up leave it out. **Count this call in my average again** puts it back.
+**Leave a call out of your average.** A webinar or a talk you only watched would drag your grade down, since you never got to listen back. Tick **A webinar I'm watching** when you start recording. For a past call, click **Don't grade this one** beside it on All my calls (the first time, your browser asks to open Hammerspoon), or pick **Leave this call out of my average** under the call in the menu. Its review stays, marked **Not counted**, but your grade, the trend charts, Learnings.md and the summary of what keeps coming up leave it out. **Grade it again** puts it back.
 
 <img src="docs/better.jpg" alt="Watch yourself get better: the grade climbing from a D to a B across seven made-up sample calls" width="100%">
 

@@ -109,6 +109,7 @@ class Derived(unittest.TestCase):
             page = f.read().replace("\u2011", "-")
         self.assertIn("CANARY-WEBINAR-F", page)                   # listed, so you can still open its review
         self.assertIn("Not counted", page)
+        self.assertIn("hammerspoon://earshot-grade?call=2026-11-06%201000%20Zoom&amp;count=1", page)
         self.assertIn("1 left out", page)
         with open(os.path.join(self.sb.meet, "Learnings.md")) as f:
             self.assertNotIn("CANARY-WEBINAR-F", f.read())         # not in the trend or the playbook

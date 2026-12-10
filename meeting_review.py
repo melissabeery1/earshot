@@ -606,7 +606,7 @@ def page(folder, r):
     gc = r.get("goal_check")
     stated = (meta.get("goal") or "").strip()
     out = left_out(folder)
-    out_line = (f'<p class="gwhy outline">{t("Left out of your average and trends. You can count it again from the Earshot menu, under this call.")}</p>'
+    out_line = (f'<p class="gwhy outline">{t("Left out of your average and trends. To grade it again, click Grade it again beside it on All my calls.")}</p>'
                 if out else "")
     goalrow = ""
     if gc or ctype:
