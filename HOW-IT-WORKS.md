@@ -52,7 +52,7 @@ What each part does, what you can tune, and how to test it all without a live ca
 | `meeting_review.py` | Asks Claude for the review as structured JSON, then builds the review page with timed clips |
 | `meeting_followups.py` | Asks Claude for your own follow-ups from a call, checks each one's words against the transcript, and adds the ones you pick to Apple Reminders, looking first for any it already added |
 | `meeting_ideas.py` | Get ideas: an opener, things to touch on, questions and the habit to watch, for the prep panel and the card |
-| `meeting_history.py` | Builds the All my calls page and asks Claude what keeps coming up across calls |
+| `meeting_history.py` | Builds the All my calls page and asks Claude what keeps coming up across calls. A call with `leave-out.json` in its folder (a webinar, or left out from the menu) is listed but kept out of the grade, the charts and the summary |
 | `save-review-token.sh` | Gives the review its own long-lived Claude sign-in |
 | `install.sh` | Sets everything up, and skips what's already done |
 | `SETUP.md`, `CLAUDE.md` | The steps Claude follows when you ask it to set Earshot up |

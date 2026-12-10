@@ -96,6 +96,39 @@ class Derived(unittest.TestCase):
         self.ideas({"title": "Anything", "people": []})
         self.assert_never_sent("CANARY-OLD-PATTERNS")
 
+    def test_a_left_out_call_stays_listed_but_out_of_the_average(self):
+        # A webinar you only watched: still on the page with its review, but not the grade, the trend or Claude's patterns.
+        folder = self.sb.call("2026-11-06 1000 Zoom", local_only=False, canary="CANARY-WEBINAR-F", review=True,
+                              title="A talk I watched")
+        with open(os.path.join(folder, "leave-out.json"), "w") as f:
+            json.dump({"why": "webinar"}, f)
+        r = self.sb.run("meeting_history.py", "--patterns")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assert_never_sent("CANARY-WEBINAR-F")
+        with open(os.path.join(self.sb.meet, "calls.html")) as f:
+            page = f.read().replace("\u2011", "-")
+        self.assertIn("CANARY-WEBINAR-F", page)                   # listed, so you can still open its review
+        self.assertIn("Not counted", page)
+        self.assertIn("1 left out", page)
+        with open(os.path.join(self.sb.meet, "Learnings.md")) as f:
+            self.assertNotIn("CANARY-WEBINAR-F", f.read())         # not in the trend or the playbook
+        with open(os.path.join(folder, "learnings.md")) as f:
+            self.assertIn("left out of your average", f.read())
+        # A summary of your calls written while the webinar still counted isn't shown once it's left out.
+        with open(os.path.join(self.sb.meet, "patterns.json"), "w") as f:
+            json.dump({"key": "x", "calls": ["2026-11-01 1000 Zoom", "2026-11-06 1000 Zoom"],
+                       "patterns": {"headline": "CANARY-STALE", "keeps_coming_up": [], "getting_better": [],
+                                    "focus_next": "CANARY-STALE"}}, f)
+        self.sb.run("meeting_history.py", "--no-patterns")
+        for name in ("calls.html", "Learnings.md"):
+            with open(os.path.join(self.sb.meet, name)) as f:
+                self.assertNotIn("CANARY-STALE", f.read())
+        # counted again: back in the average
+        os.remove(os.path.join(folder, "leave-out.json"))
+        self.sb.run("meeting_history.py", "--no-patterns")
+        with open(os.path.join(self.sb.meet, "Learnings.md")) as f:
+            self.assertIn("CANARY-WEBINAR-F", f.read())
+
 
 if __name__ == "__main__":
     unittest.main()

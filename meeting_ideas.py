@@ -21,7 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from meeting_review import CLAUDE, CLAUDE_LEAN, NO_CLAUDE, UNTRUSTED, NoToken, claude_env, lean_dir, names_only, wrap   # noqa: E402
-from meeting_history import MEET, calls, shared   # noqa: E402
+from meeting_history import MEET, calls, kept_patterns, shared   # noqa: E402
 from earshot_privacy import cloud_choice, may_reuse   # noqa: E402
 
 SCHEMA = {"type": "object", "properties": {
@@ -83,7 +83,8 @@ def learnings_text():
         return "(no reviewed calls yet)"
     try:
         p = json.load(open(os.path.join(MEET, "patterns.json")))
-        pats = p["patterns"] if p.get("calls") and all(may_reuse(os.path.join(MEET, n)) for n in p["calls"]) else None
+        pats = (kept_patterns(p, items) if p.get("calls") and all(may_reuse(os.path.join(MEET, n)) for n in p["calls"])
+                else None)                                   # and none of them since left out of your average
     except (OSError, ValueError, KeyError, AttributeError, TypeError):
         pats = None
     return meeting_learnings.overall_md(items, pats).split("## Playbook: lines to try")[0][:9000]

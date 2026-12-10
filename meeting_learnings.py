@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from meeting_history import calls, MEET   # noqa: E402
+from meeting_history import calls, kept_patterns, MEET   # noqa: E402
 
 OVERALL = os.path.join(MEET, "Learnings.md")
 
@@ -32,7 +32,8 @@ def q(s):
 def call_md(c):
     r, k = c["r"], c["c"]
     when = c["when"].strftime("%a %-d %b %Y, %-I:%M %p")
-    out = [f"# {c['title']}", "", f"{when} · {r.get('call_type', 'Call')} · grade {c['letter']}", ""]
+    out = [f"# {c['title']}", "", f"{when} · {r.get('call_type', 'Call')} · grade {c['letter']}"
+           + (" (left out of your average)" if c.get("out") else ""), ""]
     g = c["goal"]
     if g.get("goal"):
         out += [f"**Goal:** {q(g['goal'])}  ", f"**Result:** {g.get('result', '')}. {q(g.get('why'))}", ""]
@@ -166,16 +167,17 @@ def overall_md(items, pats):
 
 
 def main():
-    items = calls()
-    if not items:
-        return
-    for c in items:
+    every = calls(everything=True)
+    items = [c for c in every if not c["out"]]          # left-out calls keep their own learnings.md, nothing more
+    for c in every:
         with open(os.path.join(MEET, c["name"], "learnings.md"), "w") as f:
             f.write(call_md(c))
     try:
-        pats = json.load(open(os.path.join(MEET, "patterns.json")))["patterns"]
+        pats = kept_patterns(json.load(open(os.path.join(MEET, "patterns.json"))), items)
     except (OSError, ValueError, KeyError):
         pats = None
+    if not items:
+        return
     with open(OVERALL, "w") as f:
         f.write(overall_md(items, pats))
     print(OVERALL)

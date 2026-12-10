@@ -492,6 +492,15 @@ def selfcheck(folder):
         return {}
 
 
+LEAVE_OUT = "leave-out.json"
+
+
+def left_out(folder):
+    """True when this call is left out of your average and trends (leave-out.json in its folder): a webinar you
+    only watched, ticked in the Record panel or chosen afterwards from the menu. Its review is still kept."""
+    return os.path.exists(os.path.join(folder, LEAVE_OUT))
+
+
 def benchmarks(folder, call_type=None):
     """The pass/fail lines from coach.md, as small cards. On a call where your job was to answer, talk share and
     monologue length don't apply (the research behind them is about leading a conversation): None, not False."""
@@ -596,6 +605,9 @@ def page(folder, r):
     met_count = sum(1 for ok, _, _ in benchmarks(folder, ctype) if ok) + (1 if ratio >= 1 else 0)
     gc = r.get("goal_check")
     stated = (meta.get("goal") or "").strip()
+    out = left_out(folder)
+    out_line = (f'<p class="gwhy outline">{t("Left out of your average and trends. You can count it again from the Earshot menu, under this call.")}</p>'
+                if out else "")
     goalrow = ""
     if gc or ctype:
         res = (gc or {}).get("result", "")
@@ -684,6 +696,8 @@ nav.sticky .all {{ color: var(--red); flex: none; }}
     repeating-radial-gradient(circle, var(--red) 0 2px, transparent 2px 11px, var(--blue) 11px 13px, transparent 13px 22px); }}
 .grade .letter {{ font: 400 86px/.9 var(--display); }}
 .grade .gl {{ display: none; }}
+.grade.out {{ opacity: .4; }}
+.gwhy.outline {{ margin-top: 6px; color: var(--blue); font-weight: 600; }}
 .vtext {{ display: flex; flex-direction: column; }}
 .gwhy {{ margin: 12px 0 0; color: var(--soft); font-size: 15.5px; }}
 .talk {{ margin-top: 26px; }}
@@ -796,9 +810,9 @@ body.playing {{ padding-bottom: 72px; }}
 <header id="top">
   <div class="top"><p class="when">{t("Call review · " + when)}</p><p class="when">{e(length)} · <a class="dl" href="learnings.md" download>Download learnings (.md)</a></p></div>
   <div class="verdict">
-    <div class="grade"><div class="letter">{e(letter)}</div><div class="gl">Overall</div></div>
+    <div class="grade{' out' if out else ''}"><div class="letter">{e(letter)}</div><div class="gl">Overall</div></div>
     <div class="vtext"><h1>{t(r["verdict"])}</h1>
-      <p class="gwhy">{t(f"{avg:.1f} of 7 on the Active-Empathic Listening Scale (Bodie 2011), the average of the three scores below. {met_count} of {met_total} research benchmarks met.")}</p></div>
+      <p class="gwhy">{t(f"{avg:.1f} of 7 on the Active-Empathic Listening Scale (Bodie 2011), the average of the three scores below. {met_count} of {met_total} research benchmarks met.")}</p>{out_line}</div>
   </div>{goalrow}{selfline}{talkbar}
   <div class="one">
     <div class="label">The one thing</div>
