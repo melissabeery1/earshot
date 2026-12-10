@@ -7,7 +7,7 @@ cd "$(dirname "$0")" || exit 1
 LUA=$(command -v lua || echo /opt/homebrew/bin/lua)
 status=0
 echo "Python checks"
-out=$(python3 -W ignore -m unittest test_privacy test_derived test_isolation test_followups test_quotes test_files 2>&1) || status=1
+out=$(python3 -W ignore -m unittest test_privacy test_derived test_isolation test_followups test_quotes test_files test_science 2>&1) || status=1
 if [ $status -ne 0 ]; then echo "$out" | grep -E "^(FAIL|ERROR):"; fi
 echo "$out" | tail -n 3
 echo

@@ -173,7 +173,7 @@ def chart(items, value, lo, hi, fmt, band=None, line=None, label=None, better="u
 # ------------------------------------------------------------------ the science tab
 # What each measure is, where it comes from, how this tool measures it, and how strong the evidence is.
 MEASURES = [
-    {"name": "Overall grade: the Active-Empathic Listening Scale", "kind": "Validated rating scale", "used": "Grade, review",
+    {"id": "sci-aels", "name": "Overall grade: the Active-Empathic Listening Scale", "kind": "Validated rating scale", "used": "Grade, review",
      "what": "Three parts of listening: sensing (picking up what someone said and meant), processing (remembering "
              "and connecting it) and responding (showing them you understood).",
      "found": "Bodie built and validated the scale across several studies, as a self-report and as a rating by the "
@@ -183,7 +183,7 @@ MEASURES = [
      "bar": "No pass mark in the research; higher is better. The letter bands are this tool's.",
      "links": [("Bodie 2011, Communication Quarterly", "https://doi.org/10.1080/01463373.2011.583495"),
                ("Drollinger, Comer & Warrington 2006, the original sales version", "https://doi.org/10.1002/mar.20105")]},
-    {"name": "Follow-up questions", "kind": "Peer-reviewed study", "used": "Scorecard, review",
+    {"id": "sci-follow", "name": "Follow-up questions", "kind": "Peer-reviewed study", "used": "Scorecard, review",
      "what": "Questions that build on what the other person just said, rather than changing the subject.",
      "found": "Across live chats and speed dates, people who asked more questions, especially follow-ups, were liked "
               "more by the person they were talking to. Outside observers didn't show the same effect, and a later "
@@ -194,7 +194,7 @@ MEASURES = [
      "links": [("Huang, Yeomans, Brooks, Minson & Gino 2017, JPSP", "https://doi.org/10.1037/pspi0000097"),
                ("Open copy at Harvard", "https://dash.harvard.edu/handle/1/35647952"),
                ("Plain-English summary, APS", "https://psychologicalscience.org/news/minds-business/asking-questions-increases-likability.html")]},
-    {"name": "Reflections for every question", "kind": "Clinical coding manual", "used": "Review",
+    {"id": "sci-reflect", "name": "Reflections for every question", "kind": "Clinical coding manual", "used": "Review",
      "what": "A reflection gives back what the other person said or meant, in your words, before you add your own.",
      "found": "MITI is the coding system used to train and check counsellors in motivational interviewing. It counts "
               "reflections against questions: talk that reflects people back keeps them talking and feeling heard.",
@@ -203,7 +203,7 @@ MEASURES = [
      "bar": "1 reflection per question is beginning proficiency, 2 is competent (thresholds from MITI versions used in trials).",
      "links": [("MITI 4.2 coding manual (CASAA, University of New Mexico)", "https://casaa.unm.edu/assets/docs/miti4_2.pdf"),
                ("Thresholds used in a primary-care trial, BMC", "https://bmcfampract.biomedcentral.com/articles/10.1186/s12875-018-0742-5/tables/4")]},
-    {"name": "Talk share", "kind": "Industry data", "used": "Scorecard, header bar, trends",
+    {"id": "sci-talk", "name": "Talk share", "kind": "Industry data", "used": "Scorecard, header bar, trends",
      "what": "How much of the talking was you, against how much you listened.",
      "found": "Gong analysed hundreds of thousands of recorded sales calls. Its early research put winning calls at "
               "about 43% seller talk; its 2025 refresh found winning calls nearer 57%, and lost calls higher still.",
@@ -211,13 +211,13 @@ MEASURES = [
             "this Mac knows exactly who is talking at every moment.",
      "bar": "Between 43% and 57%. Industry data from sales calls, not peer reviewed; a friendly catch-up is different.",
      "links": [("Gong: the talk-to-listen ratio", "https://www.gong.io/blog/talk-to-listen-conversion-ratio")]},
-    {"name": "Longest monologue", "kind": "Industry data", "used": "Scorecard, trends",
+    {"id": "sci-mono", "name": "Longest monologue", "kind": "Industry data", "used": "Scorecard, trends",
      "what": "Your longest stretch of talking without the other person taking the floor (their yeahs don't count).",
      "found": "In Gong's call data, long seller monologues go with lost deals; it advises keeping them under two and a half minutes.",
      "how": "From the sound of each track: your talk joined across their short yeahs, ending when they actually speak.",
      "bar": "Under 2.5 minutes. Industry data, not peer reviewed.",
      "links": [("Gong help: call stats and monologues", "https://help.gong.io/docs/understand-your-team-s-call-stats")]},
-    {"name": "Pause before you answer", "kind": "Peer-reviewed study", "used": "Scorecard (context, no pass or fail)",
+    {"id": "sci-pause", "name": "Pause before you answer", "kind": "Peer-reviewed study", "used": "Scorecard (context, no pass or fail)",
      "what": "The gap between them finishing and you starting.",
      "found": "Across ten languages, people take turns with a gap of about 0.2 seconds on average, with only small "
               "differences between cultures.",
@@ -225,7 +225,7 @@ MEASURES = [
      "bar": "No pass or fail. Around 0.2 seconds is the human norm; starting before they finish shows up as overlap.",
      "links": [("Stivers et al. 2009, PNAS", "https://doi.org/10.1073/pnas.0903616106"),
                ("Summary, Scientific American", "https://www.scientificamerican.com/article/universal-social-rules-underlie-languages/")]},
-    {"name": "Talking over vs talking together", "kind": "Linguistics research", "used": "Scorecard (context)",
+    {"id": "sci-overlap", "name": "Talking over vs talking together", "kind": "Linguistics research", "used": "Scorecard (context)",
      "what": "Not every overlap is an interruption. Talking along with someone to show enthusiasm is cooperative; it "
              "only takes the floor when they stop.",
      "found": "Tannen named this cooperative overlap in her study of friends talking over dinner. Whether an overlap "
@@ -235,6 +235,28 @@ MEASURES = [
      "bar": "No pass or fail. The scorecard lists the times you took the floor.",
      "links": [("Tannen 1984, Conversational Style (Oxford University Press)", "https://global.oup.com/academic/product/conversational-style-9780195221817"),
                ("Li 2001, cooperative and intrusive interruptions", "https://www.interruptions.net/literature/Li-JLSP01.pdf")]},
+]
+
+# Not measures: the ideas behind some Where to grow cards on a review. Each card there links here.
+COACHING = [
+    {"id": "sci-news", "name": "Responding to good news", "kind": "Peer-reviewed study", "used": "Where to grow",
+     "what": "How you meet someone's good news: engaged and asking for more, or flat, or turning it to yourself.",
+     "found": "Across four studies, people whose partners met their good news with active, enthusiastic interest felt "
+              "closer and more satisfied. Passive or self-focused replies didn't help, and dismissive ones hurt.",
+     "how": "When someone shares a win and the reply moves on or turns to you, the review flags it and gives words to stay on their news.",
+     "links": [("Gable, Reis, Impett & Asher 2004, JPSP", "https://doi.org/10.1037/0022-3514.87.2.228")]},
+    {"id": "sci-advice", "name": "Understanding before advice", "kind": "Clinical method", "used": "Where to grow",
+     "what": "The urge to fix, reassure or advise before you've understood what the person is dealing with.",
+     "found": "Motivational interviewing calls this the righting reflex. Its training, studied in hundreds of trials, "
+              "teaches people to reflect and ask first, because advice too early tends to meet resistance.",
+     "how": "When advice or comfort comes before a reflection or a question, the review flags it and writes the reflection you could have said.",
+     "links": [("Miller & Rollnick, Motivational Interviewing, 4th edition (Guilford)", "https://www.guilford.com/books/Motivational-Interviewing/Miller-Rollnick/9781462552795")]},
+    {"id": "sci-wait", "name": "Waiting for the answer", "kind": "Classroom research", "used": "Where to grow",
+     "what": "Leaving room after you ask a question, instead of answering it yourself or moving on.",
+     "found": "Rowe found that when teachers waited three seconds or more after a question, students gave longer, "
+              "fuller and more confident answers. The research is from classrooms, not business calls.",
+     "how": "When you ask and then fill the silence yourself, the review flags it. The scorecard's pause timing shows how fast the floor changes hands.",
+     "links": [("Rowe 1986, Journal of Teacher Education", "https://doi.org/10.1177/002248718603700110")]},
 ]
 
 CONSIDERED = [
@@ -256,18 +278,20 @@ def science_html():
     steps = "".join(f'''
       <div class="card step"><div class="num">{i + 1}</div><h3>{t(n)}</h3><p>{t(d)}</p>
         <p class="where">{e(w)}</p></div>''' for i, (n, d, w) in enumerate(PIPELINE))
-    cards = []
-    for k, m in enumerate(MEASURES):
+    def card(k, m):
         links = "".join(f'<a href="{html.escape(u)}" target="_blank" rel="noopener">{e(n)} &#8599;</a>' for n, u in m["links"])
-        cards.append(f'''
-      <div class="card measure{' wide' if k == 0 else ''}"><div class="tags"><span class="tag ev">{e(m["kind"])}</span><span class="tag use">{e(m["used"])}</span></div>
+        bar = f'<p class="lab bar2"><span>The bar</span>{t(m["bar"])}</p>' if m.get("bar") else ""
+        return f'''
+      <div class="card measure{' wide' if k == 0 else ''}" id="{m["id"]}"><div class="tags"><span class="tag ev">{e(m["kind"])}</span><span class="tag use">{e(m["used"])}</span></div>
         <h3>{t(m["name"])}</h3>
         <div class="cols"><div class="col">
         <p class="lab"><span>What it is</span>{t(m["what"])}</p>
         <p class="lab"><span>What the research found</span>{t(m["found"])}</p></div><div class="col">
         <p class="lab"><span>How this tool measures it</span>{t(m["how"])}</p>
-        <p class="lab bar2"><span>The bar</span>{t(m["bar"])}</p></div></div>
-        <div class="links">{links}</div></div>''')
+        {bar}</div></div>
+        <div class="links">{links}</div></div>'''
+    cards = [card(k, m) for k, m in enumerate(MEASURES)]
+    coaching = [card(-1, m) for m in COACHING]
     considered = "".join(f'<li><a href="{html.escape(u)}" target="_blank" rel="noopener">{e(n)} &#8599;</a> {e(why)}</li>'
                          for n, u, why in CONSIDERED)
     return f'''
@@ -275,6 +299,8 @@ def science_html():
   <div class="grid pipe">{steps}</div>
   <div class="head"><h2>{t("The measures, and the research behind them")}</h2><p class="sub">{t("Each card says how strong the evidence is. Industry data is useful, but it isn't peer reviewed.")}</p></div>
   <div class="grid measures">{"".join(cards)}</div>
+  <div class="head"><h2>{t("More research behind Where to grow")}</h2><p class="sub">{t("Every Where to grow card on a review names its research. Most use the measures above. These three are the others.")}</p></div>
+  <div class="grid measures">{"".join(coaching)}</div>
   <div class="head"><h2>{t("Looked at, not used")}</h2><p class="sub">{t("Checked during the research and left out, with the reason.")}</p></div>
   <ul class="considered">{considered}</ul>'''
 
@@ -422,7 +448,7 @@ svg .target {{ stroke: var(--blue); stroke-width: 2; stroke-dasharray: 6 5; }}
 .measure.wide .cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }}
 .measure.wide .tags {{ justify-content: space-between; }}
 @media (max-width: 1100px) {{ .measures {{ grid-template-columns: repeat(2, 1fr); }} }}
-.card.measure {{ border-top-color: var(--red); }}
+.card.measure {{ border-top-color: var(--red); scroll-margin-top: 90px; }}
 .tags {{ display: flex; gap: 8px; flex-wrap: wrap; }}
 .tag.ev {{ color: var(--blue); background: var(--bluebg); }}
 .tag.use {{ color: var(--soft); background: transparent; border: 1px solid var(--line); }}
@@ -501,11 +527,15 @@ footer p {{ margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }}
 <script>
 (function () {{
   function show() {{
-    var want = location.hash === "#science" ? "science" : "calls";
+    var want = location.hash.indexOf("#sci") === 0 ? "science" : "calls";
     document.querySelectorAll(".tab").forEach(function (m) {{ m.hidden = m.id !== "tab-" + want; }});
     document.querySelectorAll(".tabs a").forEach(function (a) {{ a.classList.toggle("on", a.dataset.tab === want); }});
   }}
-  window.addEventListener("hashchange", function () {{ show(); window.scrollTo(0, 0); }}); show();
+  function jump() {{                       // a link from a review lands on that study's card
+    var el = location.hash.length > 4 && location.hash !== "#science" && document.getElementById(location.hash.slice(1));
+    if (el) el.scrollIntoView({{block: "start"}}); else window.scrollTo(0, 0);
+  }}
+  window.addEventListener("hashchange", function () {{ show(); jump(); }}); show(); jump();
   // Earshot rebuilds this page when a call is left out or counted again; reload once it has.
   document.querySelectorAll(".row .gt").forEach(function (a) {{
     a.addEventListener("click", function () {{
