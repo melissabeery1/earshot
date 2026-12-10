@@ -597,7 +597,8 @@ if M.menu then
     { title = string.format("This week: %s words%s", words, wpm > 0 and (" · about " .. wpm .. " a minute") or ""), disabled = true },
     { title = "-" },
     { title = "Search what I've dictated  (Control-Option-H)", fn = history },
-    { title = "Teleprompter  (Control-Option-T)", disabled = not M.prompter,
+    { title = (M.prompter and M.prompter.win) and "Turn off the teleprompter  (Control-Option-T)" or "Teleprompter  (Control-Option-T)",
+      disabled = not M.prompter,
       fn = function() if M.prompter then M.prompter.open() end end },
     { title = historyPaused() and "Resume dictation history" or "Pause dictation history", fn = function()
       hs.settings.set("earshot.historyPaused", not historyPaused())
