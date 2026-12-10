@@ -358,6 +358,22 @@ check("reaching the end of the script turns the teleprompter's mic off at once",
   done()
 end)
 
+check("an answer that never comes doesn't freeze the teleprompter, and a late one is ignored", function()
+  local P = dictation().prompter
+  S.now = 1000
+  P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
+  write(P.LIVE, string.rep("\0", 32000 * 2))
+  P.listenNow(); eq(#S.posts, 1, "first check sent")
+  S.now = 1003; P.listenNow(); eq(#S.posts, 1, "still waiting at 3 s")
+  S.now = 1006; P.listenNow(); eq(#S.posts, 2, "gave up at 5 s and sent the next")
+  S.posts[1].fn(200, " Hi, I'm Melissa. For twenty years I produced animation")
+  eq(P.where(), 1, "the late answer is ignored")
+  S.posts[2].fn(200, " Hi, I'm Melissa. For twenty years")
+  eq(P.where(), 7, "the new answer moves you on")
+  P.message({ close = true }); S.now = nil
+  done()
+end)
+
 check("if the speech server fails three times, the teleprompter stops listening and scrolls instead", function()
   local P = dictation().prompter
   P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
