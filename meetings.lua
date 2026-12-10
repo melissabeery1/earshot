@@ -219,7 +219,7 @@ local function ask(onRecord, asked, webinar)
     <input id="g" placeholder="e.g. get Sam's take on our pricing" maxlength="160" value="]] .. preGoal .. [["
       onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[}">]] .. (cloud and ([[
     <label class="keep"><input type="checkbox" id="k"> Keep this call on my Mac. <span>Nothing goes to Claude, so no ]] .. cloud .. [[.</span></label>]]) or "") .. [[
-    <label class="keep"><input type="checkbox" id="w"]] .. (webinar and " checked" or "") .. [[> Webinar or long break. <span>Don't stop on its own.</span></label>
+    <label class="keep"><input type="checkbox" id="w"]] .. (webinar and " checked" or "") .. [[> A webinar I'm watching. <span>Left out of my average, and won't stop on its own.</span></label>
     <p class="hint" style="margin-top:16px">Records your microphone and everything your Mac plays, not just the call. Let the others know you're recording.</p>
     <div class="row"><button class="go" onclick="]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[">Record</button>
       <button class="no" onclick="]] .. send("{go:false}") .. [[">]] .. (asked and "Not now" or "Cancel") .. [[</button></div>]],
@@ -622,6 +622,24 @@ end
 
 local finish, quietPanel, makeTranscript
 
+-- Leave a call out of your average and trends, or count it again (leave-out.json in its folder). Its review stays.
+-- rebuild: remake its review page, then All my calls and Learnings.md (and what keeps coming up, if that set changed).
+function M.leaveOut(folder, out, why, rebuild)
+  if out then
+    local f = io.open(folder .. "/leave-out.json", "w")
+    if f then f:write(hs.json.encode({ why = why or "you chose", at = os.time() })); f:close() end
+  else
+    os.remove(folder .. "/leave-out.json")
+  end
+  if not rebuild then return end
+  hs.alert.show(out and "Left out of your average. Updating All my calls…" or "Counted in your average again. Updating All my calls…", 3)
+  hs.task.new(PYTHON, function()
+    hs.task.new(PYTHON, function()
+      hs.alert.show("All my calls is up to date.", 3)
+    end, { HERE .. "/meeting_history.py" }):start()
+  end, { HERE .. "/meeting_review.py", folder, "--page" }):start()
+end
+
 function M.start(goal, localOnly, noStop)
   if active then return end
   closePanel()
@@ -644,6 +662,8 @@ function M.start(goal, localOnly, noStop)
     event = ev and ev.title or "", people = ev and ev.people or {},
     local_only = localOnly == true or cloudChoice() ~= "on" })); meta:close() end   -- coaching off: kept on the Mac
   active = { folder = folder, started = os.time(), lastSound = os.time(), noStop = noStop == true }
+  -- a webinar you only watch still gets its review, but stays out of your average (meeting_review.left_out)
+  if noStop == true then M.leaveOut(folder, true, "webinar") end
   local function exited() finish() end
   -- meetcap records both tracks on one clock.
   -- meetcap's exit code says why it ended (see the Exit list in meetcap.swift): 0 a normal stop, 10 permission
@@ -978,6 +998,10 @@ local function recent()
       -- rate a past call, or give it a goal afterwards (the review is redone with the goal).
       { title = (hs.fs.attributes(folder .. "/selfcheck.json") and "Rate my listening again" or "Rate my listening"),
         fn = function() selfCheck(folder) end },
+      hs.fs.attributes(folder .. "/review.json") and (hs.fs.attributes(folder .. "/leave-out.json")
+        and { title = "Count this call in my average again", fn = function() M.leaveOut(folder, false, nil, true) end }
+        or { title = "Leave this call out of my average (a webinar or talk)", fn = function() M.leaveOut(folder, true, "you chose", true) end })
+        or { title = "-" },
       { title = "Add or change this call's goal", fn = function() M.goalFor(folder) end },
       { title = "Coach me with Claude (copies a message to paste)", fn = function()
           hs.pasteboard.setContents('Coach me on my call in "' .. folder .. '/transcript.md". I am Me. Read the transcript, '
@@ -1053,7 +1077,8 @@ function M.reviewReady(folder)
     else
       open(folder .. "/review.html")
     end
-  end, { title = "Call review ready" .. (letter ~= "" and (" · " .. letter) or ""),
+  end, { title = "Call review ready" .. (letter ~= "" and (" · " .. letter) or "")
+           .. (hs.fs.attributes(folder .. "/leave-out.json") and " (not in your average)" or ""),
          subTitle = r.call_title or "", informativeText = r.verdict or "Click to open it.",
          hasActionButton = true, actionButtonTitle = "All calls", soundName = hs.notify.defaultNotificationSound,
          withdrawAfter = 0 })

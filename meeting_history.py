@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 from earshot_privacy import may_reuse, on, cloud_choice, settings   # noqa: E402
 SETTINGS = settings()
 MEET = os.path.expanduser(SETTINGS.get("meetings_folder") or "~/Earshot Meetings")
-from meeting_review import grade, t, e, clock_s, CLAUDE, selfcheck, pitches, claude_env, CLAUDE_LEAN, lean_dir, font_css, UNTRUSTED, wrap   # noqa: E402
+from meeting_review import grade, left_out, t, e, clock_s, CLAUDE, selfcheck, pitches, claude_env, CLAUDE_LEAN, lean_dir, font_css, UNTRUSTED, wrap   # noqa: E402
 
 PATTERN_SCHEMA = {"type": "object", "properties": {
     "headline": {"type": "string", "description": "one plain sentence to the user on how their listening is trending, under 18 words"},
@@ -36,12 +36,17 @@ PATTERN_SCHEMA = {"type": "object", "properties": {
     "required": ["headline", "keeps_coming_up", "getting_better", "focus_next"]}
 
 
-def calls():
+def calls(everything=False):
+    """Every reviewed call, oldest first. Calls left out of your average (a webinar you only watched: left_out)
+    come back only with everything=True, for the list on the page and each call's own learnings.md."""
     out = []
     for name in sorted(os.listdir(MEET)):
         folder = os.path.join(MEET, name)
         rj, cj = os.path.join(folder, "review.json"), os.path.join(folder, "coach.json")
         if not (re.match(r"^\d{4}-\d\d-\d\d \d{4}", name) and os.path.exists(rj)):
+            continue
+        out_ = left_out(folder)
+        if out_ and not everything:
             continue
         r = json.load(open(rj))
         c = json.load(open(cj)) if os.path.exists(cj) else {}
@@ -59,7 +64,7 @@ def calls():
                     "longest": c.get("longest_secs", 0) / 60,
                     "rq": ref.get("count", 0) / max(1, ref.get("questions", 1)),
                     "minutes": c.get("length_min", 0), "type": r.get("call_type"),
-                    "self": sum(mine) / len(mine) if mine else None, "answers": pitches(folder), "goal": (r.get("goal_check") or {})})
+                    "self": sum(mine) / len(mine) if mine else None, "answers": pitches(folder), "goal": (r.get("goal_check") or {}), "out": out_})
     return out
 
 
@@ -68,6 +73,16 @@ def shared(items):
     start, with coaching on (earshot_privacy.may_reuse). A call kept on the Mac, sent once from the menu, or with
     its choice missing never is."""
     return [i for i in items if may_reuse(os.path.join(MEET, i["name"]))]
+
+
+def kept_patterns(cached, items):
+    """Cached patterns, only while every call they came from still counts: none deleted or since left out of
+    your average. A cache too old to list its calls is shown as before."""
+    if not isinstance(cached, dict) or "patterns" not in cached:
+        return None
+    if "calls" in cached and not set(cached["calls"]) <= {i["name"] for i in items}:
+        return None
+    return cached["patterns"]
 
 
 def patterns(items, force=False):
@@ -84,7 +99,7 @@ def patterns(items, force=False):
     except (OSError, ValueError, AttributeError):
         cached = None
     if len(items) < 2 or cloud_choice() != "on" or not on("call_reviews"):
-        return cached["patterns"] if cached else None      # not allowed to ask: the last ones, shown on this Mac only
+        return kept_patterns(cached, items)              # not allowed to ask: the last ones, shown on this Mac only
     brief = []
     for i in items:
         r = i["r"]
@@ -110,7 +125,7 @@ def patterns(items, force=False):
     except (ValueError, subprocess.SubprocessError, OSError, RuntimeError):
         p = None
     if not p:
-        return cached["patterns"] if cached else None      # shown on this Mac only; reuse is checked by its calls list
+        return kept_patterns(cached, items)              # shown on this Mac only; reuse is checked by its calls list
     with open(path, "w") as f:
         json.dump({"key": key, "calls": [i["name"] for i in items], "patterns": p}, f, indent=1)
     return p
@@ -263,7 +278,8 @@ def science_html():
   <ul class="considered">{considered}</ul>'''
 
 
-def page(items, pats):
+def page(every, pats):
+    items = [c for c in every if not c["out"]]        # what counts: the grade, the trend and the charts
     latest = items[-1] if items else None
     first = items[0] if items else None
     if latest and first and latest is not first:
@@ -301,7 +317,7 @@ def page(items, pats):
   <div class="focus"><span>Practise on your next call</span><p>{t(pats["focus_next"])}</p></div>'''
 
     rows = []
-    for c in reversed(items):
+    for c in reversed(every):
         r = c["r"]
         ans = c["answers"]
         pitchline = (f"Open-question answers: {sum(1 for x in ans if x['seconds'] <= 60)} of {len(ans)} under a minute."
@@ -311,8 +327,8 @@ def page(items, pats):
         bar = (f'<div class="mini"><i style="width:{c["share"] * 100:.0f}%"></i></div>'
                f'<p class="tl">{t(f"Talked {clock_s(c["talk"])} · listened {clock_s(c["listen"])}")}</p>') if c["share"] is not None else ""
         rows.append(f'''
-    <a class="row" href="{html.escape(c["name"])}/review.html">
-      <div class="g">{e(c["letter"])}</div>
+    <a class="row{" out" if c["out"] else ""}" href="{html.escape(c["name"])}/review.html">
+      <div class="g">{e(c["letter"])}{'<span>Not counted</span>' if c["out"] else ""}</div>
       <div class="meta"><p class="date">{t(c["when"].strftime("%a %-d %b, %-I:%M %p") + f" · {c['minutes']:.0f} min" + ((" · " + c["type"]) if c["type"] else ""))}</p>
         <h3>{t(c["title"])}</h3>{bar}</div>
       <div class="v"><p>{t(r["verdict"])}</p>{selfr}<p class="one"><span>The one thing</span>{t(r["one_thing"]["habit"])}</p></div>
@@ -423,6 +439,8 @@ svg .target {{ stroke: var(--blue); stroke-width: 2; stroke-dasharray: 6 5; }}
   text-decoration: none; }}
 .row:hover {{ background: var(--hover); border-color: var(--red); }}
 .row .g {{ font: 400 54px/1 var(--display); color: var(--red); text-align: center; }}
+.row.out .g {{ color: var(--soft); opacity: .55; }}
+.row.out .g span {{ display: block; margin-top: 6px; font-family: inherit; font-size: 10px; font-weight: 600; line-height: 1.2; letter-spacing: .08em; text-transform: uppercase; }}
 .row h3 {{ margin: 2px 0 8px; font-size: 19px; font-weight: 600; }}
 .row p {{ margin: 0; }}
 .meta {{ display: flex; flex-direction: column; }}
@@ -452,7 +470,7 @@ footer p {{ margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }}
 </style></head>
 <body>
 <header>
-  <div class="top"><p>All my calls · private, on this Mac</p><p>{len(items)} reviewed · <a class="dl" href="Learnings.md" download>Download my learnings (.md)</a></p></div>
+  <div class="top"><p>All my calls · private, on this Mac</p><p>{len(items)} graded{f" · {len(every) - len(items)} left out" if len(every) > len(items) else ""} · <a class="dl" href="Learnings.md" download>Download my learnings (.md)</a></p></div>
   <div class="hero">
     <div class="big"><b>{e(latest["letter"] if latest else "–")}</b><span>Latest</span></div>
     <div class="htext"><h1>{t(pats["headline"] if pats else "How you listen, call by call")}</h1>
@@ -486,16 +504,17 @@ footer p {{ margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }}
 
 
 def main(force_patterns=False, want_patterns=True):
-    items = calls()
+    every = calls(everything=True)
+    items = [c for c in every if not c["out"]]
     pats = patterns(items, force_patterns) if want_patterns else None
     if pats is None and want_patterns is False:
         try:
-            pats = json.load(open(os.path.join(MEET, "patterns.json")))["patterns"]
+            pats = kept_patterns(json.load(open(os.path.join(MEET, "patterns.json"))), items)
         except (OSError, ValueError, KeyError):
             pats = None
     path = os.path.join(MEET, "calls.html")
     with open(path, "w") as f:
-        f.write(page(items, pats))
+        f.write(page(every, pats))
     # The same reviews as markdown: each call's learnings.md and Learnings.md in the meetings folder.
     try:
         import meeting_learnings

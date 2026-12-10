@@ -133,7 +133,7 @@ Claude installs everything and walks you through the few switches only you can f
 - When a call app starts using the microphone, a small panel asks "Record this meeting?". Your goal is already in it if you prepped the call, and you can type one if you didn't.
 - It records **two tracks on one clock**: your microphone, and everything the Mac plays, which is how it hears the other people. The transcript says who said what because the two sides never mix.
 - **Everything your Mac plays goes into the recording,** not only the call app: a video in another tab, a notification sound, music. Mute or quit what you don't want on it. The Record panel says so too.
-- It stops when you click. If nobody talks on either side for 10 minutes, a panel counts down two minutes with a **Keep recording** button, so a silent stretch or a break never ends it by surprise. Tick **Webinar or long break** and it only stops when you say so.
+- It stops when you click. If nobody talks on either side for 10 minutes, a panel counts down two minutes with a **Keep recording** button, so a silent stretch or a break never ends it by surprise. Tick **A webinar I'm watching** and it only stops when you say so, and the call stays out of your average.
 - After the call it checks that both sides were really recorded. If one side or both are missing, it tells you, says which permission to check, and skips the listening grade, since half a conversation can't be graded fairly. Asking for a review later from the menu gives the same answer.
 - Every recording gets its own folder, even two calls in the same minute.
 - If Hammerspoon reloads or crashes mid-call, the recording isn't lost. Next time it starts, a notification offers to finish the transcript, and the call shows in Recent meetings as unfinished until you do.
@@ -193,6 +193,8 @@ Claude installs everything and walks you through the few switches only you can f
 ### All my calls
 
 **Watch yourself get better.** One private page with every reviewed call: the latest grade, trend charts, and a summary of what keeps coming up across calls and what's getting better. A dashed line shows your self-ratings against the review's. A second tab, **The science**, explains every measure and links to the studies behind it.
+
+**Leave a call out of your average.** A webinar or a talk you only watched would drag your grade down, since you never got to listen back. Tick **A webinar I'm watching** when you start recording, or later pick **Leave this call out of my average** under the call in the menu. Its review stays, marked **Not counted**, but your grade, the trend charts, Learnings.md and the summary of what keeps coming up leave it out. **Count this call in my average again** puts it back.
 
 <img src="docs/better.jpg" alt="Watch yourself get better: the grade climbing from a D to a B across seven made-up sample calls" width="100%">
 

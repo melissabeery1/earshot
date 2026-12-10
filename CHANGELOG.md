@@ -10,6 +10,11 @@
 - When you reach the end, the mic goes off, a martini comes out for a toast, and the panel puts itself away.
 - While it's listening, the call recorder doesn't ask whether you're on a call.
 
+### Leave a call out of your average
+
+- A webinar you only watched no longer drags your grade down. Tick **A webinar I'm watching** in the Record panel, or pick **Leave this call out of my average** under any call in the menu. The review stays, marked **Not counted**. Your latest grade, the trend charts, Learnings.md and the summary of what keeps coming up all leave it out. **Count this call in my average again** puts it back.
+- Before, the Webinar tick only kept the recording going.
+
 ### Fixes
 
 - **Dictation pastes even when Chrome has left secure typing on.** A password field turns on secure typing for the whole Mac, and Chrome sometimes leaves it on after you move away. Earshot then refused every paste, everywhere. It now only refuses when the app you're in is the one with secure typing on.
