@@ -9,6 +9,7 @@ fixes.txt
 history.txt
 dictation.log
 stats.csv
+rescued/
 
 # Built helpers (everyone builds their own)
 dictrec/dictrec

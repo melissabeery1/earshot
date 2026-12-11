@@ -391,6 +391,135 @@ check("a frozen server is forced off and on, and the kept recording is typed by 
   done()
 end)
 
+-- 11 Dec 2026 review: recovered words go back only where you were, once, and are never lost.
+local function frozen(D, name)                                       -- a clip that got no answer, kept to try by itself
+  local clip = root .. "/tmp/" .. name .. ".wav"
+  write(clip, string.rep("\0", 44) .. "audio")
+  D.targets[clip] = { pid = 100, name = "Notes", win = 1 }
+  S.now = 1000
+  D.transcribe(clip)
+  S.now = 1060
+  S.posts[#S.posts].fn(-1, "")
+end
+local function due(secs)                                             -- fire only the timers set for this many seconds
+  local waiting = S.timers; S.timers = {}
+  for _, t in ipairs(waiting) do if t.secs == secs and not t.stopped then t.fn() end end
+end
+local RETRY_WAV
+
+check("recovered words aren't typed if you've moved app: clipboard, rescued/ and a notification instead", function()
+  local D = dictation(); RETRY_WAV = root .. "/tmp/earshot-retry.wav"
+  frozen(D, "dictation-9-1")
+  S.front = { pid = 200, name = "Messages", win = 7 }
+  due(12)
+  S.posts[#S.posts].fn(200, "my private words")
+  eq(D.held(), "My private words ", "ready for Control-Option-V")
+  S.runTimers(); S.runTimers()
+  eq(#S.pasted, 0, "nothing typed in Messages")
+  eq(hs.pasteboard.getContents(), "My private words ", "on the clipboard")
+  eq(#S.notes, 1, "a notification")
+  assert(run("cat " .. sh(install) .. "/rescued/*.txt"):find("My private words"), "saved in rescued/")
+  S.front = { pid = 100, name = "Notes", win = 1 }; S.now = nil
+  done()
+end)
+
+check("recovered words aren't typed into a different text box, past secure typing, mid-typing, or after 3 minutes", function()
+  for _, case in ipairs({ "box", "secure", "typing", "late" }) do
+    local D = dictation()
+    frozen(D, "dictation-9-2")
+    if case == "box" then S.box = 2 elseif case == "secure" then S.secure = true; S.securePid = 999
+    elseif case == "typing" then S.idle = 0.2 elseif case == "late" then S.now = 1060 + 181 end
+    due(12)
+    S.posts[#S.posts].fn(200, "words for here")
+    S.runTimers(); S.runTimers()
+    eq(#S.pasted, 0, case .. ": nothing typed")
+    eq(hs.pasteboard.getContents(), "Words for here ", case .. ": on the clipboard")
+    S.now = nil
+    done()
+  end
+end)
+
+check("a text box that can't be told counts as unsafe for recovered words", function()
+  local D = dictation()
+  S.box = nil
+  frozen(D, "dictation-9-3")
+  due(12)
+  S.posts[#S.posts].fn(200, "words")
+  S.runTimers(); S.runTimers()
+  eq(#S.pasted, 0, "nothing typed"); eq(hs.pasteboard.getContents(), "Words ", "on the clipboard")
+  S.now = nil
+  done()
+end)
+
+check("recovered words are typed once, even with the menu's try and the automatic try both going", function()
+  local D = dictation()
+  frozen(D, "dictation-9-4")
+  local retry = root .. "/tmp/earshot-retry.wav"
+  D.targets[retry] = { pid = 100, name = "Notes", win = 1 }        -- Try my last dictation again, from the menu
+  D.transcribe(retry)
+  S.posts[#S.posts].fn(200, "said once")
+  S.runTimers(); S.runTimers()
+  local posts = #S.posts
+  due(12)                                                            -- the automatic try comes due afterwards
+  eq(#S.posts, posts, "the automatic try isn't sent: the recording is done with")
+  local typed = 0
+  for _, p in ipairs(S.pasted) do if p.text == "Said once " then typed = typed + 1 end end
+  eq(typed, 1, "typed once")
+  -- the same recovered answer arriving twice is typed once
+  local r = { at = 1060, box = nil }
+  local t = { pid = 100, name = "Notes", win = 1, recovery = r }
+  D.paste("twice? ", t); D.paste("twice? ", t)
+  local n = 0
+  for _, p in ipairs(S.pasted) do if p.text == "twice? " then n = n + 1 end end
+  eq(n <= 1, true, "never typed twice")
+  S.now = nil
+  done()
+end)
+
+check("automatic tries stop after two, the recording is kept and copied to rescued/, and a failed try never deletes it", function()
+  local D = dictation()
+  frozen(D, "dictation-9-5")
+  local retry = root .. "/tmp/earshot-retry.wav"
+  due(12); S.posts[#S.posts].fn(500, "error")                       -- try 1 fails at once
+  eq(exists(retry), true, "a failed try keeps the recording")
+  due(12); S.posts[#S.posts].fn(500, "error")                       -- try 2 fails
+  eq(exists(retry), true, "still kept")
+  local posts = #S.posts
+  due(12); S.runTimers()
+  eq(#S.posts, posts, "no third automatic try")
+  eq(D.recovery(), nil, "recovery given up")
+  assert(run("ls " .. sh(install) .. "/rescued/"):find("%.wav"), "copied to rescued/")
+  eq(exists(retry), true, "and still there for the menu")
+  S.now = nil
+  done()
+end)
+
+check("a new failed dictation doesn't overwrite one still waiting: the older one goes to rescued/", function()
+  local D = dictation()
+  frozen(D, "dictation-9-7")
+  frozen(D, "dictation-9-8")
+  assert(run("ls " .. sh(install) .. "/rescued/"):find("%.wav"), "the first recording was saved")
+  eq(exists(root .. "/tmp/earshot-retry.wav"), true, "the second is kept to try")
+  S.now = nil
+  done()
+end)
+
+check("if you're dictating when a try is due, it waits for you instead of being dropped", function()
+  local D = dictation()
+  frozen(D, "dictation-9-6")
+  local realBusy = D.busy
+  D.busy = function() return true end
+  local posts = #S.posts
+  due(12); eq(#S.posts, posts, "not sent while you're busy")
+  D.busy = realBusy
+  due(5); eq(#S.posts, posts + 1, "sent once you're free")
+  S.posts[#S.posts].fn(200, "waited for you")
+  S.runTimers(); S.runTimers()
+  eq(S.pasted[#S.pasted].text, "Waited for you ", "typed where you were")
+  S.now = nil
+  done()
+end)
+
 check("a timeout keeps the clip too", function()
   local D = dictation()
   local clip = root .. "/tmp/dictation-1-2.wav"
@@ -425,6 +554,20 @@ check("a pasted post's page leftovers are left out, so the end is the last thing
   eq(tokens[#tokens].t, "site!", "ends at the last line read aloud")
   local kept = P.parse("Leave a comment if you agree. Share this with a friend.")
   eq(kept[#kept].t, "friend.", "the same words inside a sentence stay")
+  done()
+end)
+
+check("cleaning a pasted script never cuts the script's own last words", function()
+  local P = dictation().prompter
+  local function last(script) local t = P.parse(script); return t[#t] and t[#t].t end
+  eq(last("Thanks for watching.\n\nLike and subscribe"), "subscribe", "a sign-off")
+  eq(last("If this helped, tell a friend.\nShare"), "Share", "one word on its own line, with no footer")
+  eq(last("Which one would you pick?\nComments"), "Comments", "a word a footer uses, with no footer")
+  eq(last("We read every one.\nReply"), "Reply", "reply")
+  eq(last("And that's the top.\nTop"), "Top", "top")
+  eq(last("Four likes is not a lot.\n4 likes, really?"), "really?", "a footer-like line with more words")
+  eq(last("The end.\n\n\n"), "end.", "blank lines still go")
+  eq(last("My closing line.\n\n12 Likes\n∙\n3 Restacks\nShare"), "line.", "a real footer still goes")
   done()
 end)
 
@@ -514,6 +657,86 @@ check("an answer that never comes doesn't freeze the teleprompter, and a late on
   S.posts[2].fn(200, " Hi, I'm Melissa. For twenty years")
   eq(P.where(), 7, "the new answer moves you on")
   P.message({ close = true }); S.now = nil
+  done()
+end)
+
+-- 11 Dec 2026 review: an answer that was asked before you did something is never used after it.
+local function reading()
+  local D = dictation()
+  local P, ran = D.prompter, {}
+  local scr = { name = function() return "Built-in Retina Display" end,
+                frame = function() return { x = 0, y = 37, w = 1512, h = 945 } end,
+                fullFrame = function() return { x = 0, y = 0, w = 1512, h = 982 } end }
+  hs.screen.allScreens = function() return { scr } end
+  hs.screen.mainScreen = function() return scr end
+  hs.webview.new = function()
+    return setmetatable({ evaluateJavaScript = function(self, code) ran[#ran + 1] = code; return self end },
+      { __index = function() return function(self) return self end end })
+  end
+  P.open()
+  P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
+  write(P.LIVE, string.rep("\0", 32000 * 2))
+  P.message({ go = true, gen = 1 })
+  return D, P, ran
+end
+local function follows(ran) local n = 0; for _, c in ipairs(ran) do if c:find("^follow%(") then n = n + 1 end end; return n end
+
+check("a late teleprompter answer never undoes a jump, a pause, carrying on, or the end", function()
+  local D, P, ran = reading()
+  P.listenNow(); local asked = S.posts[#S.posts]
+  P.message({ jump = 20, gen = 2 })                                  -- you clicked a word further on
+  local at = P.where()
+  asked.fn(200, " Hi, I'm Melissa. For twenty years")
+  eq(P.where(), at, "the jump stands"); eq(follows(ran), 0, "the page isn't told")
+  P.listenNow(); asked = S.posts[#S.posts]
+  P.message({ pause = true, gen = 3 }); P.message({ pause = false, gen = 4 })
+  asked.fn(200, " Hi, I'm Melissa")
+  eq(P.where(), at, "an answer from before the pause is ignored after you carry on")
+  P.listenNow(); asked = S.posts[#S.posts]
+  P.message({ finished = true, gen = 5 })
+  asked.fn(200, " Hi, I'm Melissa")
+  eq(P.where(), at, "an answer after the end is ignored"); eq(follows(ran), 0, "and the page isn't told")
+  P.message({ close = true })
+  done()
+end)
+
+check("a speech server restart forgets the teleprompter's answer without counting it as a failure", function()
+  local D, P, ran = reading()
+  P.listenNow(); local asked = S.posts[#S.posts]
+  D.restartServer("a check")
+  asked.fn(-1, "")                                                   -- the old server is gone
+  P.listenNow(); P.listenNow(); P.listenNow()
+  eq(P.busy(), true, "still listening, not given up")
+  local fresh = S.posts[#S.posts]
+  fresh.fn(200, " Hi, I'm Melissa. For twenty years")
+  eq(P.where(), 7, "the answer from the new server moves you on")
+  assert(ran[#ran]:find(", 1%)$"), "the page is told which run the answer is for: " .. ran[#ran])
+  P.message({ close = true })
+  done()
+end)
+
+check("an answer from one teleprompter run never reaches the next, or a closed one", function()
+  local D, P, ran = reading()
+  P.listenNow(); local asked = S.posts[#S.posts]
+  P.message({ stop = true })                                         -- Script: back to editing
+  P.message({ start = true, script = SCRIPT, mode = "voice", height = 260 })
+  write(P.LIVE, string.rep("\0", 32000 * 2))
+  P.message({ go = true, gen = 2 })
+  asked.fn(200, " Hi, I'm Melissa. For twenty years")
+  eq(P.where(), 1, "the new run starts at the top")
+  P.listenNow(); asked = S.posts[#S.posts]
+  P.message({ close = true })
+  asked.fn(200, " Hi, I'm Melissa")
+  eq(P.where(), nil, "closed stays closed")
+  done()
+end)
+
+check("the teleprompter page ignores a follow from an older run, and every action moves its counter on", function()
+  local page = dictation().prompter.page("Hello there", "voice", 34, 40, 37)
+  assert(page:find("function follow(t, w, sp, lg, g){ if(g !== gen) return;", 1, true), "follow checks the counter")
+  for _, what in ipairs({ "post({jump: i, gen})", "post({pause: paused, gen})", "post({finished: true, gen})", "post({go: true, gen})" }) do
+    assert(page:find(what, 1, true), what)
+  end
   done()
 end)
 

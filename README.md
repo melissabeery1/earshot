@@ -217,7 +217,7 @@ Claude installs everything and walks you through the few switches only you can f
 - **Snippets:** say "my website" on its own and a saved link is typed instead.
 - **Your word list:** names Whisper gets wrong, spelled right from then on. Highlight a wrong word, then choose "Add the highlighted word" from the menu.
 - **History:** every dictation is saved on your Mac, readable only by your account. Control-Option-H searches it and pastes one again. Pause it or clear it from the menu.
-- **A clip that fails isn't lost.** If the speech server can't turn it into words, the recording is kept for an hour. Choose **Try my last dictation again** in the menu.
+- **A clip that fails isn't lost.** If the speech server freezes, Earshot restarts it and tries the recording again by itself. The words are typed only if you're still in the same text box. Otherwise they go on your clipboard and into `rescued/` with a notification. The recording is kept for an hour, or copied into `rescued/` if both tries fail, and **Try my last dictation again** in the menu still works.
 - About 1.5 seconds from letting go to text, on an Apple Silicon Mac. It always listens through the Mac's built-in microphone, even with Bluetooth headphones on.
 
 ## Make it yours: your own menu bar icon
