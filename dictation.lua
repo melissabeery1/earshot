@@ -76,6 +76,7 @@ local function restartServer(why)
   server = nil
   startServer()
 end
+M.restartServer = restartServer                                     -- the teleprompter uses it too
 
 ------------------------------------------------------------------ the little pill on screen
 local pill
@@ -355,7 +356,27 @@ local function looping(t, secs)
   return cut > 0 or (secs > 3 and n / secs > 6)
 end
 
+-- 11 Dec 2026: the server froze (it ignored a plain stop and sat idle with its port open). A 44-second clip got
+-- no answer, and the old fix only "started" a server that still looked like it was running, so nothing changed
+-- and the words had to be dug out by hand. Now a clip that gets no answer forces the server off and on, and the
+-- kept recording is tried again by itself once the fresh server is up, typed where you were. Twice at most.
+local autoTries = 0
 local transcribe
+local function retryLater(target, why)
+  if autoTries >= 2 then
+    hs.alert.show("Dictation is stuck. Your recording is kept: choose Try my last dictation again in the menu.", 6)
+    return
+  end
+  autoTries = autoTries + 1
+  hs.alert.show(why .. " Your recording is kept and will be typed in a few seconds.", 5)
+  hs.timer.doAfter(12, function()
+    if working or (M.busy and M.busy()) or not hs.fs.attributes(RETRY) then return end   -- you're dictating: left for the menu
+    trace("trying the kept recording again")
+    targets[RETRY] = target; working = true
+    transcribe(RETRY)
+  end)
+end
+
 function transcribe(WAV, again)
   local target = targets[WAV]
   targets[WAV] = nil
@@ -373,13 +394,13 @@ function transcribe(WAV, again)
     .. "--" .. b .. "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
     .. audio .. "\r\n--" .. b .. "--\r\n"
   show("Writing…")
-  local done = false
+  local done, asked = false, hs.timer.secondsSinceEpoch()
   local guard = hs.timer.doAfter(math.max(20, (lastHeld or 0) * 2), function()   -- no answer: the server is stuck
     if done then return end
     done = true; working = false; hide(); keepForRetry(WAV)
+    trace("no answer: restarting the speech server")
     restartServer("a clip got no answer")
-    hs.alert.show("Dictation got stuck and is restarting. Your recording is kept: in 10 seconds, choose Try my last "
-      .. "dictation again in the menu.", 6)
+    retryLater(target, "Dictation got stuck and is restarting.")
   end)
   hs.http.asyncPost("http://127.0.0.1:" .. PORT .. "/inference", body,
     { ["Content-Type"] = "multipart/form-data; boundary=" .. b },
@@ -391,11 +412,17 @@ function transcribe(WAV, again)
       trace("server answered: status " .. tostring(status) .. ", " .. #(text or "") .. " characters")
       if status ~= 200 then                                          -- no words: the clip is kept to try again
         keepForRetry(WAV)
-        startServer()
-        hs.alert.show("Dictation is starting up. Your recording is kept: in a few seconds, choose Try my last "
-          .. "dictation again in the menu.", 6)
+        if hs.timer.secondsSinceEpoch() - asked > 15 then            -- it waited and gave up: the server is frozen
+          trace("no answer: restarting the speech server")
+          restartServer("a clip waited " .. math.floor(hs.timer.secondsSinceEpoch() - asked) .. " s for an answer")
+          retryLater(target, "Dictation got stuck and is restarting.")
+        else                                                         -- turned away at once: still starting up
+          startServer()
+          retryLater(target, "Dictation is starting up.")
+        end
         return
       end
+      autoTries = 0
       if not again and looping(text or "", secs) then
         local _, n = (text or ""):gsub("%S+", "")
         trace(("the words came back looping (%d words for %.1f s): asking again with the whole clip"):format(n, secs))
