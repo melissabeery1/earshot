@@ -6,7 +6,8 @@ import unittest
 
 from helpers import CODE, Sandbox
 sys.path.insert(0, CODE)
-from meeting_review import GROW_SCIENCE, GROW_KEYS, ASK_KEYS, CAME_KEYS, SCHEMA, grow_research, ask_research, came_research   # noqa: E402
+import json
+from meeting_review import time_budget, time_words, GROW_SCIENCE, GROW_KEYS, ASK_KEYS, CAME_KEYS, SCHEMA, grow_research, ask_research, came_research   # noqa: E402
 
 
 class Science(unittest.TestCase):
@@ -74,6 +75,40 @@ class Science(unittest.TestCase):
             self.assertIn(anchor, ids)           # every study a card can name has its card on The science tab
         for anchor in re.findall(r'calls\.html#(sci-[a-z]+)', review):
             self.assertIn(anchor, ids)
+
+
+    def booked(self, minutes, ran):
+        folder = os.path.join(self.sb.meet, "2026-11-01 1000 Zoom")
+        path = os.path.join(folder, "meeting.json")
+        meta = json.load(open(path))
+        meta["booked_start"], meta["booked_end"] = meta["started"], meta["started"] + minutes * 60
+        json.dump(meta, open(path, "w"))
+        json.dump({"length_min": ran}, open(os.path.join(folder, "coach.json"), "w"))
+        return folder
+
+    def test_the_time_a_call_was_booked_for(self):
+        folder = self.booked(30, 38.4)
+        self.assertEqual(time_budget(folder), {"booked": 30, "left": 30, "ran": 38, "over": 8})
+        self.assertEqual(time_words(time_budget(folder)), "Booked for 30 minutes. Ran 38, 8 over.")
+        self.assertEqual(time_words(time_budget(self.booked(30, 22))), "Booked for 30 minutes. Ran 22, 8 to spare.")
+
+    def test_claude_is_told_the_time_and_the_rules(self):
+        folder = self.booked(30, 22)
+        self.assertEqual(self.sb.run("meeting_review.py", folder).returncode, 0)
+        sent = self.sb.sent_text()
+        self.assertIn("Time: Booked for 30 minutes. Ran 22, 8 to spare.", sent)
+        self.assertIn("When time was limited", sent)
+        self.assertIn("Booked for 30 minutes", open(os.path.join(folder, "review.html")).read())
+
+    def test_no_booked_time_means_no_assumption(self):
+        folder = os.path.join(self.sb.meet, "2026-11-01 1000 Zoom")
+        self.assertIsNone(time_budget(folder))
+        self.sb.run("meeting_review.py", folder)
+        self.assertIn("no booked length is known", self.sb.sent_text())
+
+    def test_time_limited_calls_can_have_fewer_follow_ups(self):
+        self.assertEqual(SCHEMA["properties"]["missed_follow_ups"]["minItems"], 1)
+        self.assertIn("time_note", SCHEMA["required"])
 
 
 if __name__ == "__main__":
