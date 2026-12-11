@@ -4,8 +4,9 @@
 
 ### The research behind every card
 
-- Every What worked, Where to grow and Follow-ups card now ends with **The research**: the study the advice comes from, what it found, a link to the paper, and **How Earshot uses it**, which opens that study's card on The science tab.
+- Every What worked, Where to grow, Follow-ups and How you came across card now ends with **The research**: the study the advice comes from, what it found, a link to the paper, and **How Earshot uses it**, which opens that study's card on The science tab.
 - Three studies joined The science tab for the advice that isn't a measure: responding to good news (Gable et al. 2004), understanding before advice (Miller & Rollnick) and waiting for the answer (Rowe 1986).
+- How you came across rests on research about how people are judged: warmth and competence (Fiske et al. 2007), concrete words (Packard & Berger 2021), hedges and apologies (Erickson et al. 1978) and opening up (Collins & Miller 1994). All four have cards on The science tab.
 - Most follow-ups rest on Huang et al. 2017. One that picks up a feeling, links to something said earlier, asks about good news or gives back a cut-off thought names that research instead.
 - Reviews written before this get a best guess from the card's own words, starting with any study the card already names. Recording problems name no study.
 

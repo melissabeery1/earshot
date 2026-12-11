@@ -239,6 +239,32 @@ MEASURES = [
 
 # Not measures: the ideas behind some What worked and Where to grow cards on a review. Each card there links here.
 COACHING = [
+    {"id": "sci-warmth", "name": "Warmth and competence", "kind": "Research review", "used": "How you came across",
+     "what": "The two things people judge in anyone they meet: are you on my side, and can you do what you say?",
+     "found": "Fiske and colleagues pulled together decades of studies: these two judgments explain most of how we see "
+              "other people, and warmth is judged first and weighs most.",
+     "how": "Strengths like being generous, patient or on their side count as warmth. Proof of skill counts as competence. "
+            "Pricing your work at zero or playing it down is flagged as hurting the second.",
+     "links": [("Fiske, Cuddy & Glick 2007, Trends in Cognitive Sciences", "https://doi.org/10.1016/j.tics.2006.11.005")]},
+    {"id": "sci-concrete", "name": "Concrete words", "kind": "Peer-reviewed study", "used": "How you came across",
+     "what": "Saying things people can picture: the exact thing, the real example, what it does for them.",
+     "found": "In real customer service conversations, and in experiments, concrete words from staff made "
+              "customers more satisfied and more likely to buy. Concrete statements are also judged more likely to be true "
+              "(Hansen & Wänke 2010).",
+     "how": "A line that made your work real in one picture is a strength. A list of tools instead of what it does is flagged.",
+     "links": [("Packard & Berger 2021, Journal of Consumer Research", "https://doi.org/10.1093/jcr/ucaa038"),
+               ("Hansen & Wänke 2010, PSPB", "https://doi.org/10.1177/0146167210386238")]},
+    {"id": "sci-powerless", "name": "Hedges and apologies", "kind": "Peer-reviewed study", "used": "How you came across",
+     "what": "Hedges (maybe, I think, sort of), hesitations, restarts and apologies around what you know.",
+     "found": "People heard the same courtroom testimony in two styles. With hedges, hesitations and apologetic phrasing "
+              "it was judged less credible and less convincing than when it was said plainly.",
+     "how": "Calling your work goofy, apologizing through a demo, or burying a point in restarts is flagged, with plainer words to use.",
+     "links": [("Erickson, Lind, Johnson & O'Barr 1978, JESP", "https://doi.org/10.1016/0022-1031(78)90015-X")]},
+    {"id": "sci-disclose", "name": "Opening up", "kind": "Meta-analysis", "used": "How you came across",
+     "what": "Sharing something real about yourself, like a near-miss or a lesson learned.",
+     "found": "A review of 94 studies found people who disclose are liked more, and people like those they've opened up to.",
+     "how": "An honest story about yourself that made you more real to them counts as a strength.",
+     "links": [("Collins & Miller 1994, Psychological Bulletin", "https://doi.org/10.1037/0033-2909.116.3.457")]},
     {"id": "sci-news", "name": "Responding to good news", "kind": "Peer-reviewed study", "used": "What worked, Where to grow",
      "what": "How you meet someone's good news: engaged and asking for more, or flat, or turning it to yourself.",
      "found": "Across four studies, people whose partners met their good news with active, enthusiastic interest felt "
@@ -299,7 +325,7 @@ def science_html():
   <div class="grid pipe">{steps}</div>
   <div class="head"><h2>{t("The measures, and the research behind them")}</h2><p class="sub">{t("Each card says how strong the evidence is. Industry data is useful, but it isn't peer reviewed.")}</p></div>
   <div class="grid measures">{"".join(cards)}</div>
-  <div class="head"><h2>{t("More research behind your reviews")}</h2><p class="sub">{t("Every What worked, Where to grow and Follow-ups card on a review names its research. Most use the measures above. These three are the others.")}</p></div>
+  <div class="head"><h2>{t("More research behind your reviews")}</h2><p class="sub">{t("Every card on a review names its research. Most use the measures above. These are the others, for how you came across and how you respond.")}</p></div>
   <div class="grid measures">{"".join(coaching)}</div>
   <div class="head"><h2>{t("Looked at, not used")}</h2><p class="sub">{t("Checked during the research and left out, with the reason.")}</p></div>
   <ul class="considered">{considered}</ul>'''
