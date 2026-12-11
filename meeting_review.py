@@ -199,8 +199,44 @@ GROW_SCIENCE = {
     "righting_reflex": ("Understanding before advice", "Miller & Rollnick 2023",
                         "Motivational interviewing names the urge to fix things the righting reflex, and trains people to reflect and ask before they advise.",
                         ("Miller & Rollnick, Motivational Interviewing, 4th edition", "https://www.guilford.com/books/Motivational-Interviewing/Miller-Rollnick/9781462552795"), "sci-advice"),
+    # How you came across: how what you say lands, rather than how you listen
+    "warmth": ("Warmth and competence", "Fiske, Cuddy & Glick 2007",
+               "People size each other up on two things: warmth (are you on my side?) and competence (can you do it?). Warmth is judged first.",
+               ("Fiske, Cuddy & Glick 2007, Trends in Cognitive Sciences", "https://doi.org/10.1016/j.tics.2006.11.005"), "sci-warmth"),
+    "concrete": ("Concrete words", "Packard & Berger 2021",
+                 "Customers were more satisfied, and bought more, when the person helping them used concrete words they could picture.",
+                 ("Packard & Berger 2021, Journal of Consumer Research", "https://doi.org/10.1093/jcr/ucaa038"), "sci-concrete"),
+    "powerless": ("Hedges and apologies", "Erickson et al. 1978",
+                  "The same testimony was judged less credible and less convincing when it came with hedges, hesitations and apologetic phrasing.",
+                  ("Erickson, Lind, Johnson & O'Barr 1978, JESP", "https://doi.org/10.1016/0022-1031(78)90015-X"), "sci-powerless"),
+    "disclosure": ("Opening up", "Collins & Miller 1994",
+                   "Across 94 studies, people who shared something personal were liked more, and they liked the people they opened up to.",
+                   ("Collins & Miller 1994, Psychological Bulletin", "https://doi.org/10.1037/0033-2909.116.3.457"), "sci-disclose"),
 }
-GROW_KEYS = list(GROW_SCIENCE) + ["none"]
+GROW_KEYS = [k for k in GROW_SCIENCE if k not in ("warmth", "concrete", "powerless", "disclosure")] + ["none"]
+CAME_KEYS = ["warmth", "concrete", "powerless", "disclosure", "monologue", "talk_share", "overlap", "responding", "none"]
+CAME_GUESS = [
+    ("none", r"recording|\bmic\b|audio|transcri|captured|can't be judged|too little|recording setup"),
+    ("powerless", r"apolog|sorry|nerdy|dork|goofy|shrink|selling yourself short|undercut|beginner|false modesty|restart"
+                  r"|\bmaybe\b|i think|hedg|unsure|hanging|vague|thinking aloud"),
+    ("disclosure", r"honest about|near-miss|almost failing|real to them|scars"),
+    ("monologue", r"walk-through|longest stretch|minutes on"),
+    ("talk_share", r"talk share|airtime|one-way"),
+    ("overlap", r"talk(ed)? over|cutting in|cut in"),
+    ("warmth", r"generous|\bwarm\b|patient|on their side|encourag"),
+    ("concrete", r"concrete|vivid|proof|list of tools|what .{1,20} does|plain|picture|lead with|why the app"),
+]
+
+
+def came_research(c):
+    """Which study a How you came across card rests on: Claude's pick, or a guess for older reviews."""
+    if c.get("research") in CAME_KEYS:
+        return c["research"]
+    words = (c.get("title", "") + " | " + c.get("note", "")).lower()
+    for key, pat in CAME_GUESS:
+        if re.search(pat, words):
+            return key
+    return "warmth"
 
 # Reviews from before the research field: a best guess from the card's own words, most specific first.
 GROW_GUESS = [
@@ -344,8 +380,13 @@ SCHEMA = {"type": "object", "properties": {
         "title": {"type": "string", "description": "under 8 words"},
         "time": {"type": "string"},
         "quote": {"type": "string", "description": "the user's words, under 20 words"},
-        "note": {"type": "string", "description": "one or two sentences"}},
-        "required": ["kind", "title", "time", "quote", "note"]}},
+        "note": {"type": "string", "description": "one or two sentences"},
+        "research": {"type": "string", "enum": CAME_KEYS, "description":
+                     "the published idea behind it: warmth (warm or competent, Fiske 2007), concrete (concrete words they can "
+                     "picture, Packard & Berger 2021), powerless (hedges, apologies, underselling, Erickson 1978), disclosure "
+                     "(sharing something personal, Collins & Miller 1994), monologue or talk_share (Gong), overlap, responding "
+                     "(Bodie 2011). none only for a recording or setup problem"}},
+        "required": ["kind", "title", "time", "quote", "note", "research"]}},
     "tighter_version": {"type": "object", "properties": {
         "topic": {"type": "string", "description": "the main thing the user explained about their work, under 8 words"},
         "time": {"type": "string"},
@@ -371,7 +412,7 @@ Rules:
   what the other person just said are the ones tied to being liked), reflections versus questions (MITI: a
   reflection gives back what they said or meant. 1 per question is beginning proficiency, 2 is competent).
 - Count reflections and questions-to-the-other-person yourself, the way a MITI coder would.
-- Ground every win and every fix in the research: pick the idea it comes from (its research field) and let
+- Ground every win, fix, follow-up and came-across point in the research: pick the idea it comes from (its research field) and let
   why_it_worked or what_happened show why that idea matters on this call. Don't cite a study for a recording or
   setup problem.
 - Be direct, specific and kind. No flattery, no generic advice. Every "try this" is words the user could actually say.
@@ -722,6 +763,7 @@ def page(folder, r):
         <div class="tag {'good' if c["kind"] == "Strength" else 'work'}">{t(c["kind"])}</div><h3>{t(c["title"])}</h3>
         <p class="said you"><span>You said</span>{t(c["quote"])}</p>
         <p class="why">{t(c["note"])}</p>
+        {science_line(came_research(c))}
         <div class="foot">{play(c["time"], None, c["quote"])}</div>
       </div>''' for c in r["came_across"])
 
@@ -991,10 +1033,10 @@ body.playing {{ padding-bottom: 72px; }}
   <div class="head" id="followups"><h2>{t("Follow-ups you could have asked")}</h2><p class="sub">{t("Questions that build on what they just said are the ones tied to being liked (Huang et al. 2017). Each one names the research behind it.")}</p></div>
   <div class="grid four">{follow}</div>
 
-  <div class="head" id="across"><h2>{t("How you came across")}</h2><p class="sub">{t("What made your ideas land, and what blurred them.")}</p></div>
+  <div class="head" id="across"><h2>{t("How you came across")}</h2><p class="sub">{t("What made your ideas land, and what blurred them. Each one names the research behind it.")}</p></div>
   <div class="grid four">
       <div class="card win"><div class="tag good">Your best reflection</div><h3>&ldquo;{t(ref["best"]["quote"])}&rdquo;</h3>
-        <p class="why">{t(ref["best"]["note"])}</p><div class="foot">{play(ref["best"]["time"], None, ref["best"]["quote"])}</div></div>{came}</div>
+        <p class="why">{t(ref["best"]["note"])}</p>{science_line("reflection")}<div class="foot">{play(ref["best"]["time"], None, ref["best"]["quote"])}</div></div>{came}</div>
 
 {pitch_html}
   <div class="head" id="tighter"><h2>{t("A tighter way to say it")}</h2><p class="sub">{t("The same story in about a minute, ending by handing it back.")}</p></div>

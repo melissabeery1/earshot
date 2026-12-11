@@ -1,4 +1,4 @@
-"""Every What worked, Where to grow and Follow-ups card names the research it comes from, and its link lands on a real card on The science tab."""
+"""Every What worked, Where to grow, Follow-ups and How you came across card names the research it comes from, and its link lands on a real card on The science tab."""
 import os
 import re
 import sys
@@ -6,7 +6,7 @@ import unittest
 
 from helpers import CODE, Sandbox
 sys.path.insert(0, CODE)
-from meeting_review import GROW_SCIENCE, GROW_KEYS, ASK_KEYS, SCHEMA, grow_research, ask_research   # noqa: E402
+from meeting_review import GROW_SCIENCE, GROW_KEYS, ASK_KEYS, CAME_KEYS, SCHEMA, grow_research, ask_research, came_research   # noqa: E402
 
 
 class Science(unittest.TestCase):
@@ -27,6 +27,19 @@ class Science(unittest.TestCase):
         ask = SCHEMA["properties"]["missed_follow_ups"]["items"]
         self.assertIn("research", ask["required"])
         self.assertEqual(ask["properties"]["research"]["enum"], ASK_KEYS)
+        came = SCHEMA["properties"]["came_across"]["items"]
+        self.assertIn("research", came["required"])
+        self.assertEqual(came["properties"]["research"]["enum"], CAME_KEYS)
+
+    def test_older_came_across_cards_get_a_sensible_guess(self):
+        def guess(title, note=""):
+            return came_research({"title": title, "note": note})
+        self.assertEqual(guess("Apologizing for your expertise", "You called yourself nerdy four times."), "powerless")
+        self.assertEqual(guess("Your pitch is vivid and concrete"), "concrete")
+        self.assertEqual(guess("Generous with practical help", "a concrete offer"), "warmth")
+        self.assertEqual(guess("Honest about almost failing"), "disclosure")
+        self.assertEqual(guess("Off-the-books idea on the record", "Leave the payment setup until later."), "warmth")
+        self.assertEqual(guess("Her voice is missing from the recording"), "none")
 
     def test_older_follow_ups_get_a_sensible_guess(self):
         self.assertEqual(ask_research({"they_said": "We just went live.", "ask": "How did launch day go?"}), "follow_up")
@@ -55,7 +68,7 @@ class Science(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
         review = open(os.path.join(folder, "review.html")).read()
         calls = open(os.path.join(self.sb.meet, "calls.html")).read()
-        self.assertEqual(review.count('class="sci-why'), 10)       # three wins, three fixes and four follow-ups
+        self.assertEqual(review.count('class="sci-why'), 14)       # 3 wins, 3 fixes, 4 follow-ups, 3 came-across, best reflection
         ids = set(re.findall(r'id="(sci-[a-z]+)"', calls))
         for *_, anchor in GROW_SCIENCE.values():
             self.assertIn(anchor, ids)           # every study a card can name has its card on The science tab
