@@ -45,6 +45,9 @@ All of it is readable only by your Mac account. Earshot sets that when it writes
 | `dictation.log` (each step of each dictation, never your words) | The Earshot folder | Until you delete it | Delete the file |
 | A dictation clip | Your Mac's temporary folder | Deleted as soon as its words come back | Nothing to do |
 | A clip that couldn't be turned into words (`earshot-retry.wav`) | Your Mac's temporary folder | One hour, or until it works | **Try my last dictation again**, or wait the hour |
+| Rescued recordings: a clip both automatic tries couldn't turn into words, or one still waiting when another clip failed (`rescued/*.wav`) | `rescued/` in the Earshot folder | 7 days, then deleted by Earshot the next time it starts | Delete the files |
+| Rescued words: a recovered dictation that wasn't typed because Earshot couldn't confirm you were still in the same text box (`rescued/*.txt`) | `rescued/` in the Earshot folder | 7 days, then deleted by Earshot the next time it starts | Delete the files |
+| The same rescued words, on the clipboard | Your Mac's clipboard, and a copy in memory for Control-Option-V | The clipboard until you copy something else. The memory copy 10 minutes | Copy something else |
 | The pitch timer's live copy of the call | Your Mac's temporary folder | Deleted when the call ends | Nothing to do |
 | Your word list, snippets and spelling fixes | The Earshot folder | Until you change them | Edit them from the menu |
 | Your coaching choice and follow-ups choice: `choices.json` | `~/.config/earshot/` | Until you change it | **Claude coaching** in the menu, or delete the file to be asked again |
@@ -57,7 +60,18 @@ Your calendar is read on your Mac by **Meeting Prep.app**, which reads titles, t
 
 The call recorder captures your microphone and everything your Mac plays, not only the call app. A video in another tab, a notification sound or music ends up in the recording too. The Record panel says so before every call. Recording never starts without your click. Recording laws differ by place, and some require everyone on the call to agree: tell people you're recording.
 
+## Recovered dictation and the clipboard
+
+When the speech server freezes, Earshot restarts it and tries your recording again by itself, twice at most. The words are typed only if you're still in the same app, window and text box, within 3 minutes, with secure typing off and no typing going on. If any of that can't be confirmed, nothing is typed. The words go on your clipboard and into `rescued/`, and a notification tells you.
+
+The clipboard is shared. Any app you run can read it, and if Universal Clipboard is on (Handoff, in System Settings > General > AirDrop & Handoff), it can reach your other Apple devices for a short time. Copy something else to clear it.
+
 ## What isn't covered yet
+
+- Google Chrome usually doesn't say which text box you're in, so a dictation recovered after a freeze in Chrome goes to the clipboard instead of being typed. Normal dictation into Chrome isn't affected.
+- If any app has left secure typing on, recovered words go to the clipboard too. This is stricter than normal dictation on purpose.
+- The text box check is for the same box, not the same spot in it. If you click somewhere else inside that box, recovered words are typed at the new spot.
+- `rescued/` is cleared after 7 days only when Earshot starts, so a file can stay a little longer if Hammerspoon runs for days without a restart.
 
 - The Claude sign-in is a file only your account can read, not an entry in the macOS Keychain.
 - There's no uninstaller, no setting for how long audio is kept, and no menu item to delete one call. Deleting the call's folder works.
