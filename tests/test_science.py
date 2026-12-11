@@ -1,4 +1,4 @@
-"""Every Where to grow card names the research it comes from, and its link lands on a real card on The science tab."""
+"""Every What worked and Where to grow card names the research it comes from, and its link lands on a real card on The science tab."""
 import os
 import re
 import sys
@@ -21,6 +21,9 @@ class Science(unittest.TestCase):
         fix = SCHEMA["properties"]["fixes"]["items"]
         self.assertIn("research", fix["required"])
         self.assertEqual(fix["properties"]["research"]["enum"], GROW_KEYS)
+        win = SCHEMA["properties"]["wins"]["items"]
+        self.assertIn("research", win["required"])
+        self.assertNotIn("none", win["properties"]["research"]["enum"])   # a win always has its research
 
     def test_older_reviews_get_a_sensible_guess(self):
         self.assertEqual(grow_research({"title": "You talked over them about the lag"}), "overlap")
@@ -29,6 +32,10 @@ class Science(unittest.TestCase):
         self.assertEqual(grow_research({"title": "Record the whole call"}), "none")
         self.assertEqual(grow_research({"title": "Anything", "research": "reflection"}), "reflection")
         self.assertEqual(grow_research({"title": "Anything", "research": "made-up"}), "responding")
+        self.assertEqual(grow_research({"title": "Named the feeling", "why_it_worked": "A short reflection of meaning."}), "reflection")
+        self.assertEqual(grow_research({"title": "You matched their excitement", "why_it_worked": "You met their energy."}), "good_news")
+        self.assertEqual(grow_research({"title": "Stayed to the end", "why_it_worked": "You kept all 2 hours 44 minutes."}), "responding")
+        self.assertEqual(grow_research({"title": "A follow-up", "why_it_worked": "The kind Huang et al. (2017) tie to liking."}), "follow_up")
 
     def test_each_card_shows_its_research_and_the_link_lands(self):
         folder = os.path.join(self.sb.meet, "2026-11-01 1000 Zoom")
@@ -37,7 +44,7 @@ class Science(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
         review = open(os.path.join(folder, "review.html")).read()
         calls = open(os.path.join(self.sb.meet, "calls.html")).read()
-        self.assertEqual(review.count('class="sci-why'), 3)
+        self.assertEqual(review.count('class="sci-why'), 6)        # three wins and three fixes
         ids = set(re.findall(r'id="(sci-[a-z]+)"', calls))
         for *_, anchor in GROW_SCIENCE.values():
             self.assertIn(anchor, ids)           # every study a card can name has its card on The science tab

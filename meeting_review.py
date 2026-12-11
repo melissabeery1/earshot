@@ -161,7 +161,7 @@ MOMENT = {"type": "object", "properties": {
     "you_said": {"type": "string", "description": "a short quote of the user, under 25 words"}},
     "required": ["time", "they_said", "you_said"]}
 
-# The research each Where to grow card comes from. Claude picks one per card (the "research" field); the page
+# The research each What worked and Where to grow card comes from. Claude picks one per card (the "research" field); the page
 # shows its finding and links to the study and to its card on All my calls > The science (the "sci" anchor).
 BODIE = ("Bodie 2011, Communication Quarterly", "https://doi.org/10.1080/01463373.2011.583495")
 GONG = ("Gong: the talk-to-listen ratio", "https://www.gong.io/blog/talk-to-listen-conversion-ratio")
@@ -184,10 +184,10 @@ GROW_SCIENCE = {
     "talk_share": ("Talk share", "Gong call data",
                    "Across hundreds of thousands of sales calls, winning calls sat between about 43% and 57% seller talk, and lost calls ran higher.",
                    GONG, "sci-talk"),
-    "monologue": ("Long monologues", "Gong call data",
+    "monologue": ("Handing the floor back", "Gong call data",
                   "Long seller monologues went with lost deals. Gong's advice is to hand the floor back within two and a half minutes.",
                   ("Gong help: call stats and monologues", "https://help.gong.io/docs/understand-your-team-s-call-stats"), "sci-mono"),
-    "overlap": ("Talking over", "Tannen 1984, Li 2001",
+    "overlap": ("Letting them finish", "Tannen 1984, Li 2001",
                 "Talking along with someone can be friendly. Starting while they're mid-thought and taking the floor is what reads as interrupting.",
                 ("Li 2001, cooperative and intrusive interruptions", "https://www.interruptions.net/literature/Li-JLSP01.pdf"), "sci-overlap"),
     "wait_time": ("Waiting for the answer", "Rowe 1986",
@@ -204,6 +204,9 @@ GROW_KEYS = list(GROW_SCIENCE) + ["none"]
 
 # Reviews from before the research field: a best guess from the card's own words, most specific first.
 GROW_GUESS = [
+    ("follow_up", r"huang"), ("reflection", r"\bmiti\b"), ("good_news", r"gable"), ("wait_time", r"\browe\b"),
+    ("righting_reflex", r"rollnick|righting reflex"),
+    ("sensing", r"\bsensing\b"), ("processing", r"\bprocessing\b"), ("responding", r"\bresponding\b"),
     ("overlap", r"talk(ed|ing)? over|took the floor|interrupt|mid-thought|over (him|her|them)\b|let (him|her|them) finish|cut (in|off)"),
     ("wait_time", r"answer(ed)? it yourself|then gave your own|filled the gap|let them answer|before (he|she|they) could answer"),
     ("good_news", r"\bwin\b|good news|their news|celebrat|proud"),
@@ -216,15 +219,27 @@ GROW_GUESS = [
 ]
 
 
+# A win says what went right, so its own words are read first, and a long stretch is never "handing the floor back".
+WIN_GUESS = [
+    ("none", r"no other wins|too little to"),
+    ("reflection", r"reflection"), ("good_news", r"excitement|their win|good news|celebrat"),
+    ("talk_share", r"talk share"), ("overlap", r"overlap|cooperative|talking along|cut in|interrupt|talking over"),
+    ("monologue", r"handed the floor|hand(ed)? it back|turned the call over"),
+    ("wait_time", r"staying quiet|space for|let (them|her|him) (reach|finish)"),
+]
+
+
 def grow_research(f):
-    """Which study a Where to grow card comes from: Claude's pick, or a guess for older reviews."""
+    """Which study a What worked or Where to grow card comes from: Claude's pick, or a guess for older reviews."""
     if f.get("research") in GROW_KEYS:
         return f["research"]
     title = f.get("title", "").lower()
-    if re.search(r"\brecord|\bmic\b|microphone|transcript|goal to yourself", title):
+    win = "why_it_worked" in f
+    if not win and re.search(r"\brecord|\bmic\b|microphone|transcript|goal to yourself", title):
         return "none"                          # a recording or setup fix, not a listening habit
-    words = title + " " + f.get("what_happened", "").lower()
-    for key, pat in GROW_GUESS:
+    words = title + " " + (f.get("why_it_worked") if win else f.get("what_happened") or "").lower()
+    guesses = WIN_GUESS[:1] + GROW_GUESS[:8] + WIN_GUESS[1:] + [g for g in GROW_GUESS[8:] if g[0] != "monologue"] if win else GROW_GUESS
+    for key, pat in guesses:
         if re.search(pat, words):
             return key
     return "responding"
@@ -265,8 +280,13 @@ SCHEMA = {"type": "object", "properties": {
     "wins": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "object", "properties": {
         "title": {"type": "string", "description": "under 8 words"},
         "moment": MOMENT,
-        "why_it_worked": {"type": "string", "description": "one or two sentences, naming the research idea if one applies"}},
-        "required": ["title", "moment", "why_it_worked"]}},
+        "why_it_worked": {"type": "string", "description": "one or two sentences, naming the research idea if one applies"},
+        "research": {"type": "string", "enum": GROW_KEYS[:-1], "description":
+                     "the published idea this win shows: follow_up (Huang 2017), reflection (MITI), sensing / processing / "
+                     "responding (Bodie 2011), talk_share or monologue (Gong: handing the floor back), overlap (letting them "
+                     "finish), wait_time (leaving room for the answer, Rowe 1986), good_news (meeting their good news with "
+                     "interest, Gable 2004), righting_reflex (understanding before advising, Miller & Rollnick)"}},
+        "required": ["title", "moment", "why_it_worked", "research"]}},
     "fixes": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "object", "properties": {
         "title": {"type": "string", "description": "under 8 words"},
         "moment": MOMENT,
@@ -321,8 +341,9 @@ Rules:
   what the other person just said are the ones tied to being liked), reflections versus questions (MITI: a
   reflection gives back what they said or meant. 1 per question is beginning proficiency, 2 is competent).
 - Count reflections and questions-to-the-other-person yourself, the way a MITI coder would.
-- Ground every fix in the research: pick the idea it comes from (its research field) and let what_happened show
-  why that idea matters on this call. Don't cite a study for a recording or setup problem.
+- Ground every win and every fix in the research: pick the idea it comes from (its research field) and let
+  why_it_worked or what_happened show why that idea matters on this call. Don't cite a study for a recording or
+  setup problem.
 - Be direct, specific and kind. No flattery, no generic advice. Every "try this" is words the user could actually say.
 - Write in plain words, short sentences, no jargon, no em dashes.
 - Judge only what can be heard in the call: what was said, and how the talk went back and forth. Don't guess at
@@ -644,6 +665,7 @@ def page(folder, r):
         <div class="tag good">Worked</div><h3>{t(w["title"])}</h3>
         {moment(w["moment"])}
         <p class="why">{t(w["why_it_worked"])}</p>
+        {science_line(grow_research(w))}
         <div class="foot">{play(w["moment"]["time"], w["moment"].get("they_said"), w["moment"].get("you_said"))}</div>
       </div>''' for w in r["wins"])
 
@@ -854,6 +876,7 @@ header .top a.dl {{ color: var(--blue); text-decoration: underline; text-underli
 .sci-links {{ display: flex; flex-wrap: wrap; gap: 4px 16px; }}
 .sci-links a {{ color: var(--red); font-weight: 600; text-decoration: none; }}
 .sci-links a:hover {{ text-decoration: underline; }}
+.card.win .sci-links a {{ color: var(--blue); }}
 .foot {{ margin-top: auto; padding-top: 4px; }}
 .play {{ font: 600 14px var(--text); color: var(--ink); background: var(--btn);
   border: 1px solid var(--line); border-radius: 99px; padding: 6px 13px; cursor: pointer; }}
@@ -928,7 +951,7 @@ body.playing {{ padding-bottom: 72px; }}
   <div class="head" id="listening"><h2>{t("Your listening, on the Active-Empathic Listening Scale")}</h2><p class="sub">{t("Three parts, each out of 7 (Bodie 2011). The moment behind each score is underneath it.")}</p></div>
   <div class="grid three">{scale}</div>
 
-  <div class="head" id="worked"><h2>{t("What worked")}</h2><p class="sub">{t("Keep doing these.")}</p></div>
+  <div class="head" id="worked"><h2>{t("What worked")}</h2><p class="sub">{t("Keep doing these. Each one names the research behind it.")}</p></div>
   <div class="grid three">{wins}</div>
 
   <div class="head" id="grow"><h2>{t("Where to grow")}</h2><p class="sub">{t("What happened, the words to use next time, and the research each one comes from.")}</p></div>
