@@ -299,7 +299,7 @@ def science_html():
   <div class="grid pipe">{steps}</div>
   <div class="head"><h2>{t("The measures, and the research behind them")}</h2><p class="sub">{t("Each card says how strong the evidence is. Industry data is useful, but it isn't peer reviewed.")}</p></div>
   <div class="grid measures">{"".join(cards)}</div>
-  <div class="head"><h2>{t("More research behind your reviews")}</h2><p class="sub">{t("Every What worked and Where to grow card on a review names its research. Most use the measures above. These three are the others.")}</p></div>
+  <div class="head"><h2>{t("More research behind your reviews")}</h2><p class="sub">{t("Every What worked, Where to grow and Follow-ups card on a review names its research. Most use the measures above. These three are the others.")}</p></div>
   <div class="grid measures">{"".join(coaching)}</div>
   <div class="head"><h2>{t("Looked at, not used")}</h2><p class="sub">{t("Checked during the research and left out, with the reason.")}</p></div>
   <ul class="considered">{considered}</ul>'''

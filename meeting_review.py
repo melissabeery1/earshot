@@ -229,6 +229,32 @@ WIN_GUESS = [
 ]
 
 
+# Every follow-up rests on Huang 2017; some also pick up a feeling, an earlier point, good news or a cut-off thought.
+ASK_KEYS = ["follow_up", "sensing", "processing", "good_news", "overlap", "none"]
+ASK_GUESS = [
+    ("none", r"^\(nothing|^can't be judged"),
+    ("overlap", r"^(sorry, )?(finish that|go on|you were saying)"),
+    ("good_news", r"good news|great news|booked|\bwe won\b|\bi won\b|launched|so excited|proud|a big win|got the (job|deal|contract)"),
+    ("sensing", r"\bfeel|scared|worried|\bhard\b|stuck|step away|shift|perceive|tired|stress|in a bit of a spot"),
+    ("processing", r"earlier|a minute ago|last time|before, you|ties? into|connect"),
+]
+
+
+def ask_research(q):
+    """Which study a Follow-ups card rests on: Claude's pick, or a guess for older reviews."""
+    if q.get("research") in ASK_KEYS:
+        return q["research"]
+    words = (q.get("they_said", "") + " | " + q.get("ask", "")).lower()
+    if re.search(ASK_GUESS[0][1], q.get("they_said", "").lower()) or re.search(ASK_GUESS[0][1], q.get("ask", "").lower()):
+        return "none"
+    if re.search(ASK_GUESS[1][1], q.get("ask", "").lower()):
+        return "overlap"
+    for key, pat in ASK_GUESS[2:4]:
+        if re.search(pat, q.get("they_said", "").lower()):
+            return key
+    return "processing" if re.search(ASK_GUESS[4][1], words) else "follow_up"
+
+
 def grow_research(f):
     """Which study a What worked or Where to grow card comes from: Claude's pick, or a guess for older reviews."""
     if f.get("research") in GROW_KEYS:
@@ -302,8 +328,12 @@ SCHEMA = {"type": "object", "properties": {
     "missed_follow_ups": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "object", "properties": {
         "time": {"type": "string"},
         "they_said": {"type": "string", "description": "under 20 words"},
-        "ask": {"type": "string", "description": "the follow-up question, in the user's voice"}},
-        "required": ["time", "they_said", "ask"]}},
+        "ask": {"type": "string", "description": "the follow-up question, in the user's voice"},
+        "research": {"type": "string", "enum": ASK_KEYS, "description":
+                     "follow_up (Huang 2017) for most. sensing if it picks up a feeling or a hint, processing if it connects "
+                     "to something said earlier, good_news if it asks more about their good news (Gable 2004), overlap if it "
+                     "gives back a thought they were cut off from. none only if there was nothing to follow up on"}},
+        "required": ["time", "they_said", "ask", "research"]}},
     "reflections": {"type": "object", "properties": {
         "count": {"type": "integer"}, "questions": {"type": "integer"},
         "best": {"type": "object", "properties": {"time": {"type": "string"}, "quote": {"type": "string"},
@@ -683,6 +713,7 @@ def page(folder, r):
       <div class="card ask">
         <p class="said them"><span>They said</span>{t(q["they_said"])}</p>
         <p class="try"><span>You could have asked</span>&ldquo;{t(q["ask"])}&rdquo;</p>
+        {science_line(ask_research(q))}
         <div class="foot">{play(q["time"], q["they_said"], None)}</div>
       </div>''' for q in r["missed_follow_ups"])
 
@@ -876,7 +907,7 @@ header .top a.dl {{ color: var(--blue); text-decoration: underline; text-underli
 .sci-links {{ display: flex; flex-wrap: wrap; gap: 4px 16px; }}
 .sci-links a {{ color: var(--red); font-weight: 600; text-decoration: none; }}
 .sci-links a:hover {{ text-decoration: underline; }}
-.card.win .sci-links a {{ color: var(--blue); }}
+.card.win .sci-links a, .card.ask .sci-links a {{ color: var(--blue); }}
 .foot {{ margin-top: auto; padding-top: 4px; }}
 .play {{ font: 600 14px var(--text); color: var(--ink); background: var(--btn);
   border: 1px solid var(--line); border-radius: 99px; padding: 6px 13px; cursor: pointer; }}
@@ -957,7 +988,7 @@ body.playing {{ padding-bottom: 72px; }}
   <div class="head" id="grow"><h2>{t("Where to grow")}</h2><p class="sub">{t("What happened, the words to use next time, and the research each one comes from.")}</p></div>
   <div class="grid three">{fixes}</div>
 
-  <div class="head" id="followups"><h2>{t("Follow-ups you could have asked")}</h2><p class="sub">{t("Questions that build on what they just said are the ones tied to being liked (Huang et al. 2017).")}</p></div>
+  <div class="head" id="followups"><h2>{t("Follow-ups you could have asked")}</h2><p class="sub">{t("Questions that build on what they just said are the ones tied to being liked (Huang et al. 2017). Each one names the research behind it.")}</p></div>
   <div class="grid four">{follow}</div>
 
   <div class="head" id="across"><h2>{t("How you came across")}</h2><p class="sub">{t("What made your ideas land, and what blurred them.")}</p></div>

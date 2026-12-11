@@ -185,7 +185,7 @@ Claude installs everything and walks you through the few switches only you can f
    - your own rating next to the review's, so you can see the gap
    - your listening, on the three parts of a published listening scale, with the moment behind each score
    - three things that worked and three to change, each with the exact words to try next time. Each one names the research it comes from, what that research found, and a link to the study
-   - four follow-up questions you could have asked, built on what the other person said
+   - four follow-up questions you could have asked, built on what the other person said, each with the research behind it
    - your timed answers to open questions, from the pitch timer
    - a tighter version of the main thing you explained
    - a play button on every moment, showing how long the clip is, with 1x to 2x speed
