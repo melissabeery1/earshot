@@ -368,6 +368,29 @@ check("a clip that comes back looping is asked again with the whole clip, and re
   done()
 end)
 
+check("a frozen server is forced off and on, and the kept recording is typed by itself", function()
+  local D = dictation()
+  local clip = root .. "/tmp/dictation-1-4.wav"
+  write(clip, string.rep("\0", 44) .. "audio")
+  D.targets[clip] = { pid = 100, name = "Notes", win = 1 }
+  S.now = 1000
+  D.transcribe(clip)
+  S.now = 1060                                                       -- a minute later the request gives up
+  local killed = #S.executed
+  S.posts[1].fn(-1, "")
+  eq(exists(root .. "/tmp/earshot-retry.wav"), true, "kept")
+  assert(#S.executed > killed and S.executed[#S.executed]:find("pkill %-9"), "the frozen server was forced off")
+  local waiting = S.timers; S.timers = {}                            -- 12 seconds on: tried again by itself
+  for _, t in ipairs(waiting) do if t.secs == 12 and not t.stopped then t.fn() end end
+  eq(#S.posts, 2, "the kept recording was sent again")
+  S.posts[2].fn(200, "every word I said")
+  S.runTimers(); S.runTimers()
+  eq(S.pasted[#S.pasted].text, "Every word I said ", "typed where you were")
+  eq(exists(root .. "/tmp/earshot-retry.wav"), false, "and the recording deleted")
+  S.now = nil
+  done()
+end)
+
 check("a timeout keeps the clip too", function()
   local D = dictation()
   local clip = root .. "/tmp/dictation-1-2.wav"
@@ -393,6 +416,17 @@ local SCRIPT = [[Hi, I'm Melissa. For twenty years I produced animation at studi
 Now I make AI films and the tools behind them. Today I want to show you how a teleprompter can follow your voice, so you never lose your place again.
 
 Let's start with the basics. Write your script, paste it in, and read it out loud.]]
+
+check("a pasted post's page leftovers are left out, so the end is the last thing you read", function()
+  local P = dictation().prompter
+  local script = "Hit reply and tell me which post you read first!\n\nFeel free to visit me here too : personal site!\n\n"
+    .. "4 Likes\n∙\n1 Restack\nComments\nWrite your reply rules\nSet standards for community behavior\n\nWrite a comment...\n\n"
+  local tokens = P.parse(script)
+  eq(tokens[#tokens].t, "site!", "ends at the last line read aloud")
+  local kept = P.parse("Leave a comment if you agree. Share this with a friend.")
+  eq(kept[#kept].t, "friend.", "the same words inside a sentence stay")
+  done()
+end)
 
 check("the teleprompter finds your place: reading, mishearing, skipping, going back, not ad-libs", function()
   local P = dictation().prompter

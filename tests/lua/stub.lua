@@ -181,7 +181,9 @@ hs.application = setmetatable({ frontmostApplication = function()
   return { pid = function() return S.front.pid end, name = function() return S.front.name end }
 end }, { __index = function(t, k) local v = stub("hs.application." .. k); rawset(t, k, v); return v end })
 -- Which app turned secure typing on (S.securePid); nil means it can't be told, so it counts as the app you're in.
+S.executed = {}
 hs.execute = function(cmd)
+  S.executed[#S.executed + 1] = cmd
   if cmd:find("ioreg") then return S.securePid and ('"kCGSSessionSecureInputPID"=' .. S.securePid) or "", true end
   return "", true
 end

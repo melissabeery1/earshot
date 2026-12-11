@@ -32,9 +32,29 @@ end
 
 -- The script as shown (tokens: each word with its punctuation, and whether a new line or paragraph starts there)
 -- and as matched (words: normalised, each pointing back to its token; "AI-powered" is two words, one token).
+-- What a blog or social page puts under a post, left behind when it's copied with the post (11 Dec 2026: a
+-- Substack post ended in "4 Likes ∙ 1 Restack Comments Write a comment...", so the end was 18 words past the
+-- last thing read aloud and the teleprompter never wrapped). Lines like these at the very end are left out.
+local LEFTOVERS = { "^%d+ likes?$", "^likes?$", "^∙$", "^·$", "^•$", "^|$", "^%d+ restacks?$", "^restacks?$", "^%d* ?comments?$",
+  "^%d+ shares?$", "^share$", "^subscribe$", "^reply$", "^write your reply$", "^write your reply rules$",
+  "^write a comment%.*$", "^leave a comment%.*$", "^add a comment%.*$", "^set standards for community behaviou?r$",
+  "^discussion about this post$", "^top$", "^latest$", "^discussions?$" }
+function P.trimEnd(text)
+  local lines = {}
+  for line in ((text or "") .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
+  while #lines > 0 do
+    local l = lines[#lines]:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    local junk = l == ""
+    for _, pat in ipairs(LEFTOVERS) do if l:match(pat) then junk = true; break end end
+    if not junk then break end
+    lines[#lines] = nil
+  end
+  return table.concat(lines, "\n")
+end
+
 function P.parse(text)
   local tokens, words = {}, {}
-  text = (text or ""):gsub("\r\n?", "\n")
+  text = P.trimEnd((text or ""):gsub("\r\n?", "\n"))
   local pos, brk = 1, 0
   while true do
     local s, e = text:find("%S+", pos)
@@ -337,7 +357,8 @@ setInterval(() => {
     y = lineTop(at);
     // The end: hearing the very last word, or (9 Dec 2026, it never wrapped when the last words were missed or
     // changed) being on the last line or within 8 words of the end and then quiet for 2.5 seconds.
-    const near = conf >= spans.length - 9 || lineTop(conf) === lineTop(spans.length - 1);
+    // 11 Dec 2026: counting where the text has glided to as well, since the speech server can go slow at the end.
+    const near = at >= spans.length - 9 || lineTop(conf) === lineTop(spans.length - 1);
     if(conf >= spans.length - 1 || (near && !paused && lastVoice && now - lastVoice > 2500 && now - upd > 2500)) finish();
   } else {
     if(!paused && !counting) y += speed * dt;
@@ -472,6 +493,8 @@ local function listen()
     if st.fails >= 3 then
       stopListening()
       js("steadyNow('<b>The speech server isn\\'t answering</b> · scrolling instead · [ ] slower, faster')")
+      -- 11 Dec 2026: a frozen server stayed frozen after the teleprompter gave up, and the next dictation was lost.
+      if dictation and dictation.restartServer then dictation.restartServer("the teleprompter got no answer") end
       return
     end
   end
@@ -494,6 +517,9 @@ local function listen()
   local b = "----prompter" .. tostring(math.random(1e9))
   local function field(k, v) return "--" .. b .. '\r\nContent-Disposition: form-data; name="' .. k .. '"\r\n\r\n' .. v .. "\r\n" end
   local body = field("response_format", "text") .. field("audio_ctx", "512")
+    -- No retries at a higher temperature: when Whisper loops on a short clip they took 3 to 5 seconds and the text
+    -- sat still (11 Dec 2026). A quick wrong answer is fine here: the next check, 0.7 s later, puts it right.
+    .. field("temperature", "0") .. field("temperature_inc", "0")
     .. (#before > 0 and field("prompt", table.concat(before, " ")) or "")
     .. "--" .. b .. '\r\nContent-Disposition: form-data; name="file"; filename="p.wav"\r\nContent-Type: audio/wav\r\n\r\n'
     .. wavHeader(#pcm) .. pcm .. "\r\n--" .. b .. "--\r\n"
