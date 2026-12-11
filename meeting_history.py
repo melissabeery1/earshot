@@ -237,21 +237,21 @@ MEASURES = [
                ("Li 2001, cooperative and intrusive interruptions", "https://www.interruptions.net/literature/Li-JLSP01.pdf")]},
 ]
 
-# Not measures: the ideas behind some Where to grow cards on a review. Each card there links here.
+# Not measures: the ideas behind some What worked and Where to grow cards on a review. Each card there links here.
 COACHING = [
-    {"id": "sci-news", "name": "Responding to good news", "kind": "Peer-reviewed study", "used": "Where to grow",
+    {"id": "sci-news", "name": "Responding to good news", "kind": "Peer-reviewed study", "used": "What worked, Where to grow",
      "what": "How you meet someone's good news: engaged and asking for more, or flat, or turning it to yourself.",
      "found": "Across four studies, people whose partners met their good news with active, enthusiastic interest felt "
               "closer and more satisfied. Passive or self-focused replies didn't help, and dismissive ones hurt.",
      "how": "When someone shares a win and the reply moves on or turns to you, the review flags it and gives words to stay on their news.",
      "links": [("Gable, Reis, Impett & Asher 2004, JPSP", "https://doi.org/10.1037/0022-3514.87.2.228")]},
-    {"id": "sci-advice", "name": "Understanding before advice", "kind": "Clinical method", "used": "Where to grow",
+    {"id": "sci-advice", "name": "Understanding before advice", "kind": "Clinical method", "used": "What worked, Where to grow",
      "what": "The urge to fix, reassure or advise before you've understood what the person is dealing with.",
      "found": "Motivational interviewing calls this the righting reflex. Its training, studied in hundreds of trials, "
               "teaches people to reflect and ask first, because advice too early tends to meet resistance.",
      "how": "When advice or comfort comes before a reflection or a question, the review flags it and writes the reflection you could have said.",
      "links": [("Miller & Rollnick, Motivational Interviewing, 4th edition (Guilford)", "https://www.guilford.com/books/Motivational-Interviewing/Miller-Rollnick/9781462552795")]},
-    {"id": "sci-wait", "name": "Waiting for the answer", "kind": "Classroom research", "used": "Where to grow",
+    {"id": "sci-wait", "name": "Waiting for the answer", "kind": "Classroom research", "used": "What worked, Where to grow",
      "what": "Leaving room after you ask a question, instead of answering it yourself or moving on.",
      "found": "Rowe found that when teachers waited three seconds or more after a question, students gave longer, "
               "fuller and more confident answers. The research is from classrooms, not business calls.",
@@ -299,7 +299,7 @@ def science_html():
   <div class="grid pipe">{steps}</div>
   <div class="head"><h2>{t("The measures, and the research behind them")}</h2><p class="sub">{t("Each card says how strong the evidence is. Industry data is useful, but it isn't peer reviewed.")}</p></div>
   <div class="grid measures">{"".join(cards)}</div>
-  <div class="head"><h2>{t("More research behind Where to grow")}</h2><p class="sub">{t("Every Where to grow card on a review names its research. Most use the measures above. These three are the others.")}</p></div>
+  <div class="head"><h2>{t("More research behind your reviews")}</h2><p class="sub">{t("Every What worked and Where to grow card on a review names its research. Most use the measures above. These three are the others.")}</p></div>
   <div class="grid measures">{"".join(coaching)}</div>
   <div class="head"><h2>{t("Looked at, not used")}</h2><p class="sub">{t("Checked during the research and left out, with the reason.")}</p></div>
   <ul class="considered">{considered}</ul>'''

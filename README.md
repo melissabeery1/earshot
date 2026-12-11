@@ -184,7 +184,7 @@ Claude installs everything and walks you through the few switches only you can f
    - an overall grade, whether you got what you came for, and what kind of call it was
    - your own rating next to the review's, so you can see the gap
    - your listening, on the three parts of a published listening scale, with the moment behind each score
-   - three things that worked and three to change, each with the exact words to try next time. Each change names the research it comes from, what that research found, and a link to the study
+   - three things that worked and three to change, each with the exact words to try next time. Each one names the research it comes from, what that research found, and a link to the study
    - four follow-up questions you could have asked, built on what the other person said
    - your timed answers to open questions, from the pitch timer
    - a tighter version of the main thing you explained
