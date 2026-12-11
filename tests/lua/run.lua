@@ -249,6 +249,28 @@ check("a clip that fails is kept to try again; one that works is deleted", funct
   done()
 end)
 
+check("a clip that comes back looping is asked again with the whole clip, and repeats are kept once", function()
+  local D = dictation()
+  local clip = root .. "/tmp/dictation-1-3.wav"
+  write(clip, string.rep("\0", 44) .. string.rep("a", 32000 * 10))           -- ten seconds
+  D.targets[clip] = { pid = 100, name = "Notes", win = 1 }
+  D.transcribe(clip)
+  assert(S.posts[1].body:find('name="audio_ctx"\r\n\r\n704', 1, true), "first try sized to the clip")
+  local loop = "Can we make a list of everything in the package, please? "
+  S.posts[1].fn(200, "Okay. " .. loop .. loop .. loop)
+  eq(#S.posts, 2, "asked again")
+  assert(S.posts[2].body:find('name="audio_ctx"\r\n\r\n1500', 1, true), "second try sees the whole clip")
+  S.posts[2].fn(200, "Okay. " .. loop .. loop)
+  S.runTimers(); S.runTimers()
+  eq(#S.posts, 2, "asked only once more")
+  local typed = S.pasted[#S.pasted].text
+  eq(select(2, typed:gsub("package", "")), 1, "the repeat is typed once: " .. typed)
+  eq(exists(clip), false, "clip deleted once the words are back")
+  local same, cut = D.repeats("no no no I said no")
+  eq(cut, 0, "short repeats people really say stay: " .. same)
+  done()
+end)
+
 check("a timeout keeps the clip too", function()
   local D = dictation()
   local clip = root .. "/tmp/dictation-1-2.wav"

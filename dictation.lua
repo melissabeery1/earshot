@@ -284,8 +284,65 @@ do                                                                   -- left ove
     for name in iter, dir do if name:match("^dictation%-.*%.wav$") then os.remove(TMP .. name) end end
   end
 end
+-- Whisper can get stuck in a loop and write the same sentence over and over (11 Dec 2026: an 18.7-second clip
+-- came back as 174 words, one sentence four times). Normal speech is 2 to 4 words a second. A clip that comes back
+-- much faster than that, or with a run of six or more words repeated back to back, is asked again once with the
+-- whole clip in view and no word list, which is what usually breaks the loop. Anything still repeated is kept once.
+local function norm(w) return (w:lower():gsub("[^%w']", "")) end
+
+local function repeats(t)                                           -- the text with back-to-back repeats kept once, and how many went
+  local w = {}
+  for x in t:gmatch("%S+") do w[#w + 1] = x end
+  local cut, i = 0, 1
+  while i <= #w do
+    local found = false
+    for n = math.floor((#w - i + 1) / 2), 6, -1 do
+      local same = true
+      for k = 0, n - 1 do
+        if norm(w[i + k]) ~= norm(w[i + n + k]) then same = false; break end
+      end
+      if same then
+        while i + 2 * n - 1 <= #w do                                 -- every copy after the first
+          local again = true
+          for k = 0, n - 1 do
+            if norm(w[i + k]) ~= norm(w[i + n + k]) then again = false; break end
+          end
+          if not again then break end
+          for _ = 1, n do table.remove(w, i + n) end
+          cut = cut + n
+        end
+        found = true
+        break
+      end
+    end
+    if not found then i = i + 1 end
+  end
+  local out = table.concat(w, " ")
+  if cut == 0 then return out, 0 end
+  -- The loop usually re-says something from earlier in the clip, so after a loop any sentence that repeats ten
+  -- words in a row from before it is the loop, not her, and goes too.
+  local kept, seen = {}, " "
+  for sentence in out:gmatch("[^%.%?!]+[%.%?!]*%s*") do
+    local ws = {}
+    for x in sentence:gmatch("%S+") do ws[#ws + 1] = norm(x) end
+    local again = false
+    for k = 1, #ws - 9 do
+      if seen:find(" " .. table.concat(ws, " ", k, k + 9) .. " ", 1, true) then again = true; break end
+    end
+    if again then cut = cut + #ws else kept[#kept + 1] = sentence end
+    seen = seen .. table.concat(ws, " ") .. " "
+  end
+  return (table.concat(kept):gsub("%s+$", "")), cut
+end
+
+local function looping(t, secs)
+  local _, n = t:gsub("%S+", "")
+  local _, cut = repeats(t)
+  return cut > 0 or (secs > 3 and n / secs > 6)
+end
+
 local transcribe
-function transcribe(WAV)
+function transcribe(WAV, again)
   local target = targets[WAV]
   targets[WAV] = nil
   local f = io.open(WAV, "rb")
@@ -297,8 +354,8 @@ function transcribe(WAV)
   -- (Apple M4). The window is sized to the clip instead (50 steps a second, plus a margin, at least 512): a
   -- short clip comes back in about a second. Below 512 short clips came back garbled, so that's the floor.
   local secs = math.max(0, #audio - 44) / 32000                     -- 16 kHz, 16-bit, one channel
-  local ctx = math.min(1500, math.max(512, math.ceil((secs * 50 * 1.25 + 64) / 64) * 64))
-  local body = field("response_format", "text") .. field("prompt", words()) .. field("audio_ctx", tostring(ctx))
+  local ctx = again and 1500 or math.min(1500, math.max(512, math.ceil((secs * 50 * 1.25 + 64) / 64) * 64))
+  local body = field("response_format", "text") .. field("prompt", again and "" or words()) .. field("audio_ctx", tostring(ctx))
     .. "--" .. b .. "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
     .. audio .. "\r\n--" .. b .. "--\r\n"
   show("Writing…")
@@ -325,6 +382,14 @@ function transcribe(WAV)
           .. "dictation again in the menu.", 6)
         return
       end
+      if not again and looping(text or "", secs) then
+        local _, n = (text or ""):gsub("%S+", "")
+        trace(("the words came back looping (%d words for %.1f s): asking again with the whole clip"):format(n, secs))
+        targets[WAV] = target; working = true
+        return transcribe(WAV, true)
+      end
+      local fixed, cut = repeats(text or "")
+      if cut > 0 then trace("kept a repeated stretch once (" .. cut .. " words dropped)"); text = fixed end
       os.remove(WAV)                                                 -- the words are back, so the voice clip goes
       if WAV == RETRY and retryTimer then retryTimer:stop() end
       text = tidy(text or "")
@@ -339,7 +404,7 @@ function transcribe(WAV)
     end)
 end
 
-M.transcribe, M.targets = transcribe, targets                         -- for the checks
+M.transcribe, M.targets, M.repeats = transcribe, targets, repeats      -- for the checks
 
 ------------------------------------------------------------------ holding Fn, or double-tapping it for hands-free
 -- Hold Fn: records until you let go. Double-tap Fn: keeps recording with your hands free until you tap Fn

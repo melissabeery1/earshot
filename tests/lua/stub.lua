@@ -154,7 +154,7 @@ hs.task = { new = function(path, done, a, b)
   function t:setEnvironment() return self end
   return t
 end }
-hs.http = { asyncPost = function(url, body, headers, fn) S.posts[#S.posts + 1] = { url = url, fn = fn } end }
+hs.http = { asyncPost = function(url, body, headers, fn) S.posts[#S.posts + 1] = { url = url, body = body, fn = fn } end }
 hs.settings = { store = {} }
 hs.settings.get = function(k) return hs.settings.store[k] end
 hs.settings.set = function(k, v) hs.settings.store[k] = v end
