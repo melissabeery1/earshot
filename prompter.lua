@@ -35,21 +35,31 @@ end
 -- What a blog or social page puts under a post, left behind when it's copied with the post (11 Dec 2026: a
 -- Substack post ended in "4 Likes ∙ 1 Restack Comments Write a comment...", so the end was 18 words past the
 -- last thing read aloud and the teleprompter never wrapped). Lines like these at the very end are left out.
-local LEFTOVERS = { "^%d+ likes?$", "^likes?$", "^∙$", "^·$", "^•$", "^|$", "^%d+ restacks?$", "^restacks?$", "^%d* ?comments?$",
-  "^%d+ shares?$", "^share$", "^subscribe$", "^reply$", "^write your reply$", "^write your reply rules$",
-  "^write a comment%.*$", "^leave a comment%.*$", "^add a comment%.*$", "^set standards for community behaviou?r$",
-  "^discussion about this post$", "^top$", "^latest$", "^discussions?$" }
+-- Only a footer is cut: a run of these lines at the very end, and only if it has at least one line that a page
+-- puts there and a script never would ("4 Likes", "1 Restack", "Write a comment..."). A script that ends on a
+-- word like "Share", "Subscribe" or "Comments" on its own keeps it (11 Dec 2026 review).
+local FOOTER = { "^%d+ likes?$", "^%d+ restacks?$", "^restacks?$", "^%d+ comments?$", "^%d+ shares?$",
+  "^write a comment%.*$", "^leave a comment%.*$", "^add a comment%.*$", "^write your reply$", "^write your reply rules$",
+  "^set standards for community behaviou?r$", "^discussion about this post$" }
+local MAYBE = { "^likes?$", "^∙$", "^·$", "^•$", "^|$", "^comments?$", "^share$", "^subscribe$", "^reply$",
+  "^top$", "^latest$", "^discussions?$" }
+local function any(l, pats) for _, p in ipairs(pats) do if l:match(p) then return true end end end
 function P.trimEnd(text)
   local lines = {}
   for line in ((text or "") .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
-  while #lines > 0 do
-    local l = lines[#lines]:lower():gsub("^%s+", ""):gsub("%s+$", "")
-    local junk = l == ""
-    for _, pat in ipairs(LEFTOVERS) do if l:match(pat) then junk = true; break end end
-    if not junk then break end
-    lines[#lines] = nil
+  local cut, footer = #lines, false
+  while cut > 0 do
+    local l = lines[cut]:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if l == "" or any(l, MAYBE) then
+    elseif any(l, FOOTER) then footer = true
+    else break end
+    cut = cut - 1
   end
-  return table.concat(lines, "\n")
+  if not footer then                                                 -- no footer: only blank lines go
+    cut = #lines
+    while cut > 0 and lines[cut]:match("^%s*$") do cut = cut - 1 end
+  end
+  return table.concat(lines, "\n", 1, cut)
 end
 
 function P.parse(text)
@@ -279,6 +289,7 @@ const $ = id => document.getElementById(id);
 let spans = [], mode = 'voice', chosen = 'voice', size = 34, speed = 40, paused = false, reading = false;
 let conf = 0, wps = 2.4, speaking = false, upd = 0, lag = 1, y = 0, shown = -1, last = 0, endAt = 0, counting = false;
 let drift = 0, lastVoice = 0;   // words past the last confirmed place, while the mic hears you talking
+let gen = 0;   // moves on with every jump, pause, finish or new run, so an answer to an older one can't move the text
 function wordsIn(t){ return (t.match(/\S+/g) || []).length }
 function sum(){
   const n = wordsIn($('script').value), s = Math.round(n / 2.4);
@@ -293,12 +304,12 @@ function start(){
   post({start: true, script: text, mode: chosen, size: size, speed: speed, height: wantHeight()});
 }
 function edit(){
-  reading = false; endAt = 0; $('pill').classList.remove('in');      // endAt = 0 also cancels a pending close
+  reading = false; endAt = 0; gen++; $('pill').classList.remove('in');      // endAt = 0 also cancels a pending close
   setTimeout(() => { $('pill').style.display = 'none'; $('end').style.display = 'none'; post({stop: true}) }, 420);
 }
 function show(list, m, notch){
   document.documentElement.style.setProperty('--notch', notch + 'px');
-  mode = m; reading = true; paused = false; conf = 0; y = 0; shown = -1; speaking = false; endAt = 0; drift = 0;
+  gen++; mode = m; reading = true; paused = false; conf = 0; y = 0; shown = -1; speaking = false; endAt = 0; drift = 0;
   $('end').style.display = 'none'; $('end').classList.remove('show'); $('stage').style.opacity = 1;
   const t = $('text'); t.innerHTML = ''; spans = [];
   t.className = $('glow').className = mode === 'steady' ? 'steady' : '';
@@ -316,7 +327,7 @@ function show(list, m, notch){
   const c = setInterval(() => {
     n--;
     if(n > 0) $('count').textContent = n;
-    else { clearInterval(c); counting = false; $('count').style.display = 'none'; $('stage').style.opacity = 1; last = performance.now(); post({go: true}) }
+    else { clearInterval(c); counting = false; $('count').style.display = 'none'; $('stage').style.opacity = 1; last = performance.now(); post({go: true, gen}) }
   }, 850);
 }
 function back(){ $('pill').style.display = 'none'; $('edit').style.display = 'flex'; requestAnimationFrame(() => requestAnimationFrame(() => $('edit').classList.add('in'))); $('script').focus() }
@@ -326,19 +337,19 @@ function status(text){
   $('light').classList.toggle('off', paused || mode !== 'voice');
 }
 function light(v){ if(v > 0.1) lastVoice = performance.now(); $('light').style.transform = 'scale(' + (1 + Math.min(1, v) * 1.4).toFixed(2) + ')' }
-function follow(t, w, sp, lg){ conf = t; wps = w; speaking = sp; lag = lg; upd = performance.now(); drift = sp ? Math.min(wps * lg, 6) : 0 }
+function follow(t, w, sp, lg, g){ if(g !== gen) return; conf = t; wps = w; speaking = sp; lag = lg; upd = performance.now(); drift = sp ? Math.min(wps * lg, 6) : 0 }
 function steadyNow(why){ mode = 'steady'; $('text').className = $('glow').className = 'steady'; status(why) }
 function lineTop(i){ const s = spans[Math.max(0, Math.min(spans.length - 1, i))]; return s ? s.offsetTop : 0 }
 function jump(i){
   i = Math.max(0, Math.min(spans.length - 1, i));
   conf = i; upd = performance.now(); speaking = false; drift = 0; endAt = 0; unwrap();
   if(mode === 'steady') y = lineTop(i);
-  post({jump: i});
+  gen++; post({jump: i, gen});
 }
 // The end: the mic goes off at once, a martini comes out, then the panel slides back up and the teleprompter closes.
 // Clicking a word or pressing an arrow before then cancels it and carries on reading from there.
 function finish(){
-  if(endAt) return; const at = endAt = performance.now(); post({finished: true});
+  if(endAt) return; const at = endAt = performance.now(); gen++; post({finished: true, gen});
   setTimeout(() => { if(endAt !== at) return; $('stage').style.opacity = 0; $('end').style.display = 'flex'; $('end').classList.add('show') }, 1200);
   setTimeout(() => { if(endAt !== at) return; $('pill').classList.remove('in') }, 5200);
   setTimeout(() => { if(endAt !== at) return; post({close: true}) }, 5800);
@@ -387,7 +398,7 @@ function key(e){
     return;
   }
   if(e.key === 'Escape') edit();
-  else if(e.key === ' '){ e.preventDefault(); paused = !paused; post({pause: paused}); status() }
+  else if(e.key === ' '){ e.preventDefault(); paused = !paused; gen++; post({pause: paused, gen}); status() }
   else if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
     e.preventDefault();
     const t0 = lineTop(conf); let i = conf;
@@ -473,16 +484,31 @@ end
 
 ------------------------------------------------------------------ following your voice
 P.trace = {}
+-- 11 Dec 2026 review: an answer is only used if nothing has happened since it was asked. A jump, a pause, carrying
+-- on, the end, Script, closing, or the speech server restarting all forget the answer that's on its way, so a late
+-- one can't drag the text back to where you were before. The page does the same with its own counter (gen).
+local function forget(why)
+  if not st then return end
+  st.req = (st.req or 0) + 1
+  if st.inflight then P.trace[#P.trace + 1] = string.format("%.1f forgot the answer on its way (%s)", hs.timer.secondsSinceEpoch() - (st.began or 0), why) end
+  st.inflight = false
+end
+P.forget = forget
+local function epoch() return dictation and dictation.serverEpoch and dictation.serverEpoch() or 0 end
+
 local function stopListening()
   if not st then return end
+  forget("stopped listening")
   if st.ticker then st.ticker:stop(); st.ticker = nil end
   if st.meter then st.meter:stop(); st.meter = nil end
   if st.mic then st.mic:terminate(); st.mic = nil end
   os.remove(LIVE)
 end
 
+
 local function listen()
   if not st or st.paused or st.finished then return end
+  if st.epoch and st.epoch ~= epoch() then forget("the speech server restarted") end
   -- 9 Dec 2026: one answer never came back and a separate 12-second timer failed to free it, so the text froze
   -- for good. The check runs here instead, on the loop that runs every 0.7 s: after 5 s it gives up on that answer
   -- (a late one is ignored) and carries on. Three in a row without an answer and it scrolls steadily instead.
@@ -525,19 +551,19 @@ local function listen()
     .. wavHeader(#pcm) .. pcm .. "\r\n--" .. b .. "--\r\n"
   local sent, mine = hs.timer.secondsSinceEpoch(), st
   st.req = (st.req or 0) + 1
-  local req = st.req
-  st.inflight, st.sentAt = true, sent
+  local req, gen, ep = st.req, st.gen or 0, epoch()
+  st.inflight, st.sentAt, st.epoch = true, sent, ep
   hs.http.asyncPost("http://127.0.0.1:" .. PORT .. "/inference", body,
     { ["Content-Type"] = "multipart/form-data; boundary=" .. b },
     function(status, text)
       if st ~= mine then return end                                  -- stopped
-      if req ~= st.req then                                          -- given up on: too late, so only noted
+      if req ~= st.req or ep ~= epoch() then                         -- given up on, or overtaken by what you did: only noted
         P.trace[#P.trace + 1] = string.format("%.1f a late answer came after %.1f s", hs.timer.secondsSinceEpoch() - st.began,
           hs.timer.secondsSinceEpoch() - sent)
         return
       end
       st.inflight = false
-      if st.paused then return end
+      if st.paused or st.finished then return end
       if status ~= 200 then
         st.fails = st.fails + 1
         P.trace[#P.trace + 1] = string.format("%.1f speech server said %s", hs.timer.secondsSinceEpoch() - st.began, tostring(status))
@@ -561,7 +587,7 @@ local function listen()
         st.pos, st.lastMove = at, now
       end
       local tok = st.pos > #st.words and #st.tokens - 1 or st.words[st.pos].tok - 1    -- the window counts from 0
-      js(string.format("follow(%d, %.2f, %s, %.2f)", tok, st.wps, tostring(#heard > 0 and at ~= nil), now - sent + 0.3))
+      js(string.format("follow(%d, %.2f, %s, %.2f, %d)", tok, st.wps, tostring(#heard > 0 and at ~= nil), now - sent + 0.3, gen))
     end)
 end
 
@@ -601,17 +627,22 @@ local function onMessage(m)
     if win then js("show(" .. hs.json.encode(list) .. ", '" .. (m.mode == "steady" and "steady" or "voice") .. "', " .. notchHeight() .. ")") end
     if m.mode ~= "steady" then startListening() end                -- the mic opens during the countdown
   elseif m.go and st and st.mode ~= "steady" then
+    st.gen = m.gen
+    if st.ticker then st.ticker:stop() end
     st.ticker = hs.timer.doEvery(0.7, listen)
   elseif m.jump and st then
+    forget("you moved"); st.gen = m.gen
     st.pos = #st.words + 1
     for i, w in ipairs(st.words) do if w.tok - 1 >= m.jump then st.pos = i; break end end
     if st.finished and st.mode ~= "steady" then                    -- went back after the end: listen again
-      startListening(); st.ticker = hs.timer.doEvery(0.7, listen)
+      startListening(); if st.ticker then st.ticker:stop() end; st.ticker = hs.timer.doEvery(0.7, listen)
     end
     st.lastMove, st.finished = nil, false
   elseif m.pause ~= nil and st then
+    forget(m.pause and "paused" or "carried on"); st.gen = m.gen
     st.paused = m.pause
   elseif m.finished and st then
+    forget("the end"); st.gen = m.gen
     st.finished = true
     stopListening()                                                -- the mic goes off as soon as you reach the end
   elseif m.stop then

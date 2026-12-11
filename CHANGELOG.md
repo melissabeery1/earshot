@@ -41,6 +41,9 @@
 - **Dictation pastes even when Chrome has left secure typing on.** A password field turns on secure typing for the whole Mac, and Chrome sometimes leaves it on after you move away. Earshot then refused every paste, everywhere. It now only refuses when the app you're in is the one with secure typing on.
 - **Transcripts no longer slow dictation.** Call transcripts run at low priority, so a long one finishes a little later instead of making dictation crawl.
 - **A speech server stuck at startup is restarted.** One that never began listening was missed by the check every 2.5 minutes. It's now restarted once it has had 90 seconds to start.
+- **A frozen speech server is forced off and on, and your words come back.** A dictation that gets no answer keeps its recording, restarts the server and tries again by itself, twice at most. The words are typed only if you're still in the same app, window and text box, within 3 minutes, with secure typing off and you not mid-typing. Otherwise they go on the clipboard and into `rescued/`, with a notification, and Control-Option-V pastes them. If both tries fail, the recording is copied into `rescued/` and **Try my last dictation again** still works.
+- **The teleprompter ignores answers that are out of date.** Clicking a word, an arrow key, pausing, carrying on, the end, Script, closing or a speech server restart all drop the answer on its way, so a late one can't drag the text back.
+- **A pasted post's footer is left off the script,** such as "4 Likes", "1 Restack" and "Write a comment...", so the teleprompter can reach the end. A script that ends on a word like "Share" or "Subscribe" keeps it.
 
 ## 0.9, December 2026
 

@@ -197,5 +197,25 @@ hs.eventtap = setmetatable({
   end,
 }, { __index = function(t, k) local v = stub("hs.eventtap." .. k); rawset(t, k, v); return v end })
 
+-- The focused text box (S.box: an id, or nil when none can be told), whether you're typing (S.idle seconds), and
+-- notifications. The same id gives back the same element, so == works as it does for real elements.
+S.box, S.idle, S.notes = 1, 60, {}
+local boxes = {}
+local function element(id)
+  if not boxes[id] then
+    boxes[id] = { attributeValue = function(_, k) if k == "AXRole" then return "AXTextArea" end end,
+                  isAttributeSettable = function() return true end }
+  end
+  return boxes[id]
+end
+local function focused() return { attributeValue = function(_, k) if k == "AXFocusedUIElement" and S.box then return element(S.box) end end } end
+hs.axuielement = { systemWideElement = focused, applicationElement = focused }
+hs.host = { idleTime = function() return S.idle end }
+hs.notify = { new = function(a, b)                                  -- new(attributes) or new(fn, attributes)
+  local t = type(a) == "table" and a or b or {}
+  local n = { send = function(self) S.notes[#S.notes + 1] = t.informativeText; return self end }
+  return setmetatable(n, { __index = function() return function(self) return self end end })
+end }
+
 S.stub = stub
 return S

@@ -71,12 +71,15 @@ end
 killStrays()                                                      -- leftovers from an earlier load
 -- A server can freeze without quitting: it keeps its port but never answers, so every clip would sit on
 -- "Writing…" for good. A server that stops answering is forced off and started fresh.
+local serverEpoch = 0                                                -- goes up on every restart
 local function restartServer(why)
   print("dictation: speech server stopped answering (" .. why .. "), restarting it")
+  serverEpoch = serverEpoch + 1
   server = nil
   startServer()
 end
 M.restartServer = restartServer                                     -- the teleprompter uses it too
+M.serverEpoch = function() return serverEpoch end                   -- so the teleprompter can tell its answers are from before a restart
 
 ------------------------------------------------------------------ the little pill on screen
 local pill
@@ -216,7 +219,61 @@ local function hold(text, why)
 end
 M.held = function() return held end                                   -- for the checks
 
+-- 11 Dec 2026 review: words from a recording that's typed by itself later (after the speech server got stuck) go in
+-- only if you're still in the same app, the same window and the same text box, nothing is using secure typing
+-- anywhere, it's within 3 minutes, and you're not typing right then. Otherwise they go on the clipboard, into a
+-- file in rescued/, and Control-Option-V, with a notification, and nothing is typed anywhere.
+local EDITABLE = { AXTextField = true, AXTextArea = true, AXComboBox = true, AXSearchField = true }
+local function textBoxNow()                                          -- the focused text box, or nil if it can't be told
+  local ok, el = pcall(function()
+    local app = hs.application.frontmostApplication()
+    local e = app and hs.axuielement.applicationElement and hs.axuielement.applicationElement(app):attributeValue("AXFocusedUIElement")
+    e = e or hs.axuielement.systemWideElement():attributeValue("AXFocusedUIElement")
+    if not e then return nil end
+    if EDITABLE[e:attributeValue("AXRole") or ""] or e:isAttributeSettable("AXValue") == true then return e end
+  end)
+  return ok and el or nil
+end
+M.textBoxNow = textBoxNow                                             -- the checks swap it
+local RESCUED = HERE .. "/rescued/"
+local function rescue(text, why)                                     -- words that came back but can't be typed safely
+  hs.fs.mkdir(RESCUED)
+  local name = RESCUED .. os.date("%Y-%m-%d-%H%M%S") .. ".txt"
+  local f = io.open(name, "w")
+  if f then f:write(text, "\n"); f:close() end
+  hs.pasteboard.setContents(text)
+  held = text
+  if heldTimer then heldTimer:stop() end
+  heldTimer = hs.timer.doAfter(600, function() held = nil end)
+  trace("recovered words not typed (" .. why .. "): on the clipboard and in rescued/")
+  local msg = "Your recovered dictation is on the clipboard (" .. why .. "). Paste it where you want it."
+  hs.alert.show(msg, 8)
+  if hs.notify then hs.notify.new({ title = "Earshot", informativeText = msg, withdrawAfter = 0 }):send() end
+end
+M.rescue = rescue
+local function safeForRecovered(target)                              -- nil if it's safe, else why not
+  local r = target.recovery
+  if hs.eventtap.isSecureInputEnabled and hs.eventtap.isSecureInputEnabled() then return "secure typing is on" end
+  if hs.timer.secondsSinceEpoch() - (r.at or 0) > 180 then return "it took more than 3 minutes" end
+  local now = focusNow()
+  if not (target.pid and target.win and now.pid == target.pid and now.win == target.win) then return "you've moved to " .. now.name end
+  local box = M.textBoxNow()
+  if not (box and r.box and box == r.box) then return "the text box you were in isn't the one in front" end
+  if hs.host and hs.host.idleTime and hs.host.idleTime() < 1.5 then return "you were typing" end
+end
+M.safeForRecovered = safeForRecovered
+
 local function paste(text, target, again)
+  if target and target.recovery then
+    local r = target.recovery
+    if r.delivered then trace("recovered words already handled: not typed twice"); return end
+    r.delivered = true
+    local why = safeForRecovered(target)
+    if why then return rescue(text, why) end
+    trace("typing the recovered words back where you were")
+    rawPaste(text); remember(text)
+    return
+  end
   if secureTyping() then
     return hold(text, "A password field or secure typing is on, so nothing was pasted.")
   end
@@ -285,12 +342,36 @@ local targets = {}                                                   -- clip pat
 -- menu instead of saying it all over. It's deleted once its words are back, or after the hour.
 local RETRY = TMP .. "earshot-retry.wav"
 local retryTimer
-local function keepForRetry(WAV)
-  os.remove(RETRY)
-  if WAV ~= RETRY and not os.rename(WAV, RETRY) then os.remove(WAV); return end
+local recovery                                                       -- the kept recording, while it's typed by itself
+-- rescued/: words and recordings that couldn't be typed by themselves. Only on this Mac, cleared after 7 days.
+local function saveRecording(at)
+  hs.fs.mkdir(HERE .. "/rescued")
+  local copy = HERE .. "/rescued/" .. os.date("%Y-%m-%d-%H%M%S", math.floor(at or os.time())) .. ".wav"
+  local i, o = io.open(RETRY, "rb"), io.open(copy, "wb")
+  if i and o then o:write(i:read("*a")) end
+  if i then i:close() end
+  if o then o:close() end
+end
+do
+  local ok, iter, dir = pcall(hs.fs.dir, HERE .. "/rescued")
+  if ok and iter then
+    for name in iter, dir do
+      local a = name:match("^%d") and hs.fs.attributes(HERE .. "/rescued/" .. name)
+      if a and os.time() - a.modification > 7 * 86400 then os.remove(HERE .. "/rescued/" .. name) end
+    end
+  end
+end
+local function keepForRetry(WAV, target)
+  if WAV ~= RETRY then                                               -- a new recording: it takes the kept one's place
+    if recovery and hs.fs.attributes(RETRY) then saveRecording(recovery.at) end   -- one still waiting isn't lost
+    os.remove(RETRY)
+    if not os.rename(WAV, RETRY) then os.remove(WAV); return end
+    recovery = { tries = 0, target = target, at = hs.timer.secondsSinceEpoch() }
+  end                                                                -- (a retry that failed keeps its recording: 11 Dec review)
   if retryTimer then retryTimer:stop() end
   retryTimer = hs.timer.doAfter(3600, function() os.remove(RETRY) end)
 end
+M.recovery = function() return recovery end                         -- for the checks
 do                                                                   -- left over from before a restart
   local a = hs.fs.attributes(RETRY)
   if a and os.time() - a.modification > 3600 then os.remove(RETRY) end
@@ -360,21 +441,44 @@ end
 -- no answer, and the old fix only "started" a server that still looked like it was running, so nothing changed
 -- and the words had to be dug out by hand. Now a clip that gets no answer forces the server off and on, and the
 -- kept recording is tried again by itself once the fresh server is up, typed where you were. Twice at most.
-local autoTries = 0
+-- 11 Dec 2026 review: twice at most, then the recording is copied into rescued/ (kept past the hour) and the menu
+-- can still try it. If you're dictating when a try is due it waits for you, up to 2 minutes, instead of being lost.
 local transcribe
-local function retryLater(target, why)
-  if autoTries >= 2 then
-    hs.alert.show("Dictation is stuck. Your recording is kept: choose Try my last dictation again in the menu.", 6)
-    return
+local function giveUp(r, why)
+  if recovery ~= r then return end
+  recovery = nil
+  saveRecording(r.at)
+  trace("gave up typing the kept recording by itself (" .. why .. "): copied to rescued/")
+  hs.alert.show("Dictation is stuck. Your recording is saved in rescued/: choose Try my last dictation again in the menu.", 8)
+end
+local function retryLater(why)
+  local r = recovery
+  if not r then return end
+  if r.tries >= 2 then return giveUp(r, "two tries") end
+  r.tries = r.tries + 1
+  if not r.box and r.target then                                     -- the text box you're in, if you're still where you were
+    local now = focusNow()
+    if now.pid == r.target.pid and now.win == r.target.win then r.box = M.textBoxNow() end
   end
-  autoTries = autoTries + 1
   hs.alert.show(why .. " Your recording is kept and will be typed in a few seconds.", 5)
-  hs.timer.doAfter(12, function()
-    if working or (M.busy and M.busy()) or not hs.fs.attributes(RETRY) then return end   -- you're dictating: left for the menu
+  if r.timer then r.timer:stop() end                                 -- never two tries waiting at once
+  local waited = 0
+  local function try()
+    if recovery ~= r or not hs.fs.attributes(RETRY) then return end  -- already typed, tried from the menu, or replaced
+    if working or (M.busy and M.busy()) then                          -- you're dictating: wait for you
+      waited = waited + 5
+      if waited > 120 then return giveUp(r, "you were busy") end
+      r.timer = hs.timer.doAfter(5, try)
+      return
+    end
     trace("trying the kept recording again")
-    targets[RETRY] = target; working = true
+    local t = {}
+    for k, v in pairs(r.target or {}) do t[k] = v end
+    t.recovery = r
+    targets[RETRY] = t; working = true
     transcribe(RETRY)
-  end)
+  end
+  r.timer = hs.timer.doAfter(12, try)
 end
 
 function transcribe(WAV, again)
@@ -397,10 +501,10 @@ function transcribe(WAV, again)
   local done, asked = false, hs.timer.secondsSinceEpoch()
   local guard = hs.timer.doAfter(math.max(20, (lastHeld or 0) * 2), function()   -- no answer: the server is stuck
     if done then return end
-    done = true; working = false; hide(); keepForRetry(WAV)
+    done = true; working = false; hide(); keepForRetry(WAV, target)
     trace("no answer: restarting the speech server")
     restartServer("a clip got no answer")
-    retryLater(target, "Dictation got stuck and is restarting.")
+    retryLater("Dictation got stuck and is restarting.")
   end)
   hs.http.asyncPost("http://127.0.0.1:" .. PORT .. "/inference", body,
     { ["Content-Type"] = "multipart/form-data; boundary=" .. b },
@@ -411,18 +515,17 @@ function transcribe(WAV, again)
       hide()
       trace("server answered: status " .. tostring(status) .. ", " .. #(text or "") .. " characters")
       if status ~= 200 then                                          -- no words: the clip is kept to try again
-        keepForRetry(WAV)
+        keepForRetry(WAV, target)
         if hs.timer.secondsSinceEpoch() - asked > 15 then            -- it waited and gave up: the server is frozen
           trace("no answer: restarting the speech server")
           restartServer("a clip waited " .. math.floor(hs.timer.secondsSinceEpoch() - asked) .. " s for an answer")
-          retryLater(target, "Dictation got stuck and is restarting.")
+          retryLater("Dictation got stuck and is restarting.")
         else                                                         -- turned away at once: still starting up
           startServer()
-          retryLater(target, "Dictation is starting up.")
+          retryLater("Dictation is starting up.")
         end
         return
       end
-      autoTries = 0
       if not again and looping(text or "", secs) then
         local _, n = (text or ""):gsub("%S+", "")
         trace(("the words came back looping (%d words for %.1f s): asking again with the whole clip"):format(n, secs))
@@ -432,7 +535,11 @@ function transcribe(WAV, again)
       local fixed, cut = repeats(text or "")
       if cut > 0 then trace("kept a repeated stretch once (" .. cut .. " words dropped)"); text = fixed end
       os.remove(WAV)                                                 -- the words are back, so the voice clip goes
-      if WAV == RETRY and retryTimer then retryTimer:stop() end
+      if WAV == RETRY then                                           -- the kept recording is done with
+        if retryTimer then retryTimer:stop() end
+        if recovery and recovery.timer then recovery.timer:stop() end
+        recovery = nil
+      end
       text = tidy(text or "")
       trace(text == "" and "nothing to type (silence, or only filler)" or ("typing " .. select(2, text:gsub("%S+", "")) .. " words into " .. ((hs.application.frontmostApplication() or {}).name and hs.application.frontmostApplication():name() or "?")))
       if text == "" then return end
