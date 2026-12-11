@@ -2,6 +2,12 @@
 
 ## 0.10, December 2026
 
+### Graded against the time you had
+
+- Earshot now saves how long each call was booked for, from your calendar, and the review page shows it beside the kind of call: booked, how long it ran, and how much over or to spare.
+- The review grades the moves that take seconds the same at any length: letting them finish, asking what else, naming a feeling. On a call with a time limit it no longer counts a lightly touched second topic against you, gives only the one or two follow-ups that mattered most, and credits steering the time (naming the time, parking a topic, summing up before moving on).
+- The research is on The science tab: calls with a time limit, asking what else (Heritage 2007) and steering the time (Lehmann-Willenbrock 2013). The full notes are in docs/research-time-limits.md.
+
 ### The research behind every card
 
 - Every What worked, Where to grow, Follow-ups and How you came across card now ends with **The research**: the study the advice comes from, what it found, a link to the paper, and **How Earshot uses it**, which opens that study's card on The science tab.

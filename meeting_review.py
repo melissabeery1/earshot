@@ -199,6 +199,12 @@ GROW_SCIENCE = {
     "righting_reflex": ("Understanding before advice", "Miller & Rollnick 2023",
                         "Motivational interviewing names the urge to fix things the righting reflex, and trains people to reflect and ask before they advise.",
                         ("Miller & Rollnick, Motivational Interviewing, 4th edition", "https://www.guilford.com/books/Motivational-Interviewing/Miller-Rollnick/9781462552795"), "sci-advice"),
+    "steering": ("Steering the time", "Lehmann-Willenbrock et al. 2013",
+                 "In 59 recorded team meetings, remarks that steered the talk, like getting back to the point or parking a topic, were followed by clear plans and less drifting.",
+                 ("Lehmann-Willenbrock, Allen & Kauffeld 2013, JACR", "https://doi.org/10.1080/00909882.2013.844847"), "sci-steer"),
+    "agenda": ("Asking what else", "Heritage et al. 2007",
+               "Asking \"Is there something else?\" early cleared 78% of concerns that would have gone unsaid, without making visits longer. \"Anything else?\" didn't help.",
+               ("Heritage, Robinson, Elliott, Beckett & Wilkes 2007, JGIM", "https://doi.org/10.1007/s11606-007-0279-0"), "sci-agenda"),
     # How you came across: how what you say lands, rather than how you listen
     "warmth": ("Warmth and competence", "Fiske, Cuddy & Glick 2007",
                "People size each other up on two things: warmth (are you on my side?) and competence (can you do it?). Warmth is judged first.",
@@ -347,7 +353,9 @@ SCHEMA = {"type": "object", "properties": {
                      "the published idea this win shows: follow_up (Huang 2017), reflection (MITI), sensing / processing / "
                      "responding (Bodie 2011), talk_share or monologue (Gong: handing the floor back), overlap (letting them "
                      "finish), wait_time (leaving room for the answer, Rowe 1986), good_news (meeting their good news with "
-                     "interest, Gable 2004), righting_reflex (understanding before advising, Miller & Rollnick)"}},
+                     "interest, Gable 2004), righting_reflex (understanding before advising, Miller & Rollnick), agenda (asking "
+                     "what else was on their mind, Heritage 2007), steering (naming the time, parking a topic, summing up before "
+                     "moving on, Lehmann-Willenbrock 2013)"}},
         "required": ["title", "moment", "why_it_worked", "research"]}},
     "fixes": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "object", "properties": {
         "title": {"type": "string", "description": "under 8 words"},
@@ -358,10 +366,12 @@ SCHEMA = {"type": "object", "properties": {
                      "the published idea this fix comes from: follow_up (Huang 2017), reflection (MITI), sensing / processing / "
                      "responding (Bodie 2011), talk_share or monologue (Gong), overlap (taking the floor mid-thought), "
                      "wait_time (asking, then not leaving room for the answer, Rowe 1986), good_news (how you met their good "
-                     "news, Gable 2004), righting_reflex (advice or comfort before understanding, Miller & Rollnick). "
-                     "none only for a recording or setup problem"}},
+                     "news, Gable 2004), righting_reflex (advice or comfort before understanding, Miller & Rollnick), "
+                     "agenda (not asking what else was on their mind, Heritage 2007), steering (losing the thread with no word about "
+                     "the time). none only for a recording or setup problem"}},
         "required": ["title", "moment", "what_happened", "try_this", "research"]}},
-    "missed_follow_ups": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "object", "properties": {
+    "time_note": {"type": "string", "description": "one sentence on how the time limit shaped the call, or on its pace when no limit is known"},
+    "missed_follow_ups": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "object", "properties": {
         "time": {"type": "string"},
         "they_said": {"type": "string", "description": "under 20 words"},
         "ask": {"type": "string", "description": "the follow-up question, in the user's voice"},
@@ -395,7 +405,7 @@ SCHEMA = {"type": "object", "properties": {
         "required": ["topic", "time", "took", "say_this"]},
     "next_call": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string",
                   "description": "a habit for the user's next call, an imperative under 14 words"}}},
-    "required": ["call_title", "call_type", "goal_check", "verdict", "one_thing", "listening_scale", "wins", "fixes", "missed_follow_ups", "reflections",
+    "required": ["call_title", "call_type", "goal_check", "verdict", "one_thing", "listening_scale", "wins", "fixes", "time_note", "missed_follow_ups", "reflections",
                  "came_across", "tighter_version", "next_call"]}
 
 PROMPT = """You are reviewing a recorded call to coach the user (labelled "Me") on active listening and on how
@@ -420,6 +430,20 @@ Rules:
 - Judge only what can be heard in the call: what was said, and how the talk went back and forth. Don't guess at
   anyone's personality, intelligence, motives or feelings, and don't diagnose. Say what they did and what to try.
 - The listening scorecard below was worked out from the audio and is accurate on timing. Use its numbers.
+- Judge listening against the time there was (the Time line below). Research on time-limited conversations
+  (doctors' visits, meetings, sales calls) finds that good communicators cover the main topic in depth and the
+  rest briefly; the studies behind "ask more follow-ups" had no time limit. So:
+  * At any length, grade these the same, because each costs only seconds: letting them finish, above all their
+    opening; asking "is there something else?" early (agenda); naming a feeling or worry they showed; not asking a
+    question and then answering it yourself.
+  * When time was limited, don't count it against the user that a second or third topic got little or no follow-up,
+    or that there were few follow-ups overall. Leaving something is a miss only when it was the main topic, a worry
+    or feeling, or big news, and they moved on without a word.
+  * Give credit for steering the time: naming the time left, parking a topic out loud ("let's come back to that"),
+    summing up before moving on. These are wins with research "steering".
+  * In missed_follow_ups, give up to four, but when time was limited give only the ones that mattered most: one or
+    two is right.
+  * In time_note, say in one sentence how the time shaped the call, for example what it fairly left out.
 - Judge the call by what it was for. {goal_line} Decide what kind of call it was. When the user's role was mainly
   to answer (being interviewed or advised), long answers and a high talk share are expected: don't count them
   against them, and say so. In goal_check, say whether they got what they came for.
@@ -432,6 +456,38 @@ LISTENING SCORECARD (coach.md):
 TRANSCRIPT (transcript.md):
 {transcript}
 """
+
+
+def time_budget(folder):
+    """How long the call was booked for and how long it ran, in minutes, or None when no booked time is known.
+    The booked time comes from the calendar event (meeting.json booked_start / booked_end, saved when recording starts)."""
+    try:
+        meta = json.load(open(os.path.join(folder, "meeting.json")))
+        start, end, began = meta.get("booked_start"), meta.get("booked_end"), meta.get("started")
+    except (OSError, ValueError):
+        return None
+    if not (isinstance(start, (int, float)) and isinstance(end, (int, float)) and end > start):
+        return None
+    try:
+        ran = float(json.load(open(os.path.join(folder, "coach.json")))["length_min"])
+    except (OSError, ValueError, KeyError, TypeError):
+        ran = None
+    left = (end - began) / 60 if isinstance(began, (int, float)) else (end - start) / 60
+    return {"booked": round((end - start) / 60), "left": max(0, round(left)), "ran": None if ran is None else round(ran),
+            "over": None if ran is None else round(ran - left)}
+
+
+def time_words(tb):
+    """The time budget in plain words, for the review page and for Claude."""
+    if not tb:
+        return ""
+    out = f"Booked for {tb['booked']} minutes"
+    if tb["left"] < tb["booked"] - 2:
+        out += f", {tb['left']} left when recording started"
+    if tb["ran"] is not None:
+        over = tb["over"]
+        out += f". Ran {tb['ran']}" + (f", {over} over" if over >= 2 else f", {-over} to spare" if over <= -2 else ", on time")
+    return out + "."
 
 
 def ask_claude(folder, send=False):
@@ -455,6 +511,9 @@ def ask_claude(folder, send=False):
         notes = (json.load(open(os.path.join(folder, "meeting.json"))).get("notes") or "").strip()
     except (OSError, ValueError):
         notes = ""
+    tb = time_budget(folder)
+    time_line = (f"Time: {time_words(tb)} Judge what got covered against that time (the time rules above)." if tb else
+                 "Time: no booked length is known for this call, so don't assume it had a time limit, or that it didn't.")
     timed = pitches(folder)
     if timed:                                   # your answers to open questions, timed live (pitch timer)
         goal_line += " Their answers to open questions, timed live: " + "; ".join(
@@ -467,7 +526,7 @@ def ask_claude(folder, send=False):
         run = subprocess.run([CLAUDE, "-p", "--no-session-persistence", "--model", "opus", "--output-format", "json",
                               "--tools", "", *CLAUDE_LEAN, "--json-schema", json.dumps(SCHEMA)],
                              input=PROMPT.format(coach=wrap("scorecard", coach), transcript=wrap("transcript", transcript),
-                                                 goal_line=goal_line, untrusted=UNTRUSTED), capture_output=True,
+                                                 goal_line=goal_line + " " + time_line, untrusted=UNTRUSTED), capture_output=True,
                              text=True, timeout=900, env=claude_env(), cwd=lean_dir())
     except subprocess.TimeoutExpired:
         raise SystemExit("The review timed out after 15 minutes. Try again from Recent meetings.")
@@ -801,6 +860,7 @@ def page(folder, r):
     <div class="gcell"><span>{"Your goal" if stated else "What you likely wanted"}</span>{t(stated or (gc or {}).get("goal", ""))}</div>
     <div class="gcell res {cls}"><span>Did you get it?</span>{t(res + ". " + (gc or {}).get("why", "")) if res else ""}</div>
     <div class="gcell"><span>Kind of call</span>{t(ctype or "")}</div>
+    <div class="gcell"><span>Time</span>{t(time_words(time_budget(folder)) or "No booked time known.")}<small>{t(r.get("time_note", ""))}</small></div>
   </div>'''
     selfline = ""
     if me.get("sensing") or me.get("processing") or me.get("responding"):
@@ -890,6 +950,8 @@ nav.sticky .all {{ color: var(--red); flex: none; }}
 .talk-bar {{ height: 12px; border-radius: 99px; background: var(--blue); overflow: hidden; }}
 .talk-bar i {{ display: block; height: 100%; background: var(--red); }}
 .goalrow, .selfrow {{ display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 14px; margin-top: 24px; }}
+.goalrow {{ grid-template-columns: 2fr 2fr 1fr 2fr; }}
+.gcell small {{ display: block; margin-top: 4px; font-size: 14px; color: var(--soft); }}
 .selfrow {{ grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }}
 .gcell {{ display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line);
   border-radius: 14px; padding: 12px 16px; }}

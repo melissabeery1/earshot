@@ -674,6 +674,8 @@ function M.start(goal, localOnly, noStop)
   local pre = ev and hs.fs.attributes(MEET .. "/prep.json") and prepOf(hs.json.read(MEET .. "/prep.json") or {}, ev) or {}
   if meta then meta:write(hs.json.encode({ started = os.time(), app = app, goal = goal, notes = pre.notes or "",
     event = ev and ev.title or "", people = ev and ev.people or {},
+    -- the time the call was booked for: the review judges what got covered against it (meeting_review.time_budget)
+    booked_start = ev and evTime(ev) or nil, booked_end = ev and evTime(ev, "end") or nil,
     local_only = localOnly == true or cloudChoice() ~= "on" })); meta:close() end   -- coaching off: kept on the Mac
   active = { folder = folder, started = os.time(), lastSound = os.time(), noStop = noStop == true }
   -- a webinar you only watch still gets its review, but stays out of your average (meeting_review.left_out)

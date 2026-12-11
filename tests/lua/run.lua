@@ -119,6 +119,17 @@ check("a call recorded with coaching off or unchosen is saved as kept on the Mac
   end
 end)
 
+check("a call from the calendar keeps the time it was booked for", function()
+  fresh({ choice = "on" })
+  local M = load("meetings.lua")
+  M.pendingEvent = { title = "Sync with Sam", start_ts = 2000000000, end_ts = 2000001800, people = {} }
+  M.start("a goal", false, false)
+  local name = run("ls " .. sh(meet) .. " | grep '^20'"):gsub("%s+$", "")
+  local meta = S.json.decode(read(meet .. "/" .. name .. "/meeting.json"))
+  eq(meta.booked_start, 2000000000, "start"); eq(meta.booked_end, 2000001800, "end")
+  done()
+end)
+
 check("the first-use choice is saved, and follow-ups ask first on a new Mac", function()
   fresh()
   local M = load("meetings.lua")

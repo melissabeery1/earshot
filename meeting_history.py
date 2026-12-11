@@ -239,6 +239,33 @@ MEASURES = [
 
 # Not measures: the ideas behind some What worked and Where to grow cards on a review. Each card there links here.
 COACHING = [
+    {"id": "sci-time", "name": "Calls with a time limit", "kind": "Several studies", "used": "Every review",
+     "what": "Most calls are booked for a set time, so you can't follow up on everything they say.",
+     "found": "In 392 recorded doctor visits, a median 16 minutes covered six topics: about five minutes on the main one and "
+              "a minute on each of the rest (Tai-Seale 2007). The studies behind \"ask more follow-ups\" used 15-minute chats "
+              "between strangers with no agenda, and the effect was small (Huang 2017). Patients left to finish took only "
+              "about six seconds longer (Marvel 1999).",
+     "how": "Earshot saves the time each call was booked for from your calendar. The review grades the moves that cost "
+            "seconds the same at any length: letting them finish, asking what else, naming a feeling. On a call with a time "
+            "limit it doesn't count a lightly touched second topic against you, gives only the follow-ups that mattered "
+            "most, and credits steering the time.",
+     "links": [("Tai-Seale, McGuire & Zhang 2007, Health Services Research", "https://doi.org/10.1111/j.1475-6773.2006.00689.x"),
+               ("Marvel, Epstein, Flowers & Beckman 1999, JAMA", "https://doi.org/10.1001/jama.281.3.283"),
+               ("Mastroianni et al. 2021, PNAS: conversations rarely end when people want", "https://doi.org/10.1073/pnas.2011809118")]},
+    {"id": "sci-agenda", "name": "Asking what else", "kind": "Randomised study", "used": "What worked, Where to grow",
+     "what": "Asking early what else is on their mind, so the time goes to what matters to them.",
+     "found": "20 doctors and 224 patients: asking \"Is there something else you'd like to address?\" cleared 78% of concerns "
+              "that would otherwise have gone unsaid, and visits were no longer. \"Anything else?\" did no better than not asking.",
+     "how": "Asking what else near the start is a win at any length. Finding out at the end that something big never came up is flagged.",
+     "links": [("Heritage, Robinson, Elliott, Beckett & Wilkes 2007, JGIM", "https://doi.org/10.1007/s11606-007-0279-0")]},
+    {"id": "sci-steer", "name": "Steering the time", "kind": "Peer-reviewed study", "used": "What worked, Where to grow",
+     "what": "Naming the time left, parking a topic out loud (\"let's come back to that\"), or summing up before moving on.",
+     "found": "In 59 recorded team meetings across 19 organisations, steering remarks were followed by planning who does "
+              "what, and by less drifting and complaining. Studies of how people change topic find that a short summing-up "
+              "makes moving on feel fair (Drew & Holt 1998).",
+     "how": "Steering counts as a win. No study yet shows it makes the other person like you more, so it's credited as good practice.",
+     "links": [("Lehmann-Willenbrock, Allen & Kauffeld 2013, JACR", "https://doi.org/10.1080/00909882.2013.844847"),
+               ("Drew & Holt 1998, Language in Society", "https://doi.org/10.1017/S0047404500020200")]},
     {"id": "sci-warmth", "name": "Warmth and competence", "kind": "Research review", "used": "How you came across",
      "what": "The two things people judge in anyone they meet: are you on my side, and can you do what you say?",
      "found": "Fiske and colleagues pulled together decades of studies: these two judgments explain most of how we see "
