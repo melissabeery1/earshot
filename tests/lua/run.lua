@@ -264,11 +264,46 @@ check("if you moved to another app, nothing is pasted and the words wait", funct
   done()
 end)
 
-check("another window of the same app counts as moving", function()
+check("another window of the same app counts as moving, after a second's look", function()
   local D = dictation()
-  S.front = { pid = 100, name = "Notes", win = 2 }
+  S.front = { pid = 100, name = "Notes", win = 2 }; S.keysWin = 2
   D.paste("x ", { pid = 100, name = "Notes", win = 1 })
-  eq(#S.pasted, 0)
+  eq(#S.pasted, 0, "not at once")
+  for _ = 1, 5 do S.runTimers() end                                     -- five looks, a second in all
+  eq(#S.pasted, 0, "never"); eq(D.held(), "x ")
+  assert(S.alerts[#S.alerts]:find("another Notes window"), S.alerts[#S.alerts])
+  done()
+end)
+
+check("a pop-up in the same app doesn't hold your words when your text box is still in your window", function()
+  local D = dictation()
+  S.front = { pid = 100, name = "Chrome", win = 9 }; S.keysWin = 1      -- a suggestion list in front, typing still yours
+  D.paste("hello ", { pid = 100, name = "Chrome", win = 1 })
+  eq(#S.pasted, 1); eq(S.pasted[1].text, "hello "); eq(D.held(), nil)
+  done()
+end)
+
+check("if your window comes back within a moment, the words go in, and a quick second dictation follows in order", function()
+  local D = dictation()
+  S.front = { pid = 100, name = "Chrome", win = 9 }; S.keysWin = nil     -- can't tell where typing goes
+  D.paste("one ", { pid = 100, name = "Chrome", win = 1 })
+  D.paste("two ", { pid = 100, name = "Chrome", win = 1 })
+  eq(#S.pasted, 0, "waits")
+  S.front = { pid = 100, name = "Chrome", win = 1 }
+  for _ = 1, 3 do S.runTimers() end
+  eq(#S.pasted, 1); eq(S.pasted[1].text, "one two "); eq(D.held(), nil)
+  assert(read(install .. "/history.txt"):find("one two"))
+  done()
+end)
+
+check("moving to another app while the words wait still holds them", function()
+  local D = dictation()
+  S.front = { pid = 100, name = "Chrome", win = 9 }
+  D.paste("private ", { pid = 100, name = "Chrome", win = 1 })
+  S.front = { pid = 200, name = "Slack", win = 7 }
+  S.runTimers()
+  eq(#S.pasted, 0); eq(D.held(), "private ")
+  assert(S.alerts[#S.alerts]:find("Slack"))
   done()
 end)
 

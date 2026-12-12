@@ -274,6 +274,55 @@ local function safeForRecovered(target)                              -- nil if i
 end
 M.safeForRecovered = safeForRecovered
 
+-- 12 Dec 2026: 55 words were held back with "You moved to Google Chrome" when you were still in Chrome. Chrome
+-- briefly put something else in front (a suggestion list or a pop-up), so its front window changed for a moment
+-- while your typing still went to your text box. Now, inside the same app, it asks which window your text box is
+-- in, and if that's still yours the words go in. If it can't tell, it looks again for up to a second before
+-- holding them. Another app always holds them at once, as before.
+local function keysWindow()                                         -- the window your typing goes to, or nil
+  local ok, id = pcall(function()
+    local app = hs.application.frontmostApplication()
+    local e = app and hs.axuielement.applicationElement(app):attributeValue("AXFocusedUIElement")
+    local w = e and e:attributeValue("AXWindow")
+    local hw = w and w.asHSWindow and w:asHSWindow()
+    return hw and hw:id()
+  end)
+  return ok and id or nil
+end
+M.keysWindow = keysWindow
+local function sameWindow(target, now)
+  if not (target.win and now.win) or now.win == target.win then return true end
+  return keysWindow() == target.win
+end
+local waiting                                                       -- words waiting a moment for your window
+local function waitForWindow(text, target, again)
+  if waiting and waiting.target.pid == target.pid and waiting.target.win == target.win then
+    waiting.text = waiting.text .. text                             -- a second dictation joins the first, in order
+    return
+  end
+  if waiting then return hold(text, "Your last words are still waiting for their window, so these weren't pasted.") end
+  waiting = { text = text, target = target, again = again, looks = 0 }
+  local function look()
+    local w = waiting
+    local now = focusNow()
+    if now.pid == w.target.pid and sameWindow(w.target, now) then
+      waiting = nil
+      if secureTyping() then return hold(w.text, "A password field or secure typing is on, so nothing was pasted.") end
+      trace("your window came back after a moment: typing the words")
+      rawPaste(w.text)
+      if not w.again then remember(w.text) end
+    elseif now.pid ~= w.target.pid or w.looks >= 4 then
+      waiting = nil
+      trace("focus moved from " .. w.target.name .. " to another " .. (now.pid == w.target.pid and "window of " or "app, ") .. now.name .. ": holding the words")
+      hold(w.text, "You moved to " .. (now.pid == w.target.pid and "another " .. now.name .. " window" or now.name) .. ", so the words weren't pasted there.")
+    else
+      w.looks = w.looks + 1
+      hs.timer.doAfter(0.25, look)
+    end
+  end
+  hs.timer.doAfter(0.25, look)
+end
+
 local function paste(text, target, again)
   if target and target.recovery then
     local r = target.recovery
@@ -290,10 +339,11 @@ local function paste(text, target, again)
   end
   if target then
     local now = focusNow()
-    if now.pid ~= target.pid or (target.win and now.win and now.win ~= target.win) then
+    if now.pid ~= target.pid then
       trace("focus moved from " .. target.name .. " to " .. now.name .. ": holding the words")
       return hold(text, "You moved to " .. now.name .. ", so the words weren't pasted there.")
     end
+    if not sameWindow(target, now) then return waitForWindow(text, target, again) end
   end
   rawPaste(text)
   if not again then remember(text) end
