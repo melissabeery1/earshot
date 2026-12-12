@@ -492,6 +492,20 @@ local function repeats(t)                                           -- the text 
   return (table.concat(kept):gsub("%s+$", "")), cut
 end
 
+-- 12 Dec 2026: a dictation came back as "A Sexual, ச, Dr. Someone, Bur,인가 ...": Whisper gave up on the clip and
+-- guessed. It's set to English, so letters from other alphabets (Korean, Tamil, Cyrillic and so on), or text that
+-- isn't proper UTF-8, mean the answer is nonsense. Accented Latin letters and curly quotes are fine.
+local function garbled(t)
+  local ok, bad = pcall(function()
+    for _, c in utf8.codes(t) do
+      if c >= 0x370 and not (c >= 0x2000 and c <= 0x206F) and not (c >= 0x20A0 and c <= 0x20CF) and c ~= 0x2122 then return true end
+    end
+    return false
+  end)
+  return not ok or bad
+end
+M.garbled = garbled
+
 local function looping(t, secs)
   local _, n = t:gsub("%S+", "")
   local _, cut = repeats(t)
@@ -550,12 +564,12 @@ function transcribe(WAV, again)
   local audio = f:read("*a"); f:close()
   local b = "----dictation" .. tostring(math.random(1e9))
   local function field(n, v) return "--" .. b .. "\r\nContent-Disposition: form-data; name=\"" .. n .. "\"\r\n\r\n" .. v .. "\r\n" end
-  -- Speed: Whisper reads a 30-second window however short the clip, which took 3.5 seconds on every clip
-  -- (Apple M4). The window is sized to the clip instead (50 steps a second, plus a margin, at least 512): a
-  -- short clip comes back in about a second. Below 512 short clips came back garbled, so that's the floor.
+  -- 12 Dec 2026: Whisper reads a 30-second window. Since 18 Nov the window was cut down to the clip's length to save
+  -- time, but clips of about 8 seconds then came back cut off, slow or as nonsense in four alphabets: 5 of 6 in a
+  -- test on your own voice, against none with the full window. The full window now takes about 1.3 seconds a
+  -- clip on this Mac, so every clip gets it.
   local secs = math.max(0, #audio - 44) / 32000                     -- 16 kHz, 16-bit, one channel
-  local ctx = again and 1500 or math.min(1500, math.max(512, math.ceil((secs * 50 * 1.25 + 64) / 64) * 64))
-  local body = field("response_format", "text") .. field("prompt", again and "" or words()) .. field("audio_ctx", tostring(ctx))
+  local body = field("response_format", "text") .. field("prompt", again and "" or words()) .. field("audio_ctx", "1500")
     .. "--" .. b .. "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
     .. audio .. "\r\n--" .. b .. "--\r\n"
   show("Writing…")
@@ -592,6 +606,17 @@ function transcribe(WAV, again)
         trace(("the words came back looping (%d words for %.1f s): asking again with the whole clip"):format(n, secs))
         targets[WAV] = target; working = true
         return transcribe(WAV, true)
+      end
+      if garbled(text or "") then
+        if not again then
+          trace("the words came back as nonsense: asking again without the word list")
+          targets[WAV] = target; working = true
+          return transcribe(WAV, true)
+        end
+        os.remove(WAV)
+        trace("the words came back as nonsense twice: nothing typed")
+        hs.alert.show("That one came back as nonsense, so nothing was typed. Please say it again.", 5)
+        return
       end
       local fixed, cut = repeats(text or "")
       if cut > 0 then trace("kept a repeated stretch once (" .. cut .. " words dropped)"); text = fixed end

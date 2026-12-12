@@ -381,13 +381,43 @@ check("a clip that fails is kept to try again; one that works is deleted", funct
   done()
 end)
 
+check("a dictation that comes back as nonsense is asked again, and never typed if it's nonsense twice", function()
+  local D = dictation()
+  eq(D.garbled("A Sexual, \u{0B9A}, Dr. Someone, Bur,\u{C778}\u{AC00}, in the Please designers"), true, "other alphabets")
+  eq(D.garbled("caf\u{E9} \u{201C}quoted\u{201D} \u{2014} it\u{2019}s fine\u{2026}"), false, "accents and curly quotes")
+  eq(D.garbled("bad \xff\xfe bytes"), true, "not proper text")
+  local clip = root .. "/tmp/dictation-1-4.wav"
+  write(clip, string.rep("\0", 44) .. string.rep("a", 32000 * 8))
+  D.targets[clip] = { pid = 100, name = "Notes", win = 1 }
+  D.transcribe(clip)
+  S.posts[1].fn(200, "A Sexual, \u{0B9A}, Dr. Someone, Bur,\u{C778}\u{AC00}")
+  eq(#S.posts, 2, "asked again")
+  eq(S.posts[2].body:find('name="prompt"\r\n\r\n\r\n', 1, true) ~= nil, true, "without the word list")
+  S.posts[2].fn(200, "Let's make sure the analog hours look empty.")
+  S.runTimers()
+  eq(S.pasted[#S.pasted].text, "Let's make sure the analog hours look empty. ")
+
+  local clip2 = root .. "/tmp/dictation-1-5.wav"
+  write(clip2, string.rep("\0", 44) .. string.rep("a", 32000 * 8))
+  D.targets[clip2] = { pid = 100, name = "Notes", win = 1 }
+  local before = #S.pasted
+  D.transcribe(clip2)
+  S.posts[3].fn(200, "Mr. Oh, \u{C778}\u{AC00}")
+  S.posts[4].fn(200, "\u{0B9A} u, of.")
+  S.runTimers()
+  eq(#S.posts, 4, "asked only once more"); eq(#S.pasted, before, "nothing typed")
+  assert(S.alerts[#S.alerts]:find("nonsense"))
+  eq(exists(clip2), false, "clip deleted")
+  done()
+end)
+
 check("a clip that comes back looping is asked again with the whole clip, and repeats are kept once", function()
   local D = dictation()
   local clip = root .. "/tmp/dictation-1-3.wav"
   write(clip, string.rep("\0", 44) .. string.rep("a", 32000 * 10))           -- ten seconds
   D.targets[clip] = { pid = 100, name = "Notes", win = 1 }
   D.transcribe(clip)
-  assert(S.posts[1].body:find('name="audio_ctx"\r\n\r\n704', 1, true), "first try sized to the clip")
+  assert(S.posts[1].body:find('name="audio_ctx"\r\n\r\n1500', 1, true), "every clip gets the full window")
   local loop = "Can we make a list of everything in the package, please? "
   S.posts[1].fn(200, "Okay. " .. loop .. loop .. loop)
   eq(#S.posts, 2, "asked again")
