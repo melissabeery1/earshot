@@ -56,11 +56,22 @@ local function killStrays()
   hs.timer.usleep(200000)
 end
 local serverSince = 0                                               -- when the current server was started
+M.serverNotes = {}                                                  -- its last few lines of notes, never written to disk
 local function startServer()
   if server and server:isRunning() then return end
   killStrays()
   local mine
+  -- 11 Dec 2026: the server got stuck every 70 to 110 minutes, 12 times in a day. It writes about 2 KB of notes
+  -- for every clip, and nothing read them, so the 64 KB pipe filled and the server stopped mid-write. Now its
+  -- notes are read as they come. Only the last few lines are kept, in memory, for a look when something goes wrong.
   mine = hs.task.new(SERVER, function() if server == mine then hs.timer.doAfter(3, startServer) end end,
+    function(_, out, err)
+      for line in ((out or "") .. (err or "")):gmatch("[^\n]+") do
+        M.serverNotes[#M.serverNotes + 1] = line
+        if #M.serverNotes > 40 then table.remove(M.serverNotes, 1) end
+      end
+      return true
+    end,
     { "-m", MODEL, "--host", "127.0.0.1", "--port", tostring(PORT), "-l", "en",
       "--vad", "-vm", VAD, "-vp", "200" })
   mine:setEnvironment({ GGML_METAL_RESIDENCY_KEEP_ALIVE_S = "86400", HOME = os.getenv("HOME"), PATH = "/opt/homebrew/bin:/usr/bin:/bin" })

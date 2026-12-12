@@ -391,6 +391,20 @@ check("a frozen server is forced off and on, and the kept recording is typed by 
   done()
 end)
 
+check("the speech server's notes are read as they come, so it never stalls on a full pipe", function()
+  local D = dictation()
+  local srv
+  for _, t in ipairs(S.tasks) do if t.path:find("whisper%-server") then srv = t end end
+  assert(srv, "the speech server was started")
+  assert(type(srv.stream) == "function", "something reads what the server writes")
+  for i = 1, 200 do                                                  -- far more than a 64 KB pipe holds
+    eq(srv.stream(srv, "", string.rep("x", 400) .. " clip " .. i .. "\n"), true, "keeps reading")
+  end
+  eq(#D.serverNotes, 40, "only the last 40 lines are kept")
+  assert(D.serverNotes[40]:find("clip 200"), "the newest line is last")
+  done()
+end)
+
 -- 11 Dec 2026 review: recovered words go back only where you were, once, and are never lost.
 local function frozen(D, name)                                       -- a clip that got no answer, kept to try by itself
   local clip = root .. "/tmp/" .. name .. ".wav"

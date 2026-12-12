@@ -151,7 +151,7 @@ function S.runTimers()                       -- fire every waiting timer once, i
 end
 hs.task = { new = function(path, done, a, b)
   local args = type(a) == "table" and a or b
-  local t = { path = path, args = args or {}, done = done }
+  local t = { path = path, args = args or {}, done = done, stream = type(a) == "function" and a or nil }
   function t:start() S.tasks[#S.tasks + 1] = self; return self end
   function t:isRunning() return true end
   function t:terminate() self.terminated = true; return self end
