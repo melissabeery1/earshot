@@ -203,7 +203,12 @@ S.box, S.idle, S.notes = 1, 60, {}
 local boxes = {}
 local function element(id)
   if not boxes[id] then
-    boxes[id] = { attributeValue = function(_, k) if k == "AXRole" then return "AXTextArea" end end,
+    boxes[id] = { attributeValue = function(_, k)                  -- S.keysWin: the window the box is in, if it can be told
+                    if k == "AXRole" then return "AXTextArea" end
+                    if k == "AXWindow" and S.keysWin then
+                      return { asHSWindow = function() return { id = function() return S.keysWin end } end }
+                    end
+                  end,
                   isAttributeSettable = function() return true end }
   end
   return boxes[id]
