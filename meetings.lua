@@ -1122,15 +1122,16 @@ local OVERLAY_HTML = [==[
   --display: "Italiana", "Didot", "Bodoni 72", Georgia, serif;
   --text: "Helvetica Neue", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; color-scheme: light; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: transparent; font: 16px/1.5 var(--text); color: var(--ink); }
+html, body { margin: 0; height: 100%; background: var(--paper); font: 16px/1.5 var(--text); color: var(--ink); }
 #veil { position: fixed; inset: 0; background: rgba(43,35,38,.38); opacity: 0; transition: opacity .3s; }
-#box { position: fixed; left: 50%; top: 50%; width: min(1600px, 95vw); height: 93vh;
-  transform: translate(-50%, -47%) scale(.985); opacity: 0; transition: opacity .3s, transform .35s cubic-bezier(.2,.8,.2,1);
-  background-color: var(--paper); border-top: 4px solid var(--red); border-radius: 18px; box-shadow: 0 30px 90px rgba(43,35,38,.4);
+/* 14 Dec 2026, her: "it can't just sit on top of the screen ... obscuring the video call that I'm on". The page is now its own
+   window (move it, resize it, Cmd-Tab away), so the card fills the window instead of floating over a dimmed screen. */
+#box { position: fixed; inset: 0; opacity: 0; transition: opacity .25s;
+  background-color: var(--paper); border-top: 4px solid var(--red);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
     radial-gradient(1000px 600px at 12% 8%, rgba(255,250,238,.55), transparent 70%);
   display: grid; grid-template-columns: minmax(230px, 21%) 1fr; overflow: hidden; }
-body.in #veil { opacity: 1; } body.in #box { opacity: 1; transform: translate(-50%, -50%); }
+body.in #box { opacity: 1; }
 .k { font: 600 12px/1.3 var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
 #left { border-right: 2px solid var(--line); padding: 26px 18px 18px; display: flex; flex-direction: column; min-height: 0; }
 #left h1 { font: 400 clamp(28px, 2.3vw, 38px)/1.02 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 4px; }
@@ -1180,8 +1181,11 @@ textarea { resize: vertical; min-height: 52px; overflow: hidden; }
   font: 400 clamp(20px, 1.7vw, 26px)/1.1 var(--display); text-transform: uppercase; color: var(--red); }
 .focus .k { color: var(--red); margin-bottom: 6px; }
 .empty { color: var(--soft); margin-top: 30px; }
+/* a narrower window (dragged smaller, or beside a video call): one column */
+@media (max-width: 1100px) { #cols { grid-template-columns: 1fr; } #ideas { margin-top: 24px; } }
+@media (max-width: 760px) { #box { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } #left { border-right: 0;
+  border-bottom: 2px solid var(--line); max-height: 40vh; } #top { top: 10px; } }
 </style>
-<div id="veil" onclick="done()"></div>
 <div id="box">
   <div id="left">
     <div class="k" id="date"></div><h1>Today's calls</h1>
@@ -1291,7 +1295,9 @@ function M.prepOverlay(focusEv, dry)
   end
   if dry then return list, calls, at end
   M.closeOverlay(); closePanel()
-  local f = hs.screen.mainScreen():fullFrame()
+  local sf = hs.screen.mainScreen():frame()                 -- a window of its own, centred, with room around it
+  local w, h = math.min(1500, math.floor(sf.w * 0.84)), math.min(980, math.floor(sf.h * 0.9))
+  local f = { x = sf.x + math.floor((sf.w - w) / 2), y = sf.y + math.floor((sf.h - h) / 2), w = w, h = h }
   local uc = hs.webview.usercontent.new("prep")
   overlay = hs.webview.new(f, { developerExtrasEnabled = false }, uc)
   M.overlay = overlay
@@ -1351,8 +1357,21 @@ function M.prepOverlay(focusEv, dry)
       nextDraft()
     end
   end)
-  overlay:windowStyle({ "borderless" }):transparent(true):allowTextEntry(true):shadow(false)
-  overlay:level(hs.drawing.windowLevels.normal)        -- 14 Dec 2026: floating kept it over every app until it was closed
+  -- 14 Dec 2026: an ordinary Mac window (title bar, move, resize, minimise, Cmd-Tab), not a sheet over every app.
+  overlay:windowStyle({ "titled", "closable", "resizable", "miniaturizable" }):allowTextEntry(true):shadow(true)
+  overlay:windowTitle("Prep today's calls")
+  overlay:level(hs.drawing.windowLevels.normal)
+  -- The red button: a closing page can't send messages, so Earshot reads any words still waiting and saves them itself.
+  overlay:windowCallback(function(action)
+    if action ~= "closing" or overlay ~= mine then return end
+    mine:evaluateJavaScript("(() => { clearTimeout(timer); const w = waiting; waiting = null; return JSON.stringify(w) })()",
+      function(out)
+        local ok, b = pcall(hs.json.decode, out or "")
+        local ev = ok and type(b) == "table" and b.save and calls[b.save + 1]
+        if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "", links = b.links or "" }) end
+        if overlay == mine then M.closeOverlay() end
+      end)
+  end)
   local focus, date = focusNow(), (os.date("%A %d %B"):gsub(" 0", " "))
   local loaded = false
   overlay:navigationCallback(function(action)
