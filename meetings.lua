@@ -1126,8 +1126,8 @@ html, body { margin: 0; height: 100%; background: var(--paper); font: 16px/1.5 v
 #veil { position: fixed; inset: 0; background: rgba(43,35,38,.38); opacity: 0; transition: opacity .3s; }
 /* 14 Dec 2026, her: "it can't just sit on top of the screen ... obscuring the video call that I'm on". The page is now its own
    window (move it, resize it, Cmd-Tab away), so the card fills the window instead of floating over a dimmed screen. */
-#box { position: fixed; inset: 0; opacity: 0; transition: opacity .25s;
-  background-color: var(--paper); border-top: 4px solid var(--red);
+#box { position: fixed; inset: 44px 0 0 0; opacity: 0; transition: opacity .25s;
+  background-color: var(--paper);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
     radial-gradient(1000px 600px at 12% 8%, rgba(255,250,238,.55), transparent 70%);
   display: grid; grid-template-columns: minmax(230px, 21%) 1fr; overflow: hidden; }
@@ -1152,10 +1152,18 @@ button:hover { filter: brightness(1.08); }
 button.ghost { background: var(--btn); color: var(--ink); border: 1px solid var(--line); padding: 8px 16px; font-weight: 500; }
 button.ghost:hover { background: var(--hover); border-color: var(--red); filter: none; }
 button:disabled { opacity: .45; cursor: default; filter: none; }
-#right { padding: 74px 40px 26px; overflow-y: auto; position: relative; }
-#top { position: absolute; top: 14px; right: 18px; z-index: 2; display: flex; align-items: center; gap: 14px;
-  background: var(--paper); border-radius: 99px; padding: 4px 4px 4px 16px; }
-#status { font-size: 14px; color: var(--soft); white-space: nowrap; } #status.ok { color: var(--blue); font-weight: 600; }
+#right { padding: 30px 40px 26px; overflow-y: auto; position: relative; }
+/* 14 Dec 2026, her: "the title bar is transparent so it's difficult to drag around ... make it the same red". A solid red
+   bar of its own: drag it to move the window, drag the corner to resize it. */
+#bar { position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 3; background: var(--red); color: var(--card);
+  display: flex; align-items: center; gap: 14px; padding: 0 8px 0 18px; cursor: grab; -webkit-user-select: none; user-select: none; }
+#bar .bt { flex: 1; font: 600 13px/1 var(--text); letter-spacing: .12em; text-transform: uppercase; }
+#bar button { background: transparent; color: var(--card); border: 1.5px solid rgba(251,246,236,.75); padding: 6px 16px; font-size: 14px; }
+#bar button:hover { background: var(--card); color: var(--red); filter: none; }
+#bar #x { background: var(--card); color: var(--red); border-color: var(--card); }
+#status { font-size: 14px; color: rgba(251,246,236,.85); white-space: nowrap; } #status.ok { color: var(--card); font-weight: 600; }
+#grip { position: fixed; right: 0; bottom: 0; width: 22px; height: 22px; z-index: 3; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--line) 50%, var(--line) 60%, transparent 60%, transparent 70%, var(--line) 70%, var(--line) 80%, transparent 80%); }
 #right h2 { font: 400 clamp(30px, 2.8vw, 44px)/1.05 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 6px; }
 #right .when { color: var(--soft); font-size: 15px; padding-bottom: 14px; border-bottom: 2px solid var(--line); }
 label { display: block; margin: 18px 0 7px; }
@@ -1184,7 +1192,7 @@ textarea { resize: vertical; min-height: 52px; overflow: hidden; }
 /* a narrower window (dragged smaller, or beside a video call): one column */
 @media (max-width: 1100px) { #cols { grid-template-columns: 1fr; } #ideas { margin-top: 24px; } }
 @media (max-width: 760px) { #box { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } #left { border-right: 0;
-  border-bottom: 2px solid var(--line); max-height: 40vh; } #top { top: 10px; } }
+  border-bottom: 2px solid var(--line); max-height: 40vh; } }
 </style>
 <div id="box">
   <div id="left">
@@ -1194,10 +1202,16 @@ textarea { resize: vertical; min-height: 52px; overflow: hidden; }
     <div class="foot"><button id="go" onclick="draft()">Draft prep</button></div>
   </div>
   <div id="right"><div id="pane"></div></div>
-  <div id="top"><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
 </div>
+<div id="bar"><span class="bt">Prep today's calls</span><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
+<div id="grip" title="Drag to resize"></div>
 <script>
 const post = m => window.webkit.messageHandlers.prep.postMessage(m);
+document.addEventListener('mousedown', e => {                    // the red bar moves the window, the corner resizes it
+  if(e.button !== 0) return;
+  if(e.target.closest('#grip')) { e.preventDefault(); post({drag: 'size'}) }
+  else if(e.target.closest('#bar') && !e.target.closest('button')) { e.preventDefault(); post({drag: 'move'}) }
+});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 let C = [], cur = 0, busy = {}, timer = null, waiting = null;
@@ -1333,12 +1347,32 @@ function M.prepOverlay(focusEv, dry)
     end, { HERE .. "/meeting_ideas.py", file, table.unpack(M.draftExtra or {}) })
     M.draftTask:start()
   end
+  -- Moving and resizing by hand: the page says the mouse went down on the bar (or the corner), and the window follows the
+  -- mouse until it's let go. Only while the button is still held, so a quick click never starts a drag.
+  local function dragWindow(kind)
+    if not hs.eventtap.checkMouseButtons()["left"] then return end
+    local m0, f0 = hs.mouse.absolutePosition(), mine:frame()
+    if M.dragTap then M.dragTap:stop() end
+    local T = hs.eventtap.event.types
+    M.dragTap = hs.eventtap.new({ T.leftMouseDragged, T.leftMouseUp }, function(e)
+      if e:getType() == T.leftMouseUp or overlay ~= mine then
+        if M.dragTap then M.dragTap:stop(); M.dragTap = nil end
+        return false
+      end
+      local m = hs.mouse.absolutePosition()
+      local dx, dy = m.x - m0.x, m.y - m0.y
+      if kind == "size" then mine:size({ w = math.max(560, f0.w + dx), h = math.max(420, f0.h + dy) })
+      else mine:topLeft({ x = f0.x + dx, y = f0.y + dy }) end
+      return false
+    end):start()
+  end
   uc:setCallback(function(msg)
     local b = msg.body or {}
     if b.close then M.closeOverlay()
     elseif b.tick then
       local t = hs.settings.get("earshot.prepTicks") or {}
       local ev = calls[b.tick + 1]; if ev then t[ev.id] = b.on == true; hs.settings.set("earshot.prepTicks", t) end
+    elseif b.drag then dragWindow(b.drag)
     elseif b.save then
       local ev = calls[b.save + 1]
       if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "", links = b.links or "" }) end
@@ -1358,7 +1392,7 @@ function M.prepOverlay(focusEv, dry)
     end
   end)
   -- 14 Dec 2026: an ordinary Mac window (title bar, move, resize, minimise, Cmd-Tab), not a sheet over every app.
-  overlay:windowStyle({ "titled", "closable", "resizable", "miniaturizable" }):allowTextEntry(true):shadow(true)
+  overlay:windowStyle({ "borderless", "resizable", "miniaturizable" }):allowTextEntry(true):shadow(true)
   overlay:windowTitle("Prep today's calls")
   overlay:level(hs.drawing.windowLevels.normal)
   -- The red button: a closing page can't send messages, so Earshot reads any words still waiting and saves them itself.
