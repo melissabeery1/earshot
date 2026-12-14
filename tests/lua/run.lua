@@ -222,6 +222,11 @@ check("morning prep: today's calls are guessed, your goal is never overwritten, 
   navFn("didFinishNavigation")
   eq(#ran, 1, "the page is filled in"); eq(ran[1]:sub(1, 6), "load([", "with today's calls")
   M.closeOverlay()
+  local realTime = os.time
+  os.time = function(t) if t then return realTime(t) end return base end      -- the page reads today from the clock
+  local _, _, at = M.prepOverlay(nil, true)
+  os.time = realTime
+  eq(at, 1, "opens on the first ticked call, not the lunch before it")
   local list = M.prepOverlay(M.events[5], true)
   eq(list[1].title, "Sample call tomorrow (made up)", "a call picked from the menu leads, ticked")
   eq(list[1].tick, true, "picked call ticked")

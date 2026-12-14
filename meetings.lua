@@ -1148,9 +1148,11 @@ button:hover { filter: brightness(1.08); }
 button.ghost { background: var(--btn); color: var(--ink); border: 1px solid var(--line); padding: 8px 16px; font-weight: 500; }
 button.ghost:hover { background: var(--hover); border-color: var(--red); filter: none; }
 button:disabled { opacity: .45; cursor: default; filter: none; }
-#right { padding: 30px 40px 26px; overflow-y: auto; position: relative; }
-#x { position: absolute; top: 24px; right: 26px; }
-#right h2 { font: 400 clamp(30px, 2.8vw, 44px)/1.05 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 150px 6px 0; }
+#right { padding: 74px 40px 26px; overflow-y: auto; position: relative; }
+#top { position: absolute; top: 14px; right: 18px; z-index: 2; display: flex; align-items: center; gap: 14px;
+  background: var(--paper); border-radius: 99px; padding: 4px 4px 4px 16px; }
+#status { font-size: 14px; color: var(--soft); white-space: nowrap; } #status.ok { color: var(--blue); font-weight: 600; }
+#right h2 { font: 400 clamp(30px, 2.8vw, 44px)/1.05 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 6px; }
 #right .when { color: var(--soft); font-size: 15px; padding-bottom: 14px; border-bottom: 2px solid var(--line); }
 label { display: block; margin: 18px 0 7px; }
 input[type=text], textarea { width: 100%; font: 16px/1.5 var(--text); color: var(--ink); background: var(--card);
@@ -1171,8 +1173,6 @@ textarea { resize: vertical; }
   font: 400 clamp(20px, 1.7vw, 26px)/1.1 var(--display); text-transform: uppercase; color: var(--red); }
 .focus .k { color: var(--red); margin-bottom: 6px; }
 .empty { color: var(--soft); margin-top: 30px; }
-.saved { position: absolute; right: 40px; bottom: 16px; font-size: 13px; color: var(--soft); opacity: 0; transition: opacity .4s; }
-.saved.show { opacity: 1; }
 </style>
 <div id="veil" onclick="done()"></div>
 <div id="box">
@@ -1182,15 +1182,18 @@ textarea { resize: vertical; }
     <div id="rows"></div>
     <div class="foot"><button id="go" onclick="draft()">Draft prep</button></div>
   </div>
-  <div id="right"><button class="ghost" id="x" onclick="done()">✕ Close</button><div id="pane"></div>
-    <div class="saved" id="saved">Saved</div></div>
+  <div id="right"><div id="pane"></div></div>
+  <div id="top"><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
 </div>
 <script>
 const post = m => window.webkit.messageHandlers.prep.postMessage(m);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-let C = [], cur = 0, busy = {}, timer = null;
-function done(){ document.body.classList.remove('in'); setTimeout(() => post({close: true}), 260) }
+let C = [], cur = 0, busy = {}, timer = null, waiting = null;
+function flush(){ clearTimeout(timer); timer = null; if(waiting){ post(waiting); waiting = null; saved() } }
+function saved(){ const t = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+  $('status').textContent = 'Saved ' + t; $('status').className = 'ok' }
+function done(){ flush(); document.body.classList.remove('in'); setTimeout(() => post({close: true}), 260) }
 function chip(c, i){
   if(busy[i] === 'busy') return '<span class="chip busy">Drafting…</span>';
   if(busy[i] === 'bad') return '<span class="chip bad">Try again</span>';
@@ -1207,8 +1210,8 @@ function rows(){
   $('go').disabled = !n || going;
   $('go').textContent = going ? 'Drafting…' : n ? `Draft prep for ${n} ${n === 1 ? 'call' : 'calls'}` : ticked ? 'Your ticked calls are ready' : 'Tick a call to draft its prep';
 }
-function tick(i, v){ C[i].tick = v; post({tick: i, on: v}); rows() }
-function pick(i){ cur = i; rows(); pane() }
+function tick(i, v){ C[i].tick = v; post({tick: i, on: v}); if(v) pick(i); else rows() }
+function pick(i){ flush(); cur = i; rows(); pane() }
 function list(a){ return (a || []).map(x => typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li>${esc(x.point)}<span class="why">${esc(x.why)}</span></li>`).join('') }
 function pane(){
   const c = C[cur];
@@ -1233,14 +1236,16 @@ function pane(){
 }
 function fields(){ return {goal: $('g').value, about: $('a').value, notes: $('nt').value} }
 function save(){
-  const c = C[cur], i = cur; c.prep = Object.assign(c.prep || {}, fields());
-  clearTimeout(timer); timer = setTimeout(() => { post(Object.assign({save: i}, fields())); $('saved').classList.add('show');
-    setTimeout(() => $('saved').classList.remove('show'), 1200) }, 500);
+  const c = C[cur], f = fields(); c.prep = Object.assign(c.prep || {}, f);
+  waiting = Object.assign({save: cur}, f); $('status').textContent = 'Saving…'; $('status').className = '';
+  clearTimeout(timer); timer = setTimeout(flush, 500);
 }
 function todo(){ return C.map((c, i) => c.tick && !(c.prep && c.prep.ideas) && busy[i] !== 'busy' ? i : -1).filter(i => i >= 0) }
 function draft(){ const ids = todo(); ids.forEach(i => busy[i] = 'busy'); post({draft: ids}); rows(); pane() }
-function one(){ if($('g')) post(Object.assign({save: cur}, fields())); busy[cur] = 'busy'; post({draft: [cur]}); rows(); pane() }
-function drafted(i, prep, err){ busy[i] = err ? 'bad' : ''; if(prep) C[i].prep = prep; rows(); if(i === cur) pane() }
+function one(){ flush(); if($('g')) post(Object.assign({save: cur}, fields())); busy[cur] = 'busy'; post({draft: [cur]}); rows(); pane() }
+function drafted(i, prep, err){ busy[i] = err ? 'bad' : '';
+  if(prep){ if(i === cur && $('g')){ flush(); const f = fields(); for(const k in f) if(f[k].trim()) prep[k] = f[k] } C[i].prep = prep }
+  rows(); if(i === cur) pane() }
 function nope(ids){ ids.forEach(i => busy[i] = ''); rows(); pane() }
 function load(calls, at, focus, date){ C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in')));
@@ -1266,7 +1271,12 @@ function M.prepOverlay(focusEv, dry)
     local who = #(ev.people or {}) > 0 and ("With " .. table.concat(names(ev.people), ", ")) or (ev.calendar or "")
     list[i] = { title = ev.title or "A call", time = clockOf(ev), who = who, tick = tick, prep = p or {} }
   end
-  if dry then return list, calls end
+  if not focusEv then                                    -- 14 Dec 2026: it opened on a 10:00 nail appointment, and the
+    for i, c in ipairs(list) do                          -- prep typed for the 5:15 call went in under the nails
+      if c.tick then at = i - 1; break end
+    end
+  end
+  if dry then return list, calls, at end
   M.closeOverlay(); closePanel()
   local f = hs.screen.mainScreen():fullFrame()
   local uc = hs.webview.usercontent.new("prep")
@@ -1326,7 +1336,7 @@ function M.prepOverlay(focusEv, dry)
     end
   end)
   overlay:windowStyle({ "borderless" }):transparent(true):allowTextEntry(true):shadow(false)
-  overlay:level(hs.drawing.windowLevels.floating)
+  overlay:level(hs.drawing.windowLevels.normal)        -- 14 Dec 2026: floating kept it over every app until it was closed
   local focus, date = focusNow(), (os.date("%A %d %B"):gsub(" 0", " "))
   local loaded = false
   overlay:navigationCallback(function(action)
