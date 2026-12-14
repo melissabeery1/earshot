@@ -216,7 +216,7 @@ local function ask(onRecord, asked, webinar)
     <h1>]] .. (asked and "A call started. Record this meeting?" or "Record a meeting and get a scorecard") .. [[</h1>
     <p class="hint">]] .. (preGoal ~= "" and "From your prep. Change it if you need to; the review judges the call against it."
       or "Optional: what do you want from this call? The review will judge it against this.") .. [[</p>
-    <input id="g" placeholder="e.g. get Sam's take on our pricing" maxlength="160" value="]] .. preGoal .. [["
+    <input id="g" placeholder="e.g. get Sam's take on our pricing" maxlength="2000" value="]] .. preGoal .. [["
       onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value,local:!!(window.k&&k.checked),nostop:w.checked}") .. [[}">]] .. (cloud and ([[
     <label class="keep"><input type="checkbox" id="k"> Keep this call on my Mac. <span>Nothing goes to Claude, so no ]] .. cloud .. [[.</span></label>]]) or "") .. [[
     <label class="keep"><input type="checkbox" id="w"]] .. (webinar and " checked" or "") .. [[> A webinar I'm watching. <span>Left out of my average, and won't stop on its own.</span></label>
@@ -385,16 +385,18 @@ function M.prepFor(ev)
     and ([[<h1>Prep a call</h1><p class="q">Who or what is the call?</p>
        <input id="t" maxlength="120" value="]] .. esc(p.title or "") .. [[" placeholder="e.g. Sam, about the pilot">]])
     or ([[<h1>]] .. esc(ev.title) .. [[</h1><p class="hint">]] .. esc(when(ev) .. who) .. [[</p>]])
-  local fields = "{goal:g.value,notes:n.value,about:a.value" .. (ev.adhoc and ",title:t.value" or "") .. "}"
+  local fields = "{goal:g.value,notes:n.value,about:a.value,links:l.value" .. (ev.adhoc and ",title:t.value" or "") .. "}"
   local pnl                                                         -- named first, so the callback below can see it
   local ideas                                                       -- the last ideas shown, saved with your prep for the card
   pnl = webPanel(460, 640, IDEAS_JS .. head .. [[
     <p class="q">What's the call about?</p>
-    <textarea id="a" maxlength="600" placeholder="e.g. catching up with Sam about running a pilot with their team">]] .. esc(p.about) .. [[</textarea>
+    <textarea id="a" maxlength="4000" placeholder="e.g. catching up with Sam about running a pilot with their team">]] .. esc(p.about) .. [[</textarea>
     <p class="q">What do you want from this call?</p>
-    <input id="g" maxlength="160" value="]] .. esc(p.goal) .. [[" placeholder="e.g. find out what their team needs and whether there's paid work">
+    <textarea id="g" maxlength="2000" placeholder="e.g. find out what their team needs and whether there's paid work">]] .. esc(p.goal) .. [[</textarea>
     <p class="q">Prep notes <span>· questions to ask, things to mention</span></p>
-    <textarea id="n" style="height:96px" maxlength="2000">]] .. esc(p.notes) .. [[</textarea>
+    <textarea id="n" style="height:96px" maxlength="8000">]] .. esc(p.notes) .. [[</textarea>
+    <p class="q">Links <span>· the meeting, their site, a doc. One per line</span></p>
+    <textarea id="l" style="height:56px" maxlength="4000" placeholder="https://">]] .. esc(p.links) .. [[</textarea>
     <div class="row"><button class="go" onclick="]] .. send("Object.assign({save:true}," .. fields .. ")") .. [[">Save</button>
       <button class="no" id="gi" onclick="thinking();]] .. send("Object.assign({ideas:true}," .. fields .. ")") .. [[">Get ideas</button>
       <button class="no" onclick="]] .. send("{save:false}") .. [[">Close</button></div>
@@ -432,7 +434,7 @@ function M.prepFor(ev)
       local title = ev.adhoc and ((b.title or "") ~= "" and b.title or "A call") or ev.title
       local cardIdeas = ideas and { opener = ideas.opener, questions = ideas.questions, watch_for = ideas.watch_for }
         or (prepOf(fresh, ev) or {}).card                                -- no new ideas this time: keep the last ones
-      fresh[ev.id] = { goal = b.goal or "", notes = b.notes or "", about = b.about or "", title = title,
+      fresh[ev.id] = { goal = b.goal or "", notes = b.notes or "", about = b.about or "", links = b.links or "", title = title,
                        start = ev.start, saved = os.time(), card = cardIdeas }
       writePrep(fresh)
       hs.alert.show("Prep saved for " .. title, 2)
@@ -568,7 +570,7 @@ local function focusNow()
 end
 local CARD_CSS = [[
   * { box-sizing: border-box; } body { margin: 0; padding: 14px 16px 12px; background: #2C2633; color: #FBF4F1;
-  font: 14px/1.4 Georgia, serif; -webkit-user-select: none; }
+  font: 14px/1.4 Georgia, serif; -webkit-user-select: none; overflow-y: auto; }
   .k { font: 600 10.5px/1.3 Optima, -apple-system, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #F6D5C0; margin: 12px 0 4px; }
   .k:first-child { margin-top: 0; } .goal { font-size: 16px; line-height: 1.35; } .soft { opacity: .8; }
   ol { margin: 0; padding: 0; list-style: none; } li { padding: 6px 0 6px 24px; position: relative; cursor: pointer; border-top: 1px solid rgba(255,236,232,.14); }
@@ -599,7 +601,8 @@ function M.showCard(ev, pre, goal, dry)                               -- dry: re
   end
   html[#html + 1] = '<button onclick="window.webkit.messageHandlers.card.postMessage({hide:true})">Hide</button>'
   local nq = math.min(#qs, 5)
-  local w, h = 340, math.min(480, 96 + 44 * nq + (goal ~= "" and 56 or 0) + (focus ~= "" and 70 or 0) + (opener ~= "" and 54 or 0))
+  local goalH = goal ~= "" and (34 + 22 * math.ceil(#goal / 34)) or 0             -- about 34 characters to a line
+  local w, h = 340, math.min(640, 96 + 44 * nq + goalH + (focus ~= "" and 70 or 0) + (opener ~= "" and 54 or 0))
   local page = "<!doctype html><meta charset='utf-8'><style>" .. CARD_CSS .. "</style>" .. table.concat(html)
   if dry then return page, w, h end
   local f = hs.screen.mainScreen():frame()
@@ -734,7 +737,7 @@ local function goalPanel(hint, current, onSave)
   local v = (current or ""):gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;")
   webPanel(360, 176, [[
     <h1>This call's goal</h1><p class="hint">]] .. hint .. [[</p>
-    <input id="g" maxlength="160" value="]] .. v .. [[" onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value}") .. [[}">
+    <input id="g" maxlength="2000" value="]] .. v .. [[" onkeydown="if(event.key==='Enter'){]] .. send("{go:true,goal:g.value}") .. [[}">
     <div class="row"><button class="go" onclick="]] .. send("{go:true,goal:g.value}") .. [[">Save</button>
       <button class="no" onclick="]] .. send("{go:false}") .. [[">Cancel</button></div>]],
     function(b)
@@ -1121,27 +1124,27 @@ local OVERLAY_HTML = [==[
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: transparent; font: 16px/1.5 var(--text); color: var(--ink); }
 #veil { position: fixed; inset: 0; background: rgba(43,35,38,.38); opacity: 0; transition: opacity .3s; }
-#box { position: fixed; left: 50%; top: 50%; width: min(1240px, 88vw); height: min(800px, 86vh);
+#box { position: fixed; left: 50%; top: 50%; width: min(1600px, 95vw); height: 93vh;
   transform: translate(-50%, -47%) scale(.985); opacity: 0; transition: opacity .3s, transform .35s cubic-bezier(.2,.8,.2,1);
   background-color: var(--paper); border-top: 4px solid var(--red); border-radius: 18px; box-shadow: 0 30px 90px rgba(43,35,38,.4);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
     radial-gradient(1000px 600px at 12% 8%, rgba(255,250,238,.55), transparent 70%);
-  display: grid; grid-template-columns: minmax(300px, 32%) 1fr; overflow: hidden; }
+  display: grid; grid-template-columns: minmax(230px, 21%) 1fr; overflow: hidden; }
 body.in #veil { opacity: 1; } body.in #box { opacity: 1; transform: translate(-50%, -50%); }
 .k { font: 600 12px/1.3 var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
-#left { border-right: 2px solid var(--line); padding: 30px 26px 22px; display: flex; flex-direction: column; min-height: 0; }
-#left h1 { font: 400 clamp(34px, 3vw, 48px)/1.02 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 4px; }
-#left .hint { color: var(--soft); font-size: 14.5px; margin: 8px 0 16px; }
+#left { border-right: 2px solid var(--line); padding: 26px 18px 18px; display: flex; flex-direction: column; min-height: 0; }
+#left h1 { font: 400 clamp(28px, 2.3vw, 38px)/1.02 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 4px; }
+#left .hint { color: var(--soft); font-size: 13.5px; margin: 6px 0 12px; }
 #rows { flex: 1; overflow-y: auto; margin: 0 -8px; padding: 0 8px; display: flex; flex-direction: column; gap: 8px; }
-.r { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: start; padding: 12px 12px; cursor: pointer;
+.r { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; padding: 9px 10px; cursor: pointer;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .r:hover { background: var(--hover); border-color: var(--red); } .r.on { border-color: var(--red); box-shadow: inset 4px 0 0 var(--red); }
 .r input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--red); cursor: pointer; }
-.r .t { font-size: 13px; color: var(--blue); } .r .n { font-size: 16.5px; font-weight: 600; line-height: 1.3; }
+.r .t { font-size: 12.5px; color: var(--blue); } .r .n { font-size: 15px; font-weight: 600; line-height: 1.3; }
 .r.off { background: transparent; } .r.off .n, .r.off .t { opacity: .5; }
 .chip { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px;
   border-radius: 99px; white-space: nowrap; margin-top: 1px; }
-.chip.ready { color: var(--blue); background: var(--bluebg); } .chip.busy, .chip.bad { color: var(--red); background: var(--redbg); }
+.r .chip { grid-column: 2; justify-self: start; margin-top: -2px; } .chip.ready { color: var(--blue); background: var(--bluebg); } .chip.busy, .chip.bad { color: var(--red); background: var(--redbg); }
 #left .foot { padding-top: 16px; border-top: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 button { font: 600 15px var(--text); cursor: pointer; color: var(--card); background: var(--red); border: 0; border-radius: 99px; padding: 12px 20px; }
 button:hover { filter: brightness(1.08); }
@@ -1159,7 +1162,11 @@ input[type=text], textarea { width: 100%; font: 16px/1.5 var(--text); color: var
   border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; outline: none; transition: border-color .2s; }
 input[type=text]:focus, textarea:focus { border-color: var(--red); }
 input::placeholder, textarea::placeholder { color: #A89C93; }
-textarea { resize: vertical; }
+textarea { resize: vertical; min-height: 52px; overflow: hidden; }
+#lk { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#lk a { font-size: 14px; color: var(--blue); background: var(--bluebg); border-radius: 99px; padding: 4px 12px; cursor: pointer;
+  text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lk a:hover { color: var(--card); background: var(--blue); }
 .drafted { font-size: 13px; color: var(--soft); margin-top: 6px; }
 #cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; }
 #ideas { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; background: var(--card); border: 1px solid var(--line);
@@ -1220,9 +1227,10 @@ function pane(){
   const drafted = I && p.goal && p.goal === I.goal ? '<div class="drafted">Drafted by Claude. Change it to your own words.</div>' : '';
   $('pane').innerHTML = `<div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when">${esc(c.who)}</div>
     <div id="cols"><div>
-    <label class="k" for="g">What do you want from this call?</label><textarea id="g" rows="2" maxlength="200" placeholder="e.g. find out what their team needs and whether there's paid work">${esc(p.goal)}</textarea>${drafted}
-    <label class="k" for="a">What's it about?</label><textarea id="a" rows="2" maxlength="600">${esc(p.about)}</textarea>
-    <label class="k" for="nt">Your notes</label><textarea id="nt" rows="4" maxlength="2000">${esc(p.notes)}</textarea>
+    <label class="k" for="g">What do you want from this call?</label><textarea id="g" rows="3" maxlength="2000" placeholder="e.g. find out what their team needs and whether there's paid work">${esc(p.goal)}</textarea>${drafted}
+    <label class="k" for="a">What's it about?</label><textarea id="a" rows="3" maxlength="4000">${esc(p.about)}</textarea>
+    <label class="k" for="ln">Links <span style="text-transform:none;letter-spacing:0;color:var(--soft);font-weight:400">· the meeting, their site, a doc. One per line</span></label><textarea id="ln" rows="2" maxlength="4000" placeholder="https://">${esc(p.links)}</textarea><div id="lk"></div>
+    <label class="k" for="nt">Your notes</label><textarea id="nt" rows="4" maxlength="8000">${esc(p.notes)}</textarea>
     ${C.focus ? `<div class="focus"><div class="k">Your focus right now</div>${esc(C.focus)}</div>` : ''}
     </div><div id="ideas">${I ? `
       ${I.from_before ? `<div><div class="k">From last time</div><p>${esc(I.from_before)}</p></div>` : ''}
@@ -1232,11 +1240,16 @@ function pane(){
       <div><div class="k">Watch for</div><p>${esc(I.watch_for)}</p></div>` : `<div><div class="k">Claude's ideas</div><p style="color:var(--soft)">None yet. Draft prep, or get ideas for just this call.</p></div>`}
       <div><button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
     </div></div>`;
-  ['g', 'a', 'nt'].forEach(id => $(id).addEventListener('input', save));
+  ['g', 'a', 'nt', 'ln'].forEach(id => { grow($(id)); $(id).addEventListener('input', () => { grow($(id)); save() }) });
+  links();
 }
-function fields(){ return {goal: $('g').value, about: $('a').value, notes: $('nt').value} }
+function grow(el){ el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px' }
+function urls(t){ return (String(t || '').match(/https?:\/\/[^\s<>"]+/g) || []).map(u => u.replace(/[).,;]+$/, '')) }
+function links(){ const u = urls($('ln') && $('ln').value); if(!$('lk')) return;
+  $('lk').innerHTML = u.map((x, n) => `<a title="${esc(x)}" onclick="post({open: urls($('ln').value)[${n}]})">Open ${esc(x.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</a>`).join('') }
+function fields(){ return {goal: $('g').value, about: $('a').value, notes: $('nt').value, links: $('ln').value} }
 function save(){
-  const c = C[cur], f = fields(); c.prep = Object.assign(c.prep || {}, f);
+  const c = C[cur], f = fields(); c.prep = Object.assign(c.prep || {}, f); links();
   waiting = Object.assign({save: cur}, f); $('status').textContent = 'Saving…'; $('status').className = '';
   clearTimeout(timer); timer = setTimeout(flush, 500);
 }
@@ -1322,7 +1335,10 @@ function M.prepOverlay(focusEv, dry)
       local ev = calls[b.tick + 1]; if ev then t[ev.id] = b.on == true; hs.settings.set("earshot.prepTicks", t) end
     elseif b.save then
       local ev = calls[b.save + 1]
-      if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "" }) end
+      if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "", links = b.links or "" }) end
+    elseif b.open then                                  -- a link from the Links box, in your browser (web links only)
+      local u = tostring(b.open)
+      if u:match("^https?://[^%s]+$") then hs.urlevent.openURL(u) end
     elseif b.draft then
       M.draftExtra = {}
       if cloudChoice() ~= "on" then                                   -- coaching off: only this once, if you say so

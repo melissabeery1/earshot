@@ -208,6 +208,15 @@ check("morning prep: today's calls are guessed, your goal is never overwritten, 
   eq(p.card.opener, "Hi", "card opener"); eq(#p.card.questions, 2, "card questions")
   local saved = hs.json.read(meet .. "/prep.json")
   eq(saved.a.goal, "My own goal", "written to prep.json")
+  -- links are kept with the prep, and a long goal makes the call card taller
+  local long = string.rep("a real goal with room to say it ", 20)
+  M.savePrep(M.events[1], { goal = long, links = "https://example.com/agenda" })
+  saved = hs.json.read(meet .. "/prep.json")
+  eq(saved.a.links, "https://example.com/agenda", "links saved"); eq(saved.a.goal, long, "a long goal is kept whole")
+  eq(saved.a.notes, "my notes", "notes untouched by saving links")
+  local _, _, hShort = M.showCard(M.events[1], { goal = "Short goal" }, nil, true)
+  local _, _, hLong = M.showCard(M.events[1], { goal = long }, nil, true)
+  eq(hLong > hShort + 200, true, "the card grows for a long goal")
   -- the real window: it opens and is filled in once the page has loaded
   local scr = { frame = function() return { x = 0, y = 25, w = 1440, h = 875 } end,
                 fullFrame = function() return { x = 0, y = 0, w = 1440, h = 900 } end }
