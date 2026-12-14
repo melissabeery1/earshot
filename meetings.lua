@@ -1162,6 +1162,14 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
 #bar button:hover { background: var(--card); color: var(--red); filter: none; }
 #bar #x { background: var(--card); color: var(--red); border-color: var(--card); }
 #status { font-size: 14px; color: rgba(251,246,236,.85); white-space: nowrap; } #status.ok { color: var(--card); font-weight: 600; }
+.rz { position: fixed; z-index: 4; }
+.rz[data-e=n] { top: 0; left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.rz[data-e=s] { bottom: 0; left: 10px; right: 22px; height: 6px; cursor: ns-resize; }
+.rz[data-e=e] { right: 0; top: 10px; bottom: 22px; width: 6px; cursor: ew-resize; }
+.rz[data-e=w] { left: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.rz[data-e=nw] { left: 0; top: 0; width: 10px; height: 10px; cursor: nwse-resize; }
+.rz[data-e=ne] { right: 0; top: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+.rz[data-e=sw] { left: 0; bottom: 0; width: 10px; height: 10px; cursor: nesw-resize; }
 #grip { position: fixed; right: 0; bottom: 0; width: 22px; height: 22px; z-index: 3; cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, var(--line) 50%, var(--line) 60%, transparent 60%, transparent 70%, var(--line) 70%, var(--line) 80%, transparent 80%); }
 #right h2 { font: 400 clamp(30px, 2.8vw, 44px)/1.05 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 6px; }
@@ -1171,7 +1179,7 @@ input[type=text], textarea { width: 100%; font: 16px/1.5 var(--text); color: var
   border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; outline: none; transition: border-color .2s; }
 input[type=text]:focus, textarea:focus { border-color: var(--red); }
 input::placeholder, textarea::placeholder { color: #A89C93; }
-textarea { resize: vertical; min-height: 52px; overflow: hidden; }
+textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 #lk { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #lk a { font-size: 14px; color: var(--blue); background: var(--bluebg); border-radius: 99px; padding: 4px 12px; cursor: pointer;
   text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1205,11 +1213,15 @@ textarea { resize: vertical; min-height: 52px; overflow: hidden; }
 </div>
 <div id="bar"><span class="bt">Prep today's calls</span><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
 <div id="grip" title="Drag to resize"></div>
+<div class="rz" data-e="n"></div><div class="rz" data-e="s"></div><div class="rz" data-e="e"></div><div class="rz" data-e="w"></div>
+<div class="rz" data-e="nw"></div><div class="rz" data-e="ne"></div><div class="rz" data-e="sw"></div>
 <script>
 const post = m => window.webkit.messageHandlers.prep.postMessage(m);
 document.addEventListener('mousedown', e => {                    // the red bar moves the window, the corner resizes it
   if(e.button !== 0) return;
-  if(e.target.closest('#grip')) { e.preventDefault(); post({drag: 'size'}) }
+  const rz = e.target.closest('.rz');
+  if(rz) { e.preventDefault(); post({drag: 'size', edge: rz.dataset.e}) }
+  else if(e.target.closest('#grip')) { e.preventDefault(); post({drag: 'size', edge: 'se'}) }
   else if(e.target.closest('#bar') && !e.target.closest('button')) { e.preventDefault(); post({drag: 'move'}) }
 });
 const $ = id => document.getElementById(id);
@@ -1261,7 +1273,9 @@ function pane(){
   ['g', 'a', 'nt', 'ln'].forEach(id => { grow($(id)); $(id).addEventListener('input', () => { grow($(id)); save() }) });
   links();
 }
-function grow(el){ el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px' }
+function grow(el){ const want = el._mine || 0; el.style.height = 'auto';
+  el.style.height = Math.max(el.scrollHeight + 2, want) + 'px' }
+document.addEventListener('mouseup', e => { const t = e.target; if(t.tagName === 'TEXTAREA') t._mine = t.offsetHeight });
 function urls(t){ return (String(t || '').match(/https?:\/\/[^\s<>"]+/g) || []).map(u => u.replace(/[).,;]+$/, '')) }
 function links(){ const u = urls($('ln') && $('ln').value); if(!$('lk')) return;
   $('lk').innerHTML = u.map((x, n) => `<a title="${esc(x)}" onclick="post({open: urls($('ln').value)[${n}]})">Open ${esc(x.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</a>`).join('') }
@@ -1349,7 +1363,7 @@ function M.prepOverlay(focusEv, dry)
   end
   -- Moving and resizing by hand: the page says the mouse went down on the bar (or the corner), and the window follows the
   -- mouse until it's let go. Only while the button is still held, so a quick click never starts a drag.
-  local function dragWindow(kind)
+  local function dragWindow(kind, edge)
     if not hs.eventtap.checkMouseButtons()["left"] then return end
     local m0, f0 = hs.mouse.absolutePosition(), mine:frame()
     if M.dragTap then M.dragTap:stop() end
@@ -1361,7 +1375,14 @@ function M.prepOverlay(focusEv, dry)
       end
       local m = hs.mouse.absolutePosition()
       local dx, dy = m.x - m0.x, m.y - m0.y
-      if kind == "size" then mine:size({ w = math.max(560, f0.w + dx), h = math.max(420, f0.h + dy) })
+      if kind == "size" then
+        edge = tostring(edge or "se")
+        local x, y, w, h = f0.x, f0.y, f0.w, f0.h
+        if edge:find("e") then w = math.max(560, f0.w + dx) end
+        if edge:find("w") then w = math.max(560, f0.w - dx); x = f0.x + f0.w - w end
+        if edge:find("s") then h = math.max(420, f0.h + dy) end
+        if edge:find("n") then h = math.max(420, f0.h - dy); y = f0.y + f0.h - h end
+        mine:frame({ x = x, y = y, w = w, h = h })
       else mine:topLeft({ x = f0.x + dx, y = f0.y + dy }) end
       return false
     end):start()
@@ -1372,7 +1393,7 @@ function M.prepOverlay(focusEv, dry)
     elseif b.tick then
       local t = hs.settings.get("earshot.prepTicks") or {}
       local ev = calls[b.tick + 1]; if ev then t[ev.id] = b.on == true; hs.settings.set("earshot.prepTicks", t) end
-    elseif b.drag then dragWindow(b.drag)
+    elseif b.drag then dragWindow(b.drag, b.edge)
     elseif b.save then
       local ev = calls[b.save + 1]
       if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "", links = b.links or "" }) end
