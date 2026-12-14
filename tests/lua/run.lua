@@ -221,15 +221,19 @@ check("morning prep: today's calls are guessed, your goal is never overwritten, 
   local scr = { frame = function() return { x = 0, y = 25, w = 1440, h = 875 } end,
                 fullFrame = function() return { x = 0, y = 0, w = 1440, h = 900 } end }
   hs.screen.mainScreen = function() return scr end
-  local navFn, ran = nil, {}
+  local navFn, ran, pinned, lastLevel = nil, {}, nil, nil
   hs.webview.new = function()
     return setmetatable({ navigationCallback = function(self, fn) navFn = fn; return self end,
-                          evaluateJavaScript = function(self, code) ran[#ran + 1] = code; return self end },
+                          evaluateJavaScript = function(self, code) ran[#ran + 1] = code; return self end,
+                          level = function(self, l) if l then lastLevel = l end; return self end,
+                          bringToFront = function(self) pinned = true; return self end },
       { __index = function() return function(self) return self end end })
   end
   M.prepOverlay()
   navFn("didFinishNavigation")
   eq(#ran, 1, "the page is filled in"); eq(ran[1]:sub(1, 6), "load([", "with today's calls")
+  eq(pinned, nil, "never pinned above other apps (Cmd-Tab can put another app in front)")
+  eq(lastLevel, hs.drawing.windowLevels.normal, "an ordinary window level")
   M.closeOverlay()
   local realTime = os.time
   os.time = function(t) if t then return realTime(t) end return base end      -- the page reads today from the clock

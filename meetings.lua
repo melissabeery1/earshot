@@ -1415,7 +1415,12 @@ function M.prepOverlay(focusEv, dry)
     end
   end)
   overlay:html(OVERLAY_HTML, "file://" .. HERE .. "/")
-  overlay:show(); overlay:bringToFront(true)
+  -- 14 Dec 2026: bringToFront(true) set the window to the screen-saver level (1000), above every app, so Cmd-Tab couldn't put
+  -- anything in front of it. Show it, keep the normal level, and give it the keyboard the ordinary way.
+  overlay:show()
+  overlay:level(hs.drawing.windowLevels.normal)
+  local hw = overlay:hswindow()
+  if hw then hw:focus() end
   return overlay
 end
 
