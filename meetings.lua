@@ -1158,6 +1158,8 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
 #bar { position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 3; background: var(--red); color: var(--card);
   display: flex; align-items: center; gap: 14px; padding: 0 8px 0 18px; cursor: grab; -webkit-user-select: none; user-select: none; }
 #bar .bt { flex: 1; font: 600 13px/1 var(--text); letter-spacing: .12em; text-transform: uppercase; }
+/* 14 Dec 2026, her: "collapse the TODAY'S CALLS panel to give even more room to the call I am on" */
+body.slim #box { grid-template-columns: 1fr; } body.slim #left { display: none; }
 #bar button { background: transparent; color: var(--card); border: 1.5px solid rgba(251,246,236,.75); padding: 6px 16px; font-size: 14px; }
 #bar button:hover { background: var(--card); color: var(--red); filter: none; }
 #bar #x { background: var(--card); color: var(--red); border-color: var(--card); }
@@ -1211,7 +1213,7 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
   </div>
   <div id="right"><div id="pane"></div></div>
 </div>
-<div id="bar"><span class="bt">Prep today's calls</span><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
+<div id="bar"><button id="tg" onclick="slim()">&#9666; Hide today's calls</button><span class="bt">Prep today's calls</span><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
 <div id="grip" title="Drag to resize"></div>
 <div class="rz" data-e="n"></div><div class="rz" data-e="s"></div><div class="rz" data-e="e"></div><div class="rz" data-e="w"></div>
 <div class="rz" data-e="nw"></div><div class="rz" data-e="ne"></div><div class="rz" data-e="sw"></div>
@@ -1292,7 +1294,11 @@ function drafted(i, prep, err){ busy[i] = err ? 'bad' : '';
   if(prep){ if(i === cur && $('g')){ flush(); const f = fields(); for(const k in f) if(f[k].trim()) prep[k] = f[k] } C[i].prep = prep }
   rows(); if(i === cur) pane() }
 function nope(ids){ ids.forEach(i => busy[i] = ''); rows(); pane() }
-function load(calls, at, focus, date){ C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
+function slim(v, quiet){ if(v === undefined) v = !document.body.classList.contains('slim');
+  document.body.classList.toggle('slim', v);
+  $('tg').innerHTML = v ? 'Show today\'s calls &#9656;' : '&#9666; Hide today\'s calls';
+  if(!quiet) post({slim: v}) }
+function load(calls, at, focus, date, slimmed){ if(slimmed) slim(true, true); C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in')));
   setTimeout(() => document.body.classList.add('in'), 80) }      // in case the frames don't come: never stay invisible
 document.addEventListener('keydown', e => { if(e.key === 'Escape') done() });
@@ -1394,6 +1400,7 @@ function M.prepOverlay(focusEv, dry)
       local t = hs.settings.get("earshot.prepTicks") or {}
       local ev = calls[b.tick + 1]; if ev then t[ev.id] = b.on == true; hs.settings.set("earshot.prepTicks", t) end
     elseif b.drag then dragWindow(b.drag, b.edge)
+    elseif b.slim ~= nil then hs.settings.set("earshot.prepSlim", b.slim == true)   -- remembered for next time
     elseif b.save then
       local ev = calls[b.save + 1]
       if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "", links = b.links or "" }) end
@@ -1432,7 +1439,8 @@ function M.prepOverlay(focusEv, dry)
   overlay:navigationCallback(function(action)
     if action == "didFinishNavigation" and not loaded then
       loaded = true
-      js("load(" .. (#list > 0 and hs.json.encode(list) or "[]") .. "," .. at .. "," .. jsString(focus) .. "," .. jsString(date) .. ")")
+      js("load(" .. (#list > 0 and hs.json.encode(list) or "[]") .. "," .. at .. "," .. jsString(focus) .. "," .. jsString(date) .. ","
+         .. tostring(hs.settings.get("earshot.prepSlim") == true) .. ")")
     end
   end)
   overlay:html(OVERLAY_HTML, "file://" .. HERE .. "/")
