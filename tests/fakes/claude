@@ -44,6 +44,15 @@ elif "items" in props:
 elif "keeps_coming_up" in props:
     out = {"headline": "made up", "keeps_coming_up": [{"title": "a", "detail": "b"}] * 2,
            "getting_better": [{"title": "a", "detail": "b"}], "focus_next": "made up"}
+elif "identified" in props:                           # meeting_person.py, the web search
+    out = {"identified": True, "confidence_note": "made up", "name": "Sam Sample", "headline": "Producer at Made Up Studio",
+           "location": "Nowhere", "career": [{"org": "Made Up Studio", "role": "Producer", "years": "2010-2014", "work": "A Sample Show"}],
+           "education": [], "interests": ["sample interest"], "recent": [],
+           "sources": [{"title": "made up", "url": "https://example.com/sam"}, {"title": "bad", "url": "javascript:alert(1)"}]}
+elif "in_common" in props:                            # meeting_person.py, the brief
+    out = {"summary": "Sam is made up.", "in_common": [{"what": "Made Up Studio, 2010-2014", "use_it": "made up"}],
+           "may_both_know": [], "they_care_about": ["a", "b"], "questions": [{"q": "q1", "why": "w"}] * 4,
+           "bring": [], "careful": [], "unsure": ""}
 elif "opener" in props:
     out = {"opener": "hi", "touch_on": [{"point": "p", "why": "w"}] * 3, "questions": ["q1", "q2", "q3"],
            "watch_for": "w", "from_before": ""}

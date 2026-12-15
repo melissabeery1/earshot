@@ -52,6 +52,7 @@ What each part does, what you can tune, and how to test it all without a live ca
 | `meeting_review.py` | Asks Claude for the review as structured JSON, then builds the review page with timed clips |
 | `meeting_followups.py` | Asks Claude for your own follow-ups from a call, checks each one's words against the transcript, and adds the ones you pick to Apple Reminders, looking first for any it already added |
 | `meeting_ideas.py` | Get ideas: an opener, things to touch on, questions and the habit to watch, for the prep panel and the card |
+| `meeting_person.py` | Look them up, on the People tab: a web search for who someone is (name, LinkedIn link, your hint, the call's title only), then a brief with no web access against your About you and the call: in common, people you may both know, what they'll want, questions to ask |
 | `meeting_history.py` | Builds the All my calls page and asks Claude what keeps coming up across calls. A call with `leave-out.json` in its folder (a webinar, or left out from the menu) is listed but kept out of the grade, the charts and the summary |
 | `save-review-token.sh` | Gives the review its own long-lived Claude sign-in |
 | `install.sh` | Sets everything up, and skips what's already done |
@@ -134,6 +135,7 @@ About a minute. 41 Python checks and 17 Lua checks, every one on made-up calls i
 |---|---|
 | `test_privacy.py` | Every mix of coaching choice, settings and per-call choice, including missing and broken files. Only one mix sends by itself. Each script that talks to Claude refuses a call it may not send |
 | `test_derived.py` | A call kept on your Mac, or sent once by your click, never turns up later in patterns across calls or Get ideas. Past calls match by people, not title words |
+| `test_person.py` | Look them up: two Claude runs, only the first with web search, and nothing about you (About you, goal, notes) and no email address reaches it |
 | `test_isolation.py` | Claude runs with your settings, hooks and plugins off, gets only a few basic settings from your Mac, finds the transcript fenced off, and gets nothing at all without the saved sign-in |
 | `test_followups.py` | Nothing reaches Reminders until chosen. Against a stand-in for Reminders: two runs at once, a crash between adding and saving, a Reminders timeout or a second read add nothing twice. Due dates only when a day was said |
 | `test_quotes.py` | A review quote that isn't in the transcript is flagged on the page |

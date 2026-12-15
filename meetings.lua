@@ -434,8 +434,10 @@ function M.prepFor(ev)
       local title = ev.adhoc and ((b.title or "") ~= "" and b.title or "A call") or ev.title
       local cardIdeas = ideas and { opener = ideas.opener, questions = ideas.questions, watch_for = ideas.watch_for }
         or (prepOf(fresh, ev) or {}).card                                -- no new ideas this time: keep the last ones
-      fresh[ev.id] = { goal = b.goal or "", notes = b.notes or "", about = b.about or "", links = b.links or "", title = title,
-                       start = ev.start, saved = os.time(), card = cardIdeas }
+      local keep = prepOf(fresh, ev) or {}                             -- the rest of the entry (people, ideas) stays
+      for k, v in pairs({ goal = b.goal or "", notes = b.notes or "", about = b.about or "", links = b.links or "", title = title,
+                          start = ev.start, saved = os.time(), card = cardIdeas }) do keep[k] = v end
+      fresh[ev.id] = keep
       writePrep(fresh)
       hs.alert.show("Prep saved for " .. title, 2)
     end, "Prep for this call")
@@ -1055,7 +1057,7 @@ end
 -- while recording, dictating or reading the teleprompter), from "Prep today's calls" in the menu, and for any call
 -- picked under Upcoming calls. Turn the morning one off with "morning_prep": false in settings.json.
 local CALL_WORDS = { "call", "online", "zoom", "meet", "sync", "chat", "interview", "1:1", "1 on 1", "catch up", "catch-up",
-  "check-in", "check in", "teams", "webinar", "livestream", "masterclass", "workshop", "training", "demo", "pitch" }
+  "check-in", "check in", "teams", "webinar", "livestream", "masterclass", "workshop", "training", "demo", "pitch", "hold" }
 function M.likelyCall(ev, p)
   if ev.invited or (ev.video or "") ~= "" or #(ev.people or {}) > 0 then return true end
   if p and ((p.goal or "") ~= "" or type(p.ideas) == "table") then return true end
@@ -1109,6 +1111,181 @@ function M.savePrep(ev, fields)
   all[ev.id] = p
   writePrep(all)
   return p
+end
+
+-- The People tab (15 Dec 2026): who she's meeting, each { id, name, linkedin, hint, look }. `look` is what
+-- meeting_person.py found and wrote; the page never sends it back, so a save from the page can't wipe a brief that
+-- arrived while she was typing. A person's id is made by the page; only letters and digits.
+local function cut(v, n) return tostring(v or ""):sub(1, n) end
+-- A string as a JavaScript literal (hs.json.encode takes only tables).
+local function jsString(v) return (hs.json.encode({ tostring(v or "") }):sub(2, -2)) end
+function M.savePeople(ev, list)
+  local old = {}
+  for _, q in ipairs(type((prepOf(readPrep(), ev) or {}).people) == "table" and prepOf(readPrep(), ev).people or {}) do
+    if type(q) == "table" and q.id then old[q.id] = q end
+  end
+  local out = {}
+  for _, q in ipairs(type(list) == "table" and list or {}) do
+    local id = type(q) == "table" and tostring(q.id or ""):match("^%w+$")
+    if id and #out < 12 then
+      id = id:sub(1, 16)
+      out[#out + 1] = { id = id, name = cut(q.name, 120), linkedin = cut(q.linkedin, 300), hint = cut(q.hint, 400),
+                        look = old[id] and old[id].look or nil }
+    end
+  end
+  return M.savePrep(ev, { people = out })
+end
+function M.saveLook(ev, id, look)
+  local list = (prepOf(readPrep(), ev) or {}).people
+  if type(list) ~= "table" then return nil end
+  for _, q in ipairs(list) do if type(q) == "table" and q.id == id then q.look = look end end
+  return M.savePrep(ev, { people = list })
+end
+-- What Claude found about the people on a call, short, for Get ideas: so the questions fit who they are.
+local function whoTheyAre(p)
+  local out = {}
+  for _, q in ipairs(type(p and p.people) == "table" and p.people or {}) do
+    local b = type(q) == "table" and type(q.look) == "table" and q.look.brief
+    if type(b) == "table" and (b.summary or "") ~= "" then
+      out[#out + 1] = { name = q.name or "", who = b.summary, cares = b.they_care_about }
+    end
+  end
+  return out
+end
+M.whoTheyAre = whoTheyAre
+local ABOUT_YOU = MEET .. "/about-you.md"
+function M.aboutYou() local f = io.open(ABOUT_YOU); if not f then return "" end; local s = f:read("a"); f:close(); return s or "" end
+function M.saveAboutYou(text)
+  local f = io.open(ABOUT_YOU, "w"); if not f then return false end
+  f:write(cut(text, 6000)); f:close(); return true
+end
+-- Who's on the invite, for the People tab before she adds anyone: "Sam Lee <sam@x.com>" gives Sam Lee; an email on its
+-- own gives no name, and its company domain as a hint (not for a personal mail domain). The email itself never goes in.
+local MAILHOSTS = { ["gmail.com"] = true, ["googlemail.com"] = true, ["icloud.com"] = true, ["me.com"] = true, ["mac.com"] = true,
+  ["outlook.com"] = true, ["hotmail.com"] = true, ["live.com"] = true, ["yahoo.com"] = true, ["aol.com"] = true, ["proton.me"] = true,
+  ["protonmail.com"] = true }
+function M.invitePeople(ev)
+  local out = {}
+  for _, entry in ipairs(ev.people or {}) do
+    local s = tostring(entry)
+    local name = s:gsub("%s*<[^>]*>", ""):gsub("[%w._%%+-]+@[%w.-]+", ""):gsub("^[%s,;]+", ""):gsub("[%s,;]+$", "")
+    local domain = (s:match("@([%w.-]+)") or ""):lower()
+    out[#out + 1] = { name = name, hint = (name == "" and domain ~= "" and not MAILHOSTS[domain]) and ("works at " .. domain) or "" }
+  end
+  return out
+end
+-- Holds (15 Dec 2026, her: "proactively put a hold on my calendar for that meeting so I can start prepping for it. And
+-- then when the meeting lands, just take off the hold and have all the prep ready"). Prep is kept per calendar event,
+-- so the real invite starts empty. Its prep page offers the prep done on a hold, still on the calendar or already
+-- deleted, and one click brings it across. A hold is any event with the word "hold" in its title.
+local function isHold(title) return (" " .. tostring(title or ""):lower() .. " "):find("[^%a]hold[^%a]") ~= nil end
+M.isHold = isHold
+local function isoEpoch(s)                                           -- "2026-12-17T17:00:00Z" (or local time) to epoch
+  local y, mo, d, h, mi = tostring(s or ""):match("^(%d+)-(%d+)-(%d+)T(%d+):(%d+)")
+  if not y then return nil end
+  local t = os.time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi), sec = 0 })
+  if tostring(s):find("Z$") then local n = os.time(); t = t + os.difftime(n, os.time(os.date("!*t", n))) end
+  return t
+end
+local function hasPrep(p)
+  if type(p) ~= "table" then return false end
+  for _, k in ipairs({ "goal", "about", "notes", "links" }) do if (p[k] or "") ~= "" then return true end end
+  if type(p.ideas) == "table" then return true end
+  for _, q in ipairs(type(p.people) == "table" and p.people or {}) do
+    if type(q) == "table" and ((q.name or "") ~= "" or q.look) then return true end
+  end
+  return false
+end
+-- The holds whose prep this call could take: { key, title, when }, nearest first, three at most.
+function M.heldPrep(ev, now)
+  now = now or os.time()
+  if not ev or isHold(ev.title) then return {} end
+  local all, onCal, series, out = readPrep(), {}, {}, {}
+  for _, e in ipairs(upcoming()) do onCal[e.id] = e; if e.series then series[e.series] = true end end
+  local mine = prepOf(all, ev)
+  for key, p in pairs(all) do
+    if type(p) == "table" and key ~= ev.id and p ~= mine and not series[key] and hasPrep(p) then
+      local e = onCal[key]
+      local t = e and evTime(e) or isoEpoch(p.start)
+      local ok
+      if e then ok = isHold(e.title)                                   -- still on the calendar: only a hold
+      else ok = t and t < now + 14 * 86400 and (t > now or (isHold(p.title) and t > now - 2 * 86400)) end
+      if ok then
+        out[#out + 1] = { key = key, title = (e and e.title) or p.title or "A hold", t = t or 0,
+                          when = t and (os.date("%a %d %b, %I:%M %p", t):gsub(" 0", " ")) or "" }
+      end
+    end
+  end
+  local mt = evTime(ev) or now
+  table.sort(out, function(a, b) return math.abs(a.t - mt) < math.abs(b.t - mt) end)
+  for i = #out, 4, -1 do out[i] = nil end
+  for _, h in ipairs(out) do h.t = nil end
+  return out
+end
+-- Bring a hold's prep to the real call. What's typed on both is kept (the call's own first); people are added;
+-- the hold's ideas come along when the call has none. The hold's entry is then removed.
+function M.movePrep(fromKey, ev)
+  local okKey = false
+  for _, h in ipairs(M.heldPrep(ev)) do if h.key == fromKey then okKey = true end end
+  if not okKey then return nil end
+  local all = readPrep()
+  local from, to = all[fromKey], {}
+  for k, v in pairs(prepOf(all, ev) or {}) do to[k] = v end
+  for _, k in ipairs({ "goal", "about", "notes", "links" }) do
+    local a, b = to[k] or "", from[k] or ""
+    if a == "" then to[k] = b elseif b ~= "" and a ~= b then to[k] = a .. "\n\n" .. b end
+  end
+  if type(to.ideas) ~= "table" and type(from.ideas) == "table" then to.ideas = from.ideas end
+  local people, have = type(to.people) == "table" and to.people or {}, {}
+  for _, q in ipairs(people) do if type(q) == "table" then have[q.id or ""] = true end end
+  for _, q in ipairs(type(from.people) == "table" and from.people or {}) do
+    if type(q) == "table" and not have[q.id or ""] then people[#people + 1] = q end
+  end
+  to.people, to.from_hold = people, from.title or "a hold"
+  all[fromKey] = nil
+  writePrep(all)
+  return M.savePrep(ev, to)
+end
+
+-- Look one person up (meeting_person.py): a web search for who they are, then a brief against About you and this call.
+-- About a minute. Several can run at once; each is kept on M.lookTasks so it isn't thrown away mid-run.
+M.lookTasks = {}
+function M.lookUp(ev, i, id, js, open)
+  local function tell(result, err)
+    js("looked(" .. i .. "," .. jsString(id) .. "," .. (result and hs.json.encode(result) or "null") .. ","
+       .. (err and jsString(err) or "null") .. ")")
+  end
+  if not ev or not id:match("^%w+$") then return end
+  local p, person = prepOf(readPrep(), ev) or {}, nil
+  for _, q in ipairs(type(p.people) == "table" and p.people or {}) do if type(q) == "table" and q.id == id then person = q end end
+  if not person then tell(nil, "Couldn't find that person's row. Type their name again.") return end
+  local extra = {}
+  if cloudChoice() ~= "on" then                                     -- coaching off: only this once, if you say so
+    local answer = hs.dialog.blockAlert("Claude coaching is off.", "Looking someone up sends their name, their LinkedIn link "
+      .. "and what you typed to find them, with the call's title, to Claude to search the web. Then what it found, your "
+      .. "About you and what you typed about the call go to Claude, without web access. Send it this once?",
+      "Send this once", "Cancel")
+    if answer ~= "Send this once" then tell(nil, "Nothing was sent.") return end
+    extra = { "--send" }
+  end
+  local job = { person = { name = person.name or "", linkedin = person.linkedin or "", hint = person.hint or "" },
+                call = { title = ev.title or "", when = when(ev), goal = p.goal or "", about = p.about or "", notes = p.notes or "" } }
+  local file = os.getenv("TMPDIR") .. "call-person-" .. id .. ".json"
+  hs.json.write(job, file, false, true)
+  M.lookTasks[id] = hs.task.new(PYTHON, function(_, out)
+    M.lookTasks[id] = nil
+    os.remove(file)
+    local ok, d = pcall(hs.json.decode, out or "")
+    if ok and type(d) == "table" and not d.error and type(d.brief) == "table" then
+      M.saveLook(ev, id, d)
+      tell(d)
+      if not open() then hs.alert.show("Brief ready: " .. ((person.name or "") ~= "" and person.name or "your guest"), 3) end
+    else
+      tell(nil, ok and type(d) == "table" and type(d.error) == "string" and d.error
+        or "Couldn't look them up this time. Try again in a minute.")
+    end
+  end, { HERE .. "/meeting_person.py", file, table.unpack(extra) })
+  M.lookTasks[id]:start()
 end
 
 local OVERLAY_HTML = [==[
@@ -1199,8 +1376,45 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
   font: 400 clamp(20px, 1.7vw, 26px)/1.1 var(--display); text-transform: uppercase; color: var(--red); }
 .focus .k { color: var(--red); margin-bottom: 6px; }
 .empty { color: var(--soft); margin-top: 30px; }
+/* 15 Dec 2026, her: "i suspect we will need to add tabs". The call (goal, notes, ideas) and the people on it. */
+#tabs { display: flex; gap: 6px; margin: 16px 0 0; border-bottom: 2px solid var(--line); }
+#tabs button { background: transparent; color: var(--soft); border: 0; border-radius: 0; padding: 10px 18px 9px; margin-bottom: -2px;
+  font: 600 13px/1 var(--text); letter-spacing: .1em; text-transform: uppercase; border-bottom: 3px solid transparent; }
+#tabs button:hover { color: var(--red); filter: none; }
+#tabs button.on { color: var(--red); border-bottom-color: var(--red); }
+#tabs .n { display: inline-block; margin-left: 7px; min-width: 20px; padding: 2px 6px; border-radius: 99px; font-size: 11px;
+  letter-spacing: 0; color: var(--blue); background: var(--bluebg); }
+[hidden] { display: none !important; } #tabs .n:empty { display: none; }
+.soft { color: var(--soft); }
+.you { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; }
+.you summary { cursor: pointer; } .you summary span { color: var(--soft); font: 400 14px/1.4 var(--text); letter-spacing: 0;
+  text-transform: none; margin-left: 8px; }
+.you textarea { margin-top: 10px; }
+.person { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--red);
+  border-radius: 14px; padding: 16px 20px 18px; }
+.pin { display: grid; grid-template-columns: 1fr 1.3fr 1.5fr auto; gap: 14px; align-items: end; }
+.pin label { margin: 0 0 6px; }
+.pin .pb { display: flex; gap: 8px; }
+.pin .x { padding: 8px 13px; }
+.brief { margin-top: 14px; }
+.brief .sum { font-size: 17px; margin: 4px 0 0; }
+.bgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 32px; margin-top: 14px; align-items: start; }
+.bgrid .k { margin-top: 14px; } .bgrid > div > .k:first-child { margin-top: 0; }
+.bgrid ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.bgrid li { padding: 7px 0; border-top: 1px solid var(--line); }
+.bgrid li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips span { font-size: 13.5px; color: var(--blue); background: var(--bluebg); border-radius: 99px; padding: 3px 11px; }
+.src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.src a { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: underline; }
+.unsure { margin-top: 14px; font-size: 14px; color: var(--red); background: var(--redbg); border-radius: 10px; padding: 8px 12px; }
+.lookedat { font-size: 13px; color: var(--soft); }
+.held { margin-top: 18px; display: flex; align-items: center; gap: 16px; justify-content: space-between; background: var(--bluebg);
+  border: 1px solid var(--blue); border-radius: 14px; padding: 12px 16px 12px 18px; }
+.held b { font-weight: 600; } .held button { white-space: nowrap; }
 /* a narrower window (dragged smaller, or beside a video call): one column */
-@media (max-width: 1100px) { #cols { grid-template-columns: 1fr; } #ideas { margin-top: 24px; } }
+@media (max-width: 1100px) { #cols { grid-template-columns: 1fr; } #ideas { margin-top: 24px; }
+  .bgrid { grid-template-columns: 1fr; } .bgrid > div + div { margin-top: 14px; } .pin { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { #box { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } #left { border-right: 0;
   border-bottom: 2px solid var(--line); max-height: 40vh; } }
 </style>
@@ -1229,7 +1443,8 @@ document.addEventListener('mousedown', e => {                    // the red bar 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 let C = [], cur = 0, busy = {}, timer = null, waiting = null;
-function flush(){ clearTimeout(timer); timer = null; if(waiting){ post(waiting); waiting = null; saved() } }
+function flush(){ clearTimeout(timer); timer = null; if(waiting){ post(waiting); waiting = null; saved() }
+  if(pwaiting || ytimer) pflush() }
 function saved(){ const t = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
   $('status').textContent = 'Saved ' + t; $('status').className = 'ok' }
 function done(){ flush(); document.body.classList.remove('in'); setTimeout(() => post({close: true}), 260) }
@@ -1258,6 +1473,10 @@ function pane(){
   const p = c.prep || {}, I = p.ideas;
   const drafted = I && p.goal && p.goal === I.goal ? '<div class="drafted">Drafted by Claude. Change it to your own words.</div>' : '';
   $('pane').innerHTML = `<div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when">${esc(c.who)}</div>
+    <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')">People<span class="n" id="pn"></span></button></div>
+    <div id="t-people">${peoplePane(c)}</div>
+    <div id="t-call">${(c.held || []).map((h, n) => `<div class="held"><span>You prepped a hold: <b>${esc(h.title)}</b>${h.when ? ', ' + esc(h.when) : ''}. Bring its goal, notes, people and ideas here?</span><button class="ghost" onclick="bring(${n})">Bring that prep here</button></div>`).join('')}
+    ${p.from_hold ? `<div class="drafted">Prep brought over from ${esc(p.from_hold)}. You can delete the hold from your calendar.</div>` : ''}
     <div id="cols"><div>
     <label class="k" for="g">What do you want from this call?</label><textarea id="g" rows="3" maxlength="2000" placeholder="e.g. find out what their team needs and whether there's paid work">${esc(p.goal)}</textarea>${drafted}
     <label class="k" for="a">What's it about?</label><textarea id="a" rows="3" maxlength="4000">${esc(p.about)}</textarea>
@@ -1271,10 +1490,95 @@ function pane(){
       <div><div class="k">Things to touch on</div><ul>${list(I.touch_on)}</ul></div>
       <div><div class="k">Watch for</div><p>${esc(I.watch_for)}</p></div>` : `<div><div class="k">Claude's ideas</div><p style="color:var(--soft)">None yet. Draft prep, or get ideas for just this call.</p></div>`}
       <div><button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
-    </div></div>`;
+    </div></div></div>`;
   ['g', 'a', 'nt', 'ln'].forEach(id => { grow($(id)); $(id).addEventListener('input', () => { grow($(id)); save() }) });
-  links();
+  links(); show(tab); peopleWire();
 }
+// ---- the People tab (15 Dec 2026). Her: "put in linkedin and name and claude would do a search for that person,
+// referencing the purpose of the meeting ... colleagues in common, interests in common ... questions I can ask".
+let tab = 'call', looking = {}, lookErr = {}, ptimer = null, pwaiting = null, aboutYou = '', ytimer = null;
+function show(t){ tab = t; ['call', 'people'].forEach(x => { const on = x === t;
+  if($('t-' + x)) $('t-' + x).hidden = !on; if($('tb-' + x)) $('tb-' + x).className = on ? 'on' : '' });
+  if(t === 'people') document.querySelectorAll('#t-people textarea').forEach(grow) }
+const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+function people(c){ c = c || C[cur]; if(!c) return []; c.prep = c.prep || {};
+  if(!Array.isArray(c.prep.people)) c.prep.people = (c.invite || []).map(x => ({id: newId(), name: x.name || '', linkedin: '', hint: x.hint || ''}));
+  return c.prep.people }
+function count(){ const n = people().filter(p => (p.name || p.linkedin || '').trim()).length; if($('pn')) $('pn').textContent = n || '' }
+function peoplePane(c){
+  const P = people(c);
+  return `<details class="you"${aboutYou.trim() ? '' : ' open'}><summary class="k">About you<span>Claude compares each person with this, for every call. Your roles, companies, years, shows, school, interests.</span></summary>
+    <textarea id="me" rows="5" maxlength="6000" placeholder="e.g. Producer, 20 years in animation. Studio A 2008-2012 (Show One), Studio B 2015-2017. School. Interests.">${esc(aboutYou)}</textarea></details>
+    <div id="plist">${P.map(card).join('')}</div>
+    <div style="margin-top:16px"><button class="ghost" onclick="addPerson()">+ Add a person</button></div>`;
+}
+function card(p){
+  return `<div class="person" id="p-${p.id}"><div class="pin">
+    <div><label class="k">Name</label><input type="text" data-id="${p.id}" data-f="name" maxlength="120" value="${esc(p.name)}" placeholder="Their full name"></div>
+    <div><label class="k">LinkedIn</label><input type="text" data-id="${p.id}" data-f="linkedin" maxlength="300" value="${esc(p.linkedin)}" placeholder="https://www.linkedin.com/in/…"></div>
+    <div><label class="k">Anything that helps find them</label><input type="text" data-id="${p.id}" data-f="hint" maxlength="400" value="${esc(p.hint)}" placeholder="company, role, city"></div>
+    <div class="pb"><button id="lb-${p.id}" onclick="look('${p.id}')" ${looking[p.id] ? 'disabled' : ''}>${looking[p.id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up'}</button>
+      <button class="ghost x" title="Take them off this call" onclick="drop('${p.id}')">&times;</button></div>
+    </div><div class="brief" id="b-${p.id}">${brief(p)}</div></div>`;
+}
+function li(a, f){ return (a || []).map(f).join('') }
+function brief(p){
+  if(looking[p.id]) return `<p class="soft">Searching the web for ${esc(p.name || 'them')}, then comparing what it finds with About you and this call. About a minute or two. You can keep working.</p>`;
+  if(lookErr[p.id]) return `<p class="unsure">${esc(lookErr[p.id])}</p>`;
+  const L = p.look; if(!L || !L.brief) return `<p class="soft">Add their name and LinkedIn, then Look them up. Claude searches the web for who they are, then compares it with About you and what this call is for.</p>`;
+  const F = L.found || {}, B = L.brief, when = L.at ? new Date(L.at).toLocaleDateString([], {day: 'numeric', month: 'short'}) : '';
+  return `<div class="lookedat">Looked up ${esc(when)}${F.headline ? ' · ' + esc(F.headline) : ''}${F.location ? ' · ' + esc(F.location) : ''}</div>
+    <p class="sum">${esc(B.summary)}</p>
+    <div class="bgrid"><div>
+      <div class="k">In common with you</div><ul>${li(B.in_common, x => `<li>${esc(x.what)}<span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>
+      ${(B.may_both_know || []).length ? `<div class="k">People you may both know</div><ul>${li(B.may_both_know, x => `<li>${esc(x.who)}<span class="why">${esc(x.why)}</span></li>`)}</ul>` : ''}
+      ${(F.interests || []).length ? `<div class="k">Their interests</div><div class="chips">${li(F.interests, x => `<span>${esc(x)}</span>`)}</div>` : ''}
+    </div><div>
+      <div class="k">What they'll want from this call</div><ul>${li(B.they_care_about, x => `<li>${esc(x)}</li>`)}</ul>
+      <div class="k">Questions to ask</div><ul>${li(B.questions, x => `<li>${esc(x.q)}<span class="why">${esc(x.why)}</span></li>`)}</ul>
+      ${(B.bring || []).length ? `<div class="k">Worth telling them</div><ul>${li(B.bring, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
+      ${(B.careful || []).length ? `<div class="k">Careful with</div><ul>${li(B.careful, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
+    </div><div>
+      <div class="k">Their path</div><ul>${li(F.career, x => `<li>${esc(x.org)}${x.years ? ' · ' + esc(x.years) : ''}<span class="why">${esc([x.role, x.work].filter(Boolean).join('. '))}</span></li>`)}</ul>
+      ${(F.education || []).length ? `<div class="k">School</div><ul>${li(F.education, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
+      ${(F.recent || []).length ? `<div class="k">Lately</div><ul>${li(F.recent, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
+      ${(F.sources || []).length ? `<div class="k">Sources</div><div class="src">${li(F.sources, (x, n) => `<a title="${esc(x.url)}" onclick="openSrc('${p.id}', ${n})">${esc(x.title || x.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</a>`)}</div>` : ''}
+    </div></div>
+    ${B.unsure || F.identified === false ? `<div class="unsure">${esc(B.unsure || F.confidence_note)}</div>` : ''}`;
+}
+function bring(n){ const h = (C[cur].held || [])[n]; if(!h) return; flush(); post({bring: cur, key: h.key}) }
+function brought(i, prep, key, j){ C[i].prep = prep; C.forEach(c => c.held = (c.held || []).filter(h => h.key !== key));
+  if(j >= 0 && C[j]) C[j].prep = {}; rows(); if(i === cur) pane() }
+function openSrc(id, n){ const p = people().find(x => x.id === id), s = p && p.look && p.look.found && (p.look.found.sources || [])[n]; if(s) post({open: s.url}) }
+function peopleWire(){
+  document.querySelectorAll('#t-people input[data-id]').forEach(el => el.addEventListener('input', () => {
+    const p = people().find(x => x.id === el.dataset.id); if(p){ p[el.dataset.f] = el.value; savePeople(); count() } }));
+  if($('me')){ grow($('me')); $('me').addEventListener('input', () => { grow($('me')); aboutYou = $('me').value;
+    $('status').textContent = 'Saving…'; $('status').className = ''; clearTimeout(ytimer);
+    ytimer = setTimeout(() => { ytimer = null; post({aboutme: aboutYou}); saved() }, 600) }) }
+  count();
+}
+function plain(){ return people().map(p => ({id: p.id, name: p.name, linkedin: p.linkedin, hint: p.hint})) }
+function savePeople(){ pwaiting = {people: cur, list: plain()}; $('status').textContent = 'Saving…'; $('status').className = '';
+  clearTimeout(ptimer); ptimer = setTimeout(pflush, 500) }
+function pflush(){ clearTimeout(ptimer); ptimer = null; if(pwaiting){ post(pwaiting); pwaiting = null; saved() }
+  if(ytimer){ clearTimeout(ytimer); ytimer = null; post({aboutme: aboutYou}) } }
+function addPerson(){ const p = {id: newId(), name: '', linkedin: '', hint: ''}; people().push(p);
+  $('plist').insertAdjacentHTML('beforeend', card(p)); peopleWire(); savePeople();
+  const el = document.querySelector(`#p-${p.id} input`); if(el) el.focus() }
+function drop(id){ const P = people(), i = P.findIndex(x => x.id === id); if(i < 0) return;
+  P.splice(i, 1); const el = $('p-' + id); if(el) el.remove(); savePeople(); count() }
+function look(id){ const p = people().find(x => x.id === id); if(!p) return;
+  if(!(p.name || '').trim() && !/linkedin\.com\//i.test(p.linkedin || '')){ lookErr[id] = 'Add their name or their LinkedIn link first.'; redraw(id); return }
+  pwaiting = {people: cur, list: plain()}; pflush(); flush();
+  delete lookErr[id]; looking[id] = true; redraw(id); post({look: cur, id: id}) }
+function redraw(id){ const p = people().find(x => x.id === id); if(!p) return;
+  if($('b-' + id)) $('b-' + id).innerHTML = brief(p);
+  const b = $('lb-' + id); if(b){ b.disabled = !!looking[id]; b.textContent = looking[id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up' } }
+function looked(i, id, result, err){ delete looking[id];
+  const p = people(C[i]).find(x => x.id === id);
+  if(p){ if(result) p.look = result; if(err) lookErr[id] = err; else delete lookErr[id] }
+  if(i === cur){ redraw(id); count() } }
 function grow(el){ const want = el._mine || 0; el.style.height = 'auto';
   el.style.height = Math.max(el.scrollHeight + 2, want) + 'px' }
 document.addEventListener('mouseup', e => { const t = e.target; if(t.tagName === 'TEXTAREA') t._mine = t.offsetHeight });
@@ -1291,21 +1595,21 @@ function todo(){ return C.map((c, i) => c.tick && !(c.prep && c.prep.ideas) && b
 function draft(){ const ids = todo(); ids.forEach(i => busy[i] = 'busy'); post({draft: ids}); rows(); pane() }
 function one(){ flush(); if($('g')) post(Object.assign({save: cur}, fields())); busy[cur] = 'busy'; post({draft: [cur]}); rows(); pane() }
 function drafted(i, prep, err){ busy[i] = err ? 'bad' : '';
-  if(prep){ if(i === cur && $('g')){ flush(); const f = fields(); for(const k in f) if(f[k].trim()) prep[k] = f[k] } C[i].prep = prep }
+  if(prep){ if(i === cur && $('g')){ flush(); const f = fields(); for(const k in f) if(f[k].trim()) prep[k] = f[k] }
+    if(C[i].prep && Array.isArray(C[i].prep.people)) prep.people = C[i].prep.people;   // the page's list, with any brief it has
+    C[i].prep = prep }
   rows(); if(i === cur) pane() }
 function nope(ids){ ids.forEach(i => busy[i] = ''); rows(); pane() }
 function slim(v, quiet){ if(v === undefined) v = !document.body.classList.contains('slim');
   document.body.classList.toggle('slim', v);
   $('tg').innerHTML = v ? 'Show today\'s calls &#9656;' : '&#9666; Hide today\'s calls';
   if(!quiet) post({slim: v}) }
-function load(calls, at, focus, date, slimmed){ if(slimmed) slim(true, true); C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
+function load(calls, at, focus, date, slimmed, about){ if(slimmed) slim(true, true); aboutYou = about || ''; C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in')));
   setTimeout(() => document.body.classList.add('in'), 80) }      // in case the frames don't come: never stay invisible
 document.addEventListener('keydown', e => { if(e.key === 'Escape') done() });
 </script>]==]
 
--- A string as a JavaScript literal (hs.json.encode takes only tables).
-local function jsString(v) return (hs.json.encode({ tostring(v or "") }):sub(2, -2)) end
 local overlay
 function M.closeOverlay() local o = overlay; overlay = nil; M.overlay = nil; if o then pcall(function() o:delete() end) end end
 
@@ -1320,7 +1624,7 @@ function M.prepOverlay(focusEv, dry)
     if tick == nil then tick = M.likelyCall(ev, p) end
     if focusEv and ev.id == focusEv.id then at, tick = i - 1, true end
     local who = #(ev.people or {}) > 0 and ("With " .. table.concat(names(ev.people), ", ")) or (ev.calendar or "")
-    list[i] = { title = ev.title or "A call", time = clockOf(ev), who = who, tick = tick, prep = p or {} }
+    list[i] = { title = ev.title or "A call", time = clockOf(ev), who = who, tick = tick, prep = p or {}, invite = M.invitePeople(ev), held = M.heldPrep(ev) }
   end
   if not focusEv then                                    -- 14 Dec 2026: it opened on a 10:00 nail appointment, and the
     for i, c in ipairs(list) do                          -- prep typed for the 5:15 call went in under the nails
@@ -1345,6 +1649,7 @@ function M.prepOverlay(focusEv, dry)
     local ev, p = calls[i + 1], prepOf(readPrep(), calls[i + 1]) or {}
     local call = { title = ev.title, when = when(ev), people = ev.people or {}, about = p.about or "", goal = p.goal or "",
                    notes = p.notes or "" }
+    if #whoTheyAre(p) > 0 then call.who_they_are = whoTheyAre(p) end   -- from the People tab, when looked up
     local file = os.getenv("TMPDIR") .. "call-ideas-" .. i .. ".json"
     hs.json.write(call, file, false, true)
     M.draftTask = hs.task.new(PYTHON, function(_, out)
@@ -1404,6 +1709,19 @@ function M.prepOverlay(focusEv, dry)
     elseif b.save then
       local ev = calls[b.save + 1]
       if ev then M.savePrep(ev, { goal = b.goal or "", about = b.about or "", notes = b.notes or "", links = b.links or "" }) end
+    elseif b.people then                                -- the People tab: names, LinkedIn links, hints (never the briefs)
+      local ev = calls[b.people + 1]
+      if ev then M.savePeople(ev, b.list) end
+    elseif b.aboutme ~= nil then M.saveAboutYou(b.aboutme)
+    elseif b.bring then                                 -- a hold's prep, brought to the real call
+      local ev, key = calls[b.bring + 1], tostring(b.key or "")
+      local moved = ev and M.movePrep(key, ev)
+      if moved then
+        local j = -1
+        for n, e in ipairs(calls) do if e.id == key then j = n - 1 end end
+        js("brought(" .. b.bring .. "," .. hs.json.encode(moved) .. "," .. jsString(key) .. "," .. j .. ")")
+      end
+    elseif b.look then M.lookUp(calls[b.look + 1], b.look, tostring(b.id or ""), js, function() return overlay == mine end)
     elseif b.open then                                  -- a link from the Links box, in your browser (web links only)
       local u = tostring(b.open)
       if u:match("^https?://[^%s]+$") then hs.urlevent.openURL(u) end
@@ -1440,7 +1758,7 @@ function M.prepOverlay(focusEv, dry)
     if action == "didFinishNavigation" and not loaded then
       loaded = true
       js("load(" .. (#list > 0 and hs.json.encode(list) or "[]") .. "," .. at .. "," .. jsString(focus) .. "," .. jsString(date) .. ","
-         .. tostring(hs.settings.get("earshot.prepSlim") == true) .. ")")
+         .. tostring(hs.settings.get("earshot.prepSlim") == true) .. "," .. jsString(M.aboutYou()) .. ")")
     end
   end)
   overlay:html(OVERLAY_HTML, "file://" .. HERE .. "/")

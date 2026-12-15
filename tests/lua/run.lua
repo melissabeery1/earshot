@@ -183,6 +183,73 @@ check("Don't grade this one on All my calls leaves only that reviewed call out, 
   done()
 end)
 
+check("people tab: a save from the page never wipes a brief, and a lookup sends the person and the call", function()
+  fresh({ choice = "on" })
+  local M = load("meetings.lua")
+  local e = { id = "a", title = "Sample intro (made up)", is_call = true, start = "2031-12-10T13:00:00Z",
+              start_ts = os.time() + 3600, end_ts = os.time() + 7200, people = {} }
+  M.savePrep(e, { goal = "My made-up goal" })
+  M.savePeople(e, { { id = "p1", name = "Sam Sample (made up)", linkedin = "", hint = "Made Up Studio" },
+                    { id = "bad id!", name = "x" } })
+  local P = function() return hs.json.read(meet .. "/prep.json").a end
+  eq(#P().people, 1, "a person with a bad id is dropped")
+  M.saveLook(e, "p1", { brief = { summary = "Made-up summary", they_care_about = { "x" } }, found = {} })
+  M.savePeople(e, { { id = "p1", name = "Sam Sample (made up)", linkedin = "https://www.linkedin.com/in/x", hint = "" } })
+  eq(P().people[1].look.brief.summary, "Made-up summary", "the brief survives a save from the page")
+  eq(P().people[1].linkedin, "https://www.linkedin.com/in/x", "the new link is saved")
+  eq(P().goal, "My made-up goal", "the goal is untouched")
+  eq(#M.whoTheyAre(P()), 1, "Get ideas hears who they are")
+  local inv = M.invitePeople({ people = { "Sam Sample <sam@example.com>", "jo@madeupstudio.com", "pat@gmail.com" } })
+  eq(inv[1].name, "Sam Sample", "a name from the invite"); eq(inv[2].name, "", "no name from an email alone")
+  eq(inv[2].hint, "works at madeupstudio.com", "its company as a hint"); eq(inv[3].hint, "", "not a personal mail domain")
+  local said
+  local before = #S.tasks
+  M.lookUp(e, 0, "p1", function(code) said = code end, function() return true end)
+  eq(#S.tasks, before + 1, "one lookup started")
+  local t = S.tasks[#S.tasks]
+  eq(t.args[1]:match("meeting_person%.py$") ~= nil, true, "it runs meeting_person.py")
+  local job = hs.json.read(t.args[2])
+  eq(job.person.name, "Sam Sample (made up)", "with the person"); eq(job.call.goal, "My made-up goal", "and the call's goal")
+  t.done(0, hs.json.encode({ brief = { summary = "Fresh made-up brief" }, found = {} }), "")
+  eq(said:sub(1, 7), "looked(", "the page is told")
+  eq(P().people[1].look.brief.summary, "Fresh made-up brief", "and it's saved")
+  M.lookUp(e, 0, "nobody", function(code) said = code end, function() return true end)
+  eq(said:find("Couldn't find", 1, true) ~= nil, true, "an unknown row is answered, not run")
+  eq(#S.tasks, before + 1, "and nothing more is started")
+  done()
+end)
+
+check("holds: prep done on a hold is offered to the real call, and one click brings it across", function()
+  fresh({ choice = "on" })
+  local M = load("meetings.lua")
+  local now = os.time()
+  local function ev(id, title, h)
+    return { id = id, title = title, is_call = true, start = os.date("!%Y-%m-%dT%H:%M:%SZ", now + h * 3600),
+             start_ts = now + h * 3600, end_ts = now + h * 3600 + 3600, people = {} }
+  end
+  local hold, real, other = ev("h", "Hold: sample follow-up (made up)", 48), ev("r", "Sample follow-up with Sam (made up)", 50),
+    ev("o", "Sample lunch (made up)", 30)
+  M.events = { hold, real, other }
+  eq(M.isHold(hold.title), true, "a hold"); eq(M.isHold("Household chores (made up)"), false, "not inside another word")
+  eq(M.likelyCall(hold), true, "a hold is ticked as a call")
+  M.savePrep(hold, { goal = "Made-up goal from the hold", notes = "made-up notes" })
+  M.savePeople(hold, { { id = "p1", name = "Sam Sample (made up)" } })
+  M.savePrep(other, { goal = "made-up lunch goal" })
+  local h = M.heldPrep(real)
+  eq(#h, 1, "the hold is offered, not another call's prep"); eq(h[1].key, "h", "by its key")
+  eq(#M.heldPrep(hold), 0, "a hold isn't offered holds")
+  M.events = { real, other }
+  eq(#M.heldPrep(real), 1, "after the hold is deleted from the calendar, its prep is still offered")
+  M.savePrep(real, { notes = "real notes" })
+  local p = M.movePrep("h", real)
+  eq(p.goal, "Made-up goal from the hold", "goal brought"); eq(p.notes, "real notes\n\nmade-up notes", "both notes kept")
+  eq(#p.people, 1, "people brought"); eq(p.from_hold, "Hold: sample follow-up (made up)", "it says where it came from")
+  eq(hs.json.read(meet .. "/prep.json").h, nil, "the hold's entry is gone")
+  eq(#M.heldPrep(real), 0, "and isn't offered again")
+  eq(M.movePrep("o", real), nil, "only an offered hold can be moved")
+  done()
+end)
+
 check("morning prep: today's calls are guessed, your goal is never overwritten, and it opens once a morning", function()
   fresh({ choice = "on" })
   local M = load("meetings.lua")

@@ -2,6 +2,18 @@
 
 ## 0.10, December 2026
 
+### Know who you're meeting
+
+- The prep window has two tabs: **The call** (your goal, notes, links and Claude's ideas) and **People**.
+- On **People**, add each person's name and LinkedIn link, plus anything that helps find them, and press **Look them up**. In about a minute Claude searches the web for who they are, then compares it with your **About you** and what the call is for. You get what you have in common, people you may both know, what they'll want from the call, the parts of your story worth telling, questions to ask, and where it found it all.
+- Claude can't see LinkedIn connections, so people you may both know come from real overlaps: the same company in the same years, the same production, the same school. It names a person only when a source links them to you both.
+- The names on the invite are filled in for you. **Get ideas** now fits its opener and questions to what the lookups found.
+
+### Prep a meeting before it's booked
+
+- Put a hold on your calendar with "hold" in its title, and prep it like any call.
+- When the real invite lands, its prep page offers **Bring that prep here**: your goal, notes, people and ideas move across in one click, whether or not you've deleted the hold yet.
+
 ### Graded against the time you had
 
 - Earshot now saves how long each call was booked for, from your calendar, and the review page shows it beside the kind of call: booked, how long it ran, and how much over or to spare.
