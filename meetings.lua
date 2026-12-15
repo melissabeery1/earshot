@@ -1409,6 +1409,11 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .src a { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: underline; }
 .unsure { margin-top: 14px; font-size: 14px; color: var(--red); background: var(--redbg); border-radius: 10px; padding: 8px 12px; }
 .lookedat { font-size: 13px; color: var(--soft); }
+.knew { margin-top: 10px; border-radius: 12px; padding: 10px 14px; font-size: 15.5px; }
+.knew b { display: block; font: 600 12px/1.3 var(--text); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 3px; }
+.knew.close { background: var(--redbg); border-left: 4px solid var(--red); } .knew.close b { color: var(--red); }
+.knew.met { background: var(--bluebg); border-left: 4px solid var(--blue); } .knew.met b { color: var(--blue); }
+.knew.new { background: var(--btn); border-left: 4px solid var(--line); } .knew.new b { color: var(--soft); }
 .held { margin-top: 18px; display: flex; align-items: center; gap: 16px; justify-content: space-between; background: var(--bluebg);
   border: 1px solid var(--blue); border-radius: 14px; padding: 12px 16px 12px 18px; }
 .held b { font-weight: 600; } .held button { white-space: nowrap; }
@@ -1528,6 +1533,7 @@ function brief(p){
   const L = p.look; if(!L || !L.brief) return `<p class="soft">Add their name and LinkedIn, then Look them up. Claude searches the web for who they are, then compares it with About you and what this call is for.</p>`;
   const F = L.found || {}, B = L.brief, when = L.at ? new Date(L.at).toLocaleDateString([], {day: 'numeric', month: 'short'}) : '';
   return `<div class="lookedat">Looked up ${esc(when)}${F.headline ? ' · ' + esc(F.headline) : ''}${F.location ? ' · ' + esc(F.location) : ''}</div>
+    ${knew(B.know_them)}
     <p class="sum">${esc(B.summary)}</p>
     <div class="bgrid"><div>
       <div class="k">In common with you</div><ul>${li(B.in_common, x => `<li>${esc(x.what)}<span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>
@@ -1549,6 +1555,10 @@ function brief(p){
 function bring(n){ const h = (C[cur].held || [])[n]; if(!h) return; flush(); post({bring: cur, key: h.key}) }
 function brought(i, prep, key, j){ C[i].prep = prep; C.forEach(c => c.held = (c.held || []).filter(h => h.key !== key));
   if(j >= 0 && C[j]) C[j].prep = {}; rows(); if(i === cur) pane() }
+function knew(k){ if(!k || !k.level) return '';
+  const L = {'worked closely': ['close', "You've worked together"], 'likely crossed paths': ['met', "You've likely crossed paths"],
+    'probably never met': ['new', 'Probably a first meeting']}[k.level] || ['new', k.level];
+  return `<div class="knew ${L[0]}"><b>${esc(L[1])}</b> ${esc(k.why)}</div>` }
 function openSrc(id, n){ const p = people().find(x => x.id === id), s = p && p.look && p.look.found && (p.look.found.sources || [])[n]; if(s) post({open: s.url}) }
 function peopleWire(){
   document.querySelectorAll('#t-people input[data-id]').forEach(el => el.addEventListener('input', () => {

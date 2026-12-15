@@ -63,6 +63,12 @@ FOUND = {"type": "object", "properties": {
                  "recent", "sources"]}
 
 BRIEF = {"type": "object", "properties": {
+    "know_them": {"type": "object", "description": "how well the user most likely already knows this person, judged from "
+                  "both their roles where they overlapped", "properties": {
+        "level": {"type": "string", "enum": ["worked closely", "likely crossed paths", "probably never met"]},
+        "why": {"type": "string", "description": "the roles that make it so, e.g. 'He directed a made-up feature while "
+                "you were its animation production supervisor: you worked together daily.' One or two sentences"}},
+        "required": ["level", "why"]},
     "summary": {"type": "string", "description": "who they are, in two sentences, written to the user as 'they'"},
     "in_common": {"type": "array", "maxItems": 6, "items": {"type": "object", "properties": {
         "what": {"type": "string", "description": "a real overlap: the same company and years, production, school, city, "
@@ -85,7 +91,7 @@ BRIEF = {"type": "object", "properties": {
     "careful": {"type": "array", "maxItems": 3, "items": {"type": "string"},
                 "description": "anything to tread lightly on or check first, each under 20 words; empty if nothing"},
     "unsure": {"type": "string", "description": "what couldn't be confirmed, in one sentence; empty if nothing"}},
-    "required": ["summary", "in_common", "may_both_know", "they_care_about", "questions", "bring", "careful", "unsure"]}
+    "required": ["know_them", "summary", "in_common", "may_both_know", "they_care_about", "questions", "bring", "careful", "unsure"]}
 
 
 def clean(v, limit):
@@ -125,7 +131,15 @@ def brief_prompt(person, call, found, you):
         "LinkedIn connections, so for people they may both know, work from overlaps: name a person only when a source links "
         "them to both; otherwise name the group (a crew, a team, a class) and the years. Only real overlaps, never a stretch: "
         "two strong ones beat five weak ones, and living in the same big city or working in the same industry isn't one. "
-        "If the search wasn't sure it found the right person, say so in unsure and keep the rest cautious. Speak to the user "
+        "Where they overlapped, read both roles the way someone in that industry would, and judge how well they already know "
+        "each other. On one production, the director, producers, production managers and supervisors and the department "
+        "leads work together every day, so a director and a production supervisor on the same film know each other well; "
+        "people in the same department or small team do too. Two people at the same big studio in the same years, on "
+        "different shows or far apart in rank, may never have met. When they most likely worked closely, write the whole "
+        "brief as a reconnection between colleagues, not an introduction: the summary says so, the questions pick up from "
+        "their shared history and what has happened since, and nothing explains to the user things they lived through "
+        "together. If the search wasn't sure it found the right person, say so in unsure and keep the rest cautious. "
+        "Speak to the user "
         "as 'you'. " + STYLE,
         UNTRUSTED, "",
         "THE PERSON\n" + wrap("person", json.dumps({"name": clean(person.get("name"), 120), "hint": clean(person.get("hint"), 400)},

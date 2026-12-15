@@ -50,7 +50,7 @@ elif "identified" in props:                           # meeting_person.py, the w
            "education": [], "interests": ["sample interest"], "recent": [],
            "sources": [{"title": "made up", "url": "https://example.com/sam"}, {"title": "bad", "url": "javascript:alert(1)"}]}
 elif "in_common" in props:                            # meeting_person.py, the brief
-    out = {"summary": "Sam is made up.", "in_common": [{"what": "Made Up Studio, 2010-2014", "use_it": "made up"}],
+    out = {"know_them": {"level": "likely crossed paths", "why": "made up"}, "summary": "Sam is made up.", "in_common": [{"what": "Made Up Studio, 2010-2014", "use_it": "made up"}],
            "may_both_know": [], "they_care_about": ["a", "b"], "questions": [{"q": "q1", "why": "w"}] * 4,
            "bring": [], "careful": [], "unsure": ""}
 elif "opener" in props:
