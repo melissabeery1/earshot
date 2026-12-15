@@ -15,18 +15,29 @@ Two Claude runs, the same split as the Morning page's call research:
   2. With no tools at all: what run 1 found, your About you (Meetings/about-you.md) and what you typed about the call (goal,
      what it's about, notes). It writes the brief: what you have in common, people you may both know, what they're
      likely to care about in this call, and questions to ask.
+A photo, so you know who you're looking for when the call opens (added 15 Dec 2026, her ask: "bring in a picture of the
+person ... so I have a visual understanding of what the person looks like"). LinkedIn photos are behind a sign-in, so run 1
+looks for one on a public page that is clearly about them (IMDb, Wikipedia, their company's team page, a conference speaker
+page, an interview). This script downloads it, checks it's a picture, and shrinks it to a 360-pixel JPEG kept with the prep.
+The card says where it came from, and Not them takes it away.
 Claude can't see anyone's LinkedIn connections, so "people you may both know" comes from overlaps it can see: the same
 company in the same years, the same production, the same school. It says where each one comes from.
 
 Email addresses never go to Claude: a name that is only an email is dropped. With Claude coaching off, it runs only when
 the window passes --send, after asking you. Runs on your Claude subscription through the command line, like the reviews.
 """
+import base64
+import ipaddress
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import tempfile
 import time
+import urllib.parse
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -58,9 +69,13 @@ FOUND = {"type": "object", "properties": {
     "recent": {"type": "array", "maxItems": 5, "items": {"type": "string"},
                "description": "recent work, news, talks or posts, each with month and year"},
     "sources": {"type": "array", "maxItems": 10, "items": {"type": "object", "properties": {
-        "title": {"type": "string"}, "url": {"type": "string"}}, "required": ["title", "url"]}}},
+        "title": {"type": "string"}, "url": {"type": "string"}}, "required": ["title", "url"]}},
+    "photo": {"type": "object", "description": "a photo of this person from a public page that is clearly about them, or "
+              "empty strings", "properties": {
+        "image_url": {"type": "string", "description": "the direct address of the image file (jpg, png or webp)"},
+        "page_url": {"type": "string", "description": "the page it's on"}}, "required": ["image_url", "page_url"]}},
     "required": ["identified", "confidence_note", "name", "headline", "location", "career", "education", "interests",
-                 "recent", "sources"]}
+                 "recent", "sources", "photo"]}
 
 BRIEF = {"type": "object", "properties": {
     "know_them": {"type": "object", "description": "how well the user most likely already knows this person, judged from "
@@ -113,7 +128,12 @@ def web_prompt(person, call):
         "work or news. LinkedIn pages usually can't be read directly, so use what search results show from LinkedIn, and "
         "company pages, IMDb and other credits, interviews, talks, articles and their own posts. Give a source for what you "
         "find. Never mix up two people with the same name: if you can't tell which one it is, say so and set identified to "
-        "false rather than guess. " + STYLE,
+        "false rather than guess. "
+        "Also find a photo of them, so the user knows their face when the call opens: on a public page that is clearly "
+        "about this same person, such as IMDb, Wikipedia, their company's team or about page, a conference speaker page or "
+        "an interview. Give the direct address of the image file (open the page to find it) and the page it's on. Not from "
+        "LinkedIn, whose images can't be fetched, never a group photo, a logo or a poster, and never a photo of someone else "
+        "with the same name: if you aren't sure, leave both empty. " + STYLE,
         UNTRUSTED,
     ]
     return "\n".join(lines)
@@ -165,6 +185,60 @@ def ask(prompt, schema, tools, timeout):
     return out
 
 
+PHOTO_MAX = 6 * 1024 * 1024
+
+
+def _public(url):
+    """Only https pages on the open internet: never this Mac, the home network or a LinkedIn address."""
+    u = urllib.parse.urlparse(url or "")
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host or host == "linkedin.com" or host.endswith(".linkedin.com") or host.endswith(".licdn.com"):
+        return False
+    try:
+        addrs = {a[4][0] for a in socket.getaddrinfo(host, 443)}
+    except OSError:
+        return False
+    return bool(addrs) and all(ipaddress.ip_address(a.split("%")[0]).is_global for a in addrs)
+
+
+class _Checked(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _public(newurl):
+            raise ValueError("redirected off the open internet")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_photo(image_url, page_url):
+    """The photo run 1 found, as a small JPEG data URL, or None. Anything that isn't a picture is dropped."""
+    if not _public(image_url):
+        return None
+    try:
+        opener = urllib.request.build_opener(_Checked)
+        req = urllib.request.Request(image_url, headers={"User-Agent": "Mozilla/5.0 (Macintosh) Earshot",
+                                                         "Accept": "image/jpeg,image/png,image/webp,image/*"})
+        with opener.open(req, timeout=15) as r:
+            kind = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if kind not in ("image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/heic"):
+                return None
+            data = r.read(PHOTO_MAX + 1)
+        if len(data) > PHOTO_MAX or len(data) < 500:
+            return None
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "in"), os.path.join(d, "out.jpg")
+            open(src, "wb").write(data)
+            done = subprocess.run(["/usr/bin/sips", "-Z", "360", "-s", "format", "jpeg", "-s", "formatOptions", "82", src,
+                                   "--out", out], capture_output=True, timeout=30)
+            if done.returncode != 0 or not os.path.exists(out):
+                return None
+            small = open(out, "rb").read()
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    if not small.startswith(b"\xff\xd8") or len(small) > 150000:
+        return None
+    page = page_url if re.match(r"^https?://[^\s<>\"]+$", str(page_url or "")) else ""
+    return {"src": "data:image/jpeg;base64," + base64.b64encode(small).decode(), "page": page}
+
+
 def safe_sources(found):
     return [{"title": clean(s.get("title"), 120), "url": s.get("url", "")} for s in found.get("sources") or []
             if isinstance(s, dict) and re.match(r"^https?://[^\s<>\"]+$", str(s.get("url", "")))][:10]
@@ -186,6 +260,7 @@ def main():
         you = ""
     try:
         found = ask(web_prompt(person, call), FOUND, ["WebSearch", "WebFetch"], 360)
+        spot = found.pop("photo", None) or {}
         brief = ask(brief_prompt(person, call, found, you), BRIEF, [], 240)
     except FileNotFoundError:
         print(json.dumps({"error": NO_CLAUDE}))
@@ -200,7 +275,11 @@ def main():
         print(json.dumps({"error": str(err)[:400]}))
         return
     found["sources"] = safe_sources(found)
-    print(json.dumps({"found": found, "brief": brief, "at": int(time.time() * 1000)}, ensure_ascii=False))
+    result = {"found": found, "brief": brief, "at": int(time.time() * 1000)}
+    photo = found.get("identified") and fetch_photo(str(spot.get("image_url") or ""), str(spot.get("page_url") or ""))
+    if photo:
+        result["photo"] = photo
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

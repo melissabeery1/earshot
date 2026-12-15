@@ -1151,7 +1151,7 @@ function M.savePeople(ev, list)
     if id and #out < 12 then
       id = id:sub(1, 16)
       out[#out + 1] = { id = id, name = cut(q.name, 120), linkedin = cut(q.linkedin, 300), hint = cut(q.hint, 400),
-                        look = old[id] and old[id].look or nil }
+                        look = old[id] and old[id].look or nil, photo = old[id] and old[id].photo or nil }
     end
   end
   return M.savePrep(ev, { people = out })
@@ -1161,6 +1161,19 @@ function M.saveLook(ev, id, look)
   if type(list) ~= "table" then return nil end
   for _, q in ipairs(list) do if type(q) == "table" and q.id == id then q.look = look end end
   return M.savePrep(ev, { people = list })
+end
+-- A person's photo (15 Dec 2026): { src = a small JPEG data URL, page = where the search found it, by = "search" or "you" },
+-- or { no = src } once she says Not them, so Look again doesn't bring the same one back. Kept with the prep, never sent on.
+local function photoOK(src)
+  return type(src) == "string" and #src < 220000 and src:match("^data:image/jpeg;base64,[%w%+/=]+$") ~= nil
+end
+M.photoOK = photoOK
+function M.savePhoto(ev, id, photo)
+  local list = (prepOf(readPrep(), ev) or {}).people
+  if type(list) ~= "table" then return nil end
+  for _, q in ipairs(list) do if type(q) == "table" and q.id == id then q.photo = photo end end
+  M.savePrep(ev, { people = list })
+  return photo
 end
 -- What Claude found about the people on a call, short, for Get ideas: so the questions fit who they are.
 local function whoTheyAre(p)
@@ -1298,7 +1311,15 @@ function M.lookUp(ev, i, id, js, open)
     os.remove(file)
     local ok, d = pcall(hs.json.decode, out or "")
     if ok and type(d) == "table" and not d.error and type(d.brief) == "table" then
+      local found = type(d.photo) == "table" and d.photo or nil
+      d.photo = nil
       M.saveLook(ev, id, d)
+      local had
+      for _, q in ipairs((prepOf(readPrep(), ev) or {}).people or {}) do if type(q) == "table" and q.id == id then had = q.photo end end
+      if found and photoOK(found.src) and not (type(had) == "table" and (had.by == "you" or had.no == found.src)) then
+        local page = tostring(found.page or "")
+        d.photo = M.savePhoto(ev, id, { src = found.src, page = page:match("^https?://[^%s<>\"]+$") and page or "", by = "search" })
+      end
       tell(d)
       if not open() then hs.alert.show("Brief ready: " .. ((person.name or "") ~= "" and person.name or "your guest"), 3) end
     else
@@ -1419,6 +1440,17 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .you textarea { margin-top: 10px; }
 .person { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--red);
   border-radius: 14px; padding: 16px 20px 18px; }
+.person { display: grid; grid-template-columns: 132px 1fr; gap: 20px; align-items: start; }
+.person.over { border-color: var(--red); background: var(--hover); }
+.pmain { min-width: 0; }
+.face img { width: 132px; height: 132px; object-fit: cover; object-position: 50% 25%; border-radius: 12px; display: block;
+  border: 1px solid var(--line); background: var(--btn); }
+.face .from { font-size: 12.5px; color: var(--soft); margin-top: 6px; line-height: 1.3; overflow-wrap: anywhere; }
+.face .from a { color: var(--blue); cursor: pointer; text-decoration: underline; }
+.face .tiny { margin-top: 4px; padding: 3px 10px; font-size: 12.5px; }
+.drop { width: 132px; height: 132px; border: 2px dashed var(--line); border-radius: 12px; display: flex; align-items: center;
+  justify-content: center; text-align: center; padding: 12px; font-size: 13px; line-height: 1.35; color: var(--soft); cursor: text; }
+.drop:focus { outline: none; border-color: var(--red); color: var(--red); }
 .pin { display: grid; grid-template-columns: 1fr 1.3fr 1.5fr auto; gap: 14px; align-items: end; }
 .pin label { margin: 0 0 6px; }
 .pin .pb { display: flex; gap: 8px; }
@@ -1544,15 +1576,41 @@ function peoplePane(c){
     <div id="plist">${P.map(card).join('')}</div>
     <div style="margin-top:16px"><button class="ghost" onclick="addPerson()">+ Add a person</button></div>`;
 }
+function face(p){ const F = p.photo || {};
+  if(F.src){ let from = 'Your photo'; try { if(F.by !== 'you') from = F.page ? 'From ' + new URL(F.page).hostname.replace(/^www\./, '') : 'From the search' } catch(e){}
+    return `<img src="${F.src}" alt="">
+      <div class="from">${F.page && F.by !== 'you' ? `<a onclick="openPhoto('${p.id}')">${esc(from)}</a>` : esc(from)}</div>
+      <button class="ghost tiny" onclick="nophoto('${p.id}')">${F.by === 'you' ? 'Remove' : 'Not them'}</button>` }
+  return `<div class="drop" tabindex="0" title="Click here, then paste (Cmd-V), or drag a picture in">Drop or paste a photo</div>` }
 function card(p){
-  return `<div class="person" id="p-${p.id}"><div class="pin">
+  return `<div class="person" id="p-${p.id}"><div class="face" id="f-${p.id}">${face(p)}</div><div class="pmain"><div class="pin">
     <div><label class="k">Name</label><input type="text" data-id="${p.id}" data-f="name" maxlength="120" value="${esc(p.name)}" placeholder="Their full name"></div>
     <div><label class="k">LinkedIn</label><input type="text" data-id="${p.id}" data-f="linkedin" maxlength="300" value="${esc(p.linkedin)}" placeholder="https://www.linkedin.com/in/…"></div>
     <div><label class="k">Anything that helps find them</label><input type="text" data-id="${p.id}" data-f="hint" maxlength="400" value="${esc(p.hint)}" placeholder="company, role, city"></div>
     <div class="pb"><button id="lb-${p.id}" onclick="look('${p.id}')" ${looking[p.id] ? 'disabled' : ''}>${looking[p.id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up'}</button>
       <button class="ghost x" title="Take them off this call" onclick="drop('${p.id}')">&times;</button></div>
-    </div><div class="brief" id="b-${p.id}">${brief(p)}</div></div>`;
+    </div><div class="brief" id="b-${p.id}">${brief(p)}</div></div></div>`;
 }
+function nophoto(id){ const p = people().find(x => x.id === id); if(!p || !p.photo) return;
+  const was = p.photo; p.photo = was.by === 'you' ? null : {no: was.src};
+  post(was.by === 'you' ? {photo: cur, id: id} : {photo: cur, id: id, no: was.src}); $('f-' + id).innerHTML = face(p) }
+// a picture from the clipboard or a drag, shrunk to 360 pixels on its longest side, as a JPEG
+function takePhoto(id, file){ if(!file || !/^image\//.test(file.type)) return; const p = people().find(x => x.id === id); if(!p) return;
+  const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => {
+    const k = Math.min(1, 360 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let src = c.toDataURL('image/jpeg', .82); if(src.length > 200000) src = c.toDataURL('image/jpeg', .6);
+    p.photo = {src: src, by: 'you'}; post({photo: cur, id: id, src: src}); $('f-' + id).innerHTML = face(p) }; img.src = r.result };
+  r.readAsDataURL(file) }
+function photoWire(){
+  document.querySelectorAll('#t-people .person').forEach(el => { if(el._wired) return; el._wired = true; const id = el.id.slice(2);
+    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over') });
+    el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over');
+      takePhoto(id, [...(e.dataTransfer.files || [])].find(f => /^image\//.test(f.type))) });
+    el.addEventListener('paste', e => { if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      const it = [...(e.clipboardData.items || [])].find(x => /^image\//.test(x.type));
+      if(it){ e.preventDefault(); takePhoto(id, it.getAsFile()) } }) }) }
 function li(a, f){ return (a || []).map(f).join('') }
 function brief(p){
   if(looking[p.id]) return `<p class="soft">Searching the web for ${esc(p.name || 'them')}, then comparing what it finds with About you and this call. About a minute or two. You can keep working.</p>`;
@@ -1586,6 +1644,7 @@ function knew(k){ if(!k || !k.level) return '';
   const L = {'worked closely': ['close', "You've worked together"], 'likely crossed paths': ['met', "You've likely crossed paths"],
     'probably never met': ['new', 'Probably a first meeting']}[k.level] || ['new', k.level];
   return `<div class="knew ${L[0]}"><b>${esc(L[1])}</b> ${esc(k.why)}</div>` }
+function openPhoto(id){ const p = people().find(x => x.id === id); if(p && p.photo && p.photo.page) post({open: p.photo.page}) }
 function openSrc(id, n){ const p = people().find(x => x.id === id), s = p && p.look && p.look.found && (p.look.found.sources || [])[n]; if(s) post({open: s.url}) }
 function peopleWire(){
   document.querySelectorAll('#t-people input[data-id]').forEach(el => el.addEventListener('input', () => {
@@ -1593,7 +1652,7 @@ function peopleWire(){
   if($('me')){ grow($('me')); $('me').addEventListener('input', () => { grow($('me')); aboutYou = $('me').value;
     $('status').textContent = 'Saving…'; $('status').className = ''; clearTimeout(ytimer);
     ytimer = setTimeout(() => { ytimer = null; post({aboutme: aboutYou}); saved() }, 600) }) }
-  count();
+  photoWire(); count();
 }
 function plain(){ return people().map(p => ({id: p.id, name: p.name, linkedin: p.linkedin, hint: p.hint})) }
 function savePeople(){ pwaiting = {people: cur, list: plain()}; $('status').textContent = 'Saving…'; $('status').className = '';
@@ -1614,7 +1673,8 @@ function redraw(id){ const p = people().find(x => x.id === id); if(!p) return;
   const b = $('lb-' + id); if(b){ b.disabled = !!looking[id]; b.textContent = looking[id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up' } }
 function looked(i, id, result, err){ delete looking[id]; if(!C[i]) return;
   const p = people(C[i]).find(x => x.id === id);
-  if(p){ if(result) p.look = result; if(err) lookErr[id] = err; else delete lookErr[id] }
+  if(p){ if(result){ const ph = result.photo; delete result.photo; p.look = result; if(ph){ p.photo = ph; if($('f-' + id)) $('f-' + id).innerHTML = face(p) } }
+    if(err) lookErr[id] = err; else delete lookErr[id] }
   if(i === cur){ redraw(id); count() } }
 function grow(el){ const want = el._mine || 0; el.style.height = 'auto';
   el.style.height = Math.max(el.scrollHeight + 2, want) + 'px' }
@@ -1759,6 +1819,13 @@ function M.prepOverlay(focusEv, dry)
       local ev = calls[b.people + 1]
       if ev then M.savePeople(ev, b.list) end
     elseif b.aboutme ~= nil then M.saveAboutYou(b.aboutme)
+    elseif b.photo then                                 -- a photo dropped or pasted on a card, or Not them / Remove
+      local ev, id = calls[b.photo + 1], tostring(b.id or "")
+      if ev and id:match("^%w+$") then
+        if photoOK(b.src) then M.savePhoto(ev, id, { src = b.src, by = "you" })
+        elseif b.no then M.savePhoto(ev, id, { no = photoOK(b.no) and b.no or nil })
+        else M.savePhoto(ev, id, nil) end
+      end
     elseif b.day then                                   -- the arrows beside the date
       local d = math.floor(tonumber(b.day) or -1)
       if d >= 0 and d <= M.MAX_DAY then shown = d; build(d); js(loadJS()) end

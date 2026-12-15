@@ -63,3 +63,20 @@ class Person(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Photo(unittest.TestCase):
+    """The photo download only reaches public https pages, never this Mac, the home network or LinkedIn."""
+    def test_only_public_https(self):
+        import importlib.util
+        import sys
+        from helpers import CODE
+        sys.path.insert(0, CODE)
+        spec = importlib.util.spec_from_file_location("meeting_person", os.path.join(CODE, "meeting_person.py"))
+        mp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mp)
+        for url in ["http://example.com/a.jpg", "https://localhost/a.jpg", "https://127.0.0.1/a.jpg",
+                    "https://192.168.1.5/a.jpg", "https://media.licdn.com/a.jpg", "https://www.linkedin.com/in/x", "", "file:///etc/hosts"]:
+            self.assertFalse(mp._public(url), url)
+            self.assertIsNone(mp.fetch_photo(url, ""), url)
+
