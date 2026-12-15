@@ -1067,15 +1067,36 @@ function M.likelyCall(ev, p)
 end
 
 -- Today's events still to come (or under way), oldest first; plus `also`, a call picked from the menu on another day.
-function M.todaysCalls(now, also)
+-- 15 Dec 2026, her: "the ability to tab through day as well ... an arrow next to TUESDAY 15 DECEMBER and then it would show the
+-- next day". Day 0 is today (only what's still to come), 1 tomorrow, up to 13 (the calendar check reaches 14 days). A call
+-- picked from Upcoming calls or a New call booked notice opens on its own day: before, a hold for tomorrow was added to the
+-- top of today's list, under today's date.
+M.MAX_DAY = 13
+local function dayStart(day, now)                                    -- noon on that day, so a clock change can't skip it
+  local d = os.date("*t", now or os.time()); d.day = d.day + day; d.hour, d.min, d.sec = 12, 0, 0
+  return os.time(d)
+end
+function M.dayCalls(day, now, also)
   now = now or os.time()
-  local today, out, have = os.date("%Y-%m-%d", now), {}, {}
+  local want, out, have = os.date("%Y-%m-%d", dayStart(day, now)), {}, {}
   for _, ev in ipairs(upcoming()) do
     local t, e = evTime(ev), evTime(ev, "end")
-    if t and os.date("%Y-%m-%d", t) == today and (e or t) > now then out[#out + 1] = ev; have[ev.id] = true end
+    if t and os.date("%Y-%m-%d", t) == want and (day > 0 or (e or t) > now) then out[#out + 1] = ev; have[ev.id] = true end
   end
   if also and not have[also.id] then table.insert(out, 1, also) end
   return out
+end
+function M.todaysCalls(now, also) return M.dayCalls(0, now, also) end
+function M.dayOf(ev, now)                                            -- which day the window shows it on; nil if none
+  local t = ev and evTime(ev)
+  if not t then return nil end
+  for day = 0, M.MAX_DAY do
+    if os.date("%Y-%m-%d", dayStart(day, now)) == os.date("%Y-%m-%d", t) then return day end
+  end
+end
+local function dayNav(day, now)
+  local title = day == 0 and "Today's calls" or day == 1 and "Tomorrow's calls" or (os.date("%A", dayStart(day, now)) .. "'s calls")
+  return { day = day, max = M.MAX_DAY, title = title, date = (os.date("%A %d %B", dayStart(day, now)):gsub(" 0", " ")) }
 end
 
 local function names(people)                                       -- "Sam Lee <sam@x.com>" -> "Sam Lee"
@@ -1313,6 +1334,12 @@ body.in #box { opacity: 1; }
 #left { border-right: 2px solid var(--line); padding: 26px 18px 18px; display: flex; flex-direction: column; min-height: 0; }
 #left h1 { font: 400 clamp(28px, 2.3vw, 38px)/1.02 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 4px; }
 #left .hint { color: var(--soft); font-size: 13.5px; margin: 6px 0 12px; }
+/* the day on show, with arrows to step through the next two weeks (15 Dec 2026) */
+.day { display: flex; align-items: center; gap: 8px; }
+.day .k { flex: 0 1 auto; }
+.arr { width: 30px; height: 30px; padding: 0; border-radius: 99px; background: var(--btn); color: var(--red); border: 1px solid var(--line);
+  font: 600 20px/1 var(--text); display: inline-flex; align-items: center; justify-content: center; padding-bottom: 2px; }
+.arr:hover { background: var(--hover); border-color: var(--red); filter: none; }
 #rows { flex: 1; overflow-y: auto; margin: 0 -8px; padding: 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .r { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; padding: 9px 10px; cursor: pointer;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
@@ -1425,7 +1452,7 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 </style>
 <div id="box">
   <div id="left">
-    <div class="k" id="date"></div><h1>Today's calls</h1>
+    <div class="day"><button class="arr" id="prev" onclick="go(-1)" title="The day before">&#8249;</button><div class="k" id="date"></div><button class="arr" id="next" onclick="go(1)" title="The next day">&#8250;</button></div><h1 id="dayt">Today's calls</h1>
     <p class="hint">Tick the real calls. Earshot drafts a goal, an opener and questions for each, from your learnings.</p>
     <div id="rows"></div>
     <div class="foot"><button id="go" onclick="draft()">Draft prep</button></div>
@@ -1464,7 +1491,7 @@ function rows(){
   $('rows').innerHTML = C.map((c, i) => `<div class="r${i === cur ? ' on' : ''}${c.tick ? '' : ' off'}" onclick="pick(${i})">
     <input type="checkbox" ${c.tick ? 'checked' : ''} onclick="event.stopPropagation(); tick(${i}, this.checked)">
     <div><div class="t">${esc(c.time)}</div><div class="n">${esc(c.title)}</div></div>${chip(c, i)}</div>`).join('')
-    || '<p class="empty">Nothing left on your calendar today.</p>';
+    || `<p class="empty">${NAV.day ? 'Nothing on your calendar this day.' : 'Nothing left on your calendar today.'}</p>`;
   const n = todo().length, ticked = C.filter(c => c.tick).length, going = Object.values(busy).includes('busy');
   $('go').disabled = !n || going;
   $('go').textContent = going ? 'Drafting…' : n ? `Draft prep for ${n} ${n === 1 ? 'call' : 'calls'}` : ticked ? 'Your ticked calls are ready' : 'Tick a call to draft its prep';
@@ -1585,7 +1612,7 @@ function look(id){ const p = people().find(x => x.id === id); if(!p) return;
 function redraw(id){ const p = people().find(x => x.id === id); if(!p) return;
   if($('b-' + id)) $('b-' + id).innerHTML = brief(p);
   const b = $('lb-' + id); if(b){ b.disabled = !!looking[id]; b.textContent = looking[id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up' } }
-function looked(i, id, result, err){ delete looking[id];
+function looked(i, id, result, err){ delete looking[id]; if(!C[i]) return;
   const p = people(C[i]).find(x => x.id === id);
   if(p){ if(result) p.look = result; if(err) lookErr[id] = err; else delete lookErr[id] }
   if(i === cur){ redraw(id); count() } }
@@ -1614,7 +1641,11 @@ function slim(v, quiet){ if(v === undefined) v = !document.body.classList.contai
   document.body.classList.toggle('slim', v);
   $('tg').innerHTML = v ? 'Show today\'s calls &#9656;' : '&#9666; Hide today\'s calls';
   if(!quiet) post({slim: v}) }
-function load(calls, at, focus, date, slimmed, about){ if(slimmed) slim(true, true); aboutYou = about || ''; C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
+let NAV = {day: 0, max: 13, title: "Today's calls"};
+function go(n){ const d = NAV.day + n; if(d < 0 || d > NAV.max) return; flush(); post({day: d}) }
+function load(calls, at, focus, date, slimmed, about, nav){ if(slimmed) slim(true, true); aboutYou = about || ''; busy = {};
+  NAV = nav || NAV; $('dayt').textContent = NAV.title; $('prev').disabled = NAV.day <= 0; $('next').disabled = NAV.day >= NAV.max;
+  document.querySelector('#bar .bt').textContent = 'Prep ' + NAV.title.charAt(0).toLowerCase() + NAV.title.slice(1); C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in')));
   setTimeout(() => document.body.classList.add('in'), 80) }      // in case the frames don't come: never stay invisible
 document.addEventListener('keydown', e => { if(e.key === 'Escape') done() });
@@ -1625,23 +1656,27 @@ function M.closeOverlay() local o = overlay; overlay = nil; M.overlay = nil; if 
 
 -- dry: return what the page would be loaded with, open nothing (for the checks).
 function M.prepOverlay(focusEv, dry)
-  local calls, all = M.todaysCalls(os.time(), focusEv), readPrep()
-  local ticks = hs.settings.get("earshot.prepTicks") or {}
-  local list, at = {}, 0
-  for i, ev in ipairs(calls) do
-    local p = prepOf(all, ev)
-    local tick = ticks[ev.id]
-    if tick == nil then tick = M.likelyCall(ev, p) end
-    if focusEv and ev.id == focusEv.id then at, tick = i - 1, true end
-    local who = #(ev.people or {}) > 0 and ("With " .. table.concat(names(ev.people), ", ")) or (ev.calendar or "")
-    list[i] = { title = ev.title or "A call", time = clockOf(ev), who = who, tick = tick, prep = p or {}, invite = M.invitePeople(ev), held = M.heldPrep(ev) }
-  end
-  if not focusEv then                                    -- 14 Dec 2026: it opened on a 10:00 nail appointment, and the
-    for i, c in ipairs(list) do                          -- prep typed for the 5:15 call went in under the nails
-      if c.tick then at = i - 1; break end
+  local shown = focusEv and M.dayOf(focusEv) or 0                    -- the day on show
+  local calls, list, at, loadJS
+  local function build(day, focus)                                   -- that day's calls, for the page
+    local all, ticks = readPrep(), hs.settings.get("earshot.prepTicks") or {}
+    calls, list, at = M.dayCalls(day, os.time(), focus), {}, 0
+    for i, ev in ipairs(calls) do
+      local p = prepOf(all, ev)
+      local tick = ticks[ev.id]
+      if tick == nil then tick = M.likelyCall(ev, p) end
+      if focus and ev.id == focus.id then at, tick = i - 1, true end
+      local who = #(ev.people or {}) > 0 and ("With " .. table.concat(names(ev.people), ", ")) or (ev.calendar or "")
+      list[i] = { title = ev.title or "A call", time = clockOf(ev), who = who, tick = tick, prep = p or {}, invite = M.invitePeople(ev), held = M.heldPrep(ev) }
+    end
+    if not focus then                                    -- 14 Dec 2026: it opened on a 10:00 nail appointment, and the
+      for i, c in ipairs(list) do                        -- prep typed for the 5:15 call went in under the nails
+        if c.tick then at = i - 1; break end
+      end
     end
   end
-  if dry then return list, calls, at end
+  build(shown, focusEv)
+  if dry then return list, calls, at, shown end
   M.closeOverlay(); closePanel()
   local sf = hs.screen.mainScreen():frame()                 -- a window of its own, centred, with room around it
   local w, h = math.min(1500, math.floor(sf.w * 0.84)), math.min(980, math.floor(sf.h * 0.9))
@@ -1655,8 +1690,9 @@ function M.prepOverlay(focusEv, dry)
   local function nextDraft()
     if running or #queue == 0 then return end
     running = true
-    local i = table.remove(queue, 1)
-    local ev, p = calls[i + 1], prepOf(readPrep(), calls[i + 1]) or {}
+    local item = table.remove(queue, 1)                              -- { i, ev, day }: the page may show another day by now
+    local i, ev = item.i, item.ev
+    local p = prepOf(readPrep(), ev) or {}
     local call = { title = ev.title, when = when(ev), people = ev.people or {}, about = p.about or "", goal = p.goal or "",
                    notes = p.notes or "" }
     if #whoTheyAre(p) > 0 then call.who_they_are = whoTheyAre(p) end   -- from the People tab, when looked up
@@ -1671,8 +1707,8 @@ function M.prepOverlay(focusEv, dry)
         local goal = (fresh.goal or "") ~= "" and fresh.goal or (d.goal or "")    -- her own goal always wins
         d.at = os.time() * 1000                                                   -- milliseconds, as the Morning page keeps it
         local saved = M.savePrep(ev, { goal = goal, ideas = d })
-        js("drafted(" .. i .. "," .. hs.json.encode(saved) .. ")")
-      else
+        if shown == item.day then js("drafted(" .. i .. "," .. hs.json.encode(saved) .. ")") end
+      elseif shown == item.day then
         js("drafted(" .. i .. ",null,true)")
       end
       if #queue == 0 and overlay ~= mine then
@@ -1723,6 +1759,9 @@ function M.prepOverlay(focusEv, dry)
       local ev = calls[b.people + 1]
       if ev then M.savePeople(ev, b.list) end
     elseif b.aboutme ~= nil then M.saveAboutYou(b.aboutme)
+    elseif b.day then                                   -- the arrows beside the date
+      local d = math.floor(tonumber(b.day) or -1)
+      if d >= 0 and d <= M.MAX_DAY then shown = d; build(d); js(loadJS()) end
     elseif b.bring then                                 -- a hold's prep, brought to the real call
       local ev, key = calls[b.bring + 1], tostring(b.key or "")
       local moved = ev and M.movePrep(key, ev)
@@ -1743,7 +1782,9 @@ function M.prepOverlay(focusEv, dry)
         if answer ~= "Send this once" then js("nope(" .. hs.json.encode(b.draft) .. ")"); return end
         M.draftExtra = { "--send" }
       end
-      for _, i in ipairs(b.draft) do queue[#queue + 1] = i end
+      for _, i in ipairs(b.draft) do
+        if calls[i + 1] then queue[#queue + 1] = { i = i, ev = calls[i + 1], day = shown } end
+      end
       nextDraft()
     end
   end)
@@ -1762,13 +1803,17 @@ function M.prepOverlay(focusEv, dry)
         if overlay == mine then M.closeOverlay() end
       end)
   end)
-  local focus, date = focusNow(), (os.date("%A %d %B"):gsub(" 0", " "))
+  local focus = focusNow()
+  loadJS = function()
+    local nav = dayNav(shown)
+    return "load(" .. (#list > 0 and hs.json.encode(list) or "[]") .. "," .. at .. "," .. jsString(focus) .. "," .. jsString(nav.date)
+      .. "," .. tostring(hs.settings.get("earshot.prepSlim") == true) .. "," .. jsString(M.aboutYou()) .. "," .. hs.json.encode(nav) .. ")"
+  end
   local loaded = false
   overlay:navigationCallback(function(action)
     if action == "didFinishNavigation" and not loaded then
       loaded = true
-      js("load(" .. (#list > 0 and hs.json.encode(list) or "[]") .. "," .. at .. "," .. jsString(focus) .. "," .. jsString(date) .. ","
-         .. tostring(hs.settings.get("earshot.prepSlim") == true) .. "," .. jsString(M.aboutYou()) .. ")")
+      js(loadJS())
     end
   end)
   overlay:html(OVERLAY_HTML, "file://" .. HERE .. "/")

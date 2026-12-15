@@ -307,9 +307,17 @@ check("morning prep: today's calls are guessed, your goal is never overwritten, 
   local _, _, at = M.prepOverlay(nil, true)
   os.time = realTime
   eq(at, 1, "opens on the first ticked call, not the lunch before it")
-  local list = M.prepOverlay(M.events[5], true)
+  local list, _, _, shownDay = M.prepOverlay(M.events[5], true)
   eq(list[1].title, "Sample call tomorrow (made up)", "a call picked from the menu leads, ticked")
   eq(list[1].tick, true, "picked call ticked")
+  -- 15 Dec 2026: a call for tomorrow opens on tomorrow, not at the top of today's list
+  os.time = function(t) if t then return realTime(t) end return base end
+  eq(M.dayOf(M.events[5]), 1, "tomorrow's call is on day 1")
+  list, _, _, shownDay = M.prepOverlay(M.events[5], true)
+  eq(shownDay, 1, "it opens on tomorrow"); eq(#list, 1, "with tomorrow's calls only")
+  eq(#M.dayCalls(1), 1, "the arrow to tomorrow shows it"); eq(#M.dayCalls(2), 0, "and the day after is empty")
+  eq(#M.dayCalls(0), 3, "today is unchanged"); eq(M.dayOf(M.events[4]) , 0, "an earlier call today is still today")
+  os.time = realTime
   -- once a morning: not before 7, not while away, then once only
   hs.host = { idleTime = function() return 10 end }
   local opened = 0
