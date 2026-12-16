@@ -305,6 +305,10 @@ check("ticked questions are saved in order for the cheat sheet, and the card bes
   local p2 = M.savePicks(ev, { { q = "Mine?", who = "" }, { q = "Their budget?", who = "Sam Sample may ask you", why = "About ten" } })
   eq(#p2.picks, 2, "a question they may ask is kept on the sheet")
   eq(#p2.card.questions, 1, "but the card beside the call only lists what she asks")
+  local p3 = M.savePicks(ev, { { q = "Mine, reworded?", who = "", from = "Mine?" }, { q = "Their budget?", who = "Sam Sample may ask you", answer = "  About ten, made up " }, { q = "Blank answer?", who = "", answer = "   " } })
+  eq(p3.picks[1].from, "Mine?", "an edited question remembers its first wording, so its tick box stays ticked")
+  eq(p3.card.questions[1], "Mine, reworded?", "and the card shows the new wording")
+  eq(p3.picks[2].answer, "  About ten, made up ", "her answer to what they may ask is kept"); eq(p3.picks[3].answer, nil, "a blank answer isn't")
 end)
 
 check("the search finds calls by name, title or company, each comma-separated term on its own", function()

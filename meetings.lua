@@ -1335,7 +1335,9 @@ function M.savePicks(ev, list)
     local q = type(x) == "table" and cut(x.q, 300):gsub("^%s+", ""):gsub("%s+$", "")
     if q and q ~= "" and not seen[q] and #out < 30 then
       seen[q] = true
-      out[#out + 1] = { q = q, who = cut(x.who, 120), why = x.why and x.why ~= "" and cut(x.why, 300) or nil, own = x.own == true or nil }
+      out[#out + 1] = { q = q, who = cut(x.who, 120), why = x.why and x.why ~= "" and cut(x.why, 300) or nil, own = x.own == true or nil,
+                        from = type(x.from) == "string" and x.from ~= "" and cut(x.from, 300) or nil,    -- the wording before she edited it
+                        answer = type(x.answer) == "string" and x.answer:find("%S") and cut(x.answer, 1500) or nil }  -- hers, to what they may ask
     end
   end
   return M.savePrep(ev, { picks = out })
@@ -1719,31 +1721,42 @@ li.pq .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 
   border-radius: 99px; padding: 4px 9px; margin-left: 12px; vertical-align: middle; }
 .sgoal { margin-top: 22px; font-size: 16px; color: var(--soft); } .sgoal .k { margin-right: 10px; }
 .sg { margin-top: 26px; } .sg ol { list-style: none; margin: 8px 0 0; padding: 0; }
-.sg li { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.sg li { display: grid; grid-template-columns: 18px 34px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
 .sg li b { font: 400 24px/1 var(--display); color: var(--red); }
 .sg li p { margin: 0; font: 400 20px/1.35 var(--display); text-wrap: pretty; }
 .sg li p .swhy { display: block; font: 14px/1.4 var(--text); color: var(--soft); margin-top: 4px; }
 .gask .q .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 6px; }
 .sg .sb { display: inline-flex; gap: 4px; opacity: .3; } .sg li:hover .sb { opacity: 1; }
-.sg .sb button { padding: 3px 10px; }
+.sg .sb button { padding: 3px 10px; } .sg .sb { grid-column: 4; grid-row: 1; }
+.sg li .grip { grid-row: 1; cursor: grab; color: var(--soft); font-size: 18px; line-height: 1; opacity: .45; user-select: none; -webkit-user-select: none; }
+.sg li:hover .grip { opacity: 1; } .sg li.dragging { opacity: .35; }
+.sg li.drop-above { box-shadow: inset 0 3px 0 var(--red); } .sg li.drop-below { box-shadow: inset 0 -3px 0 var(--red); }
+.sg li p[ondblclick] { cursor: text; }
+.sedit { display: grid; gap: 8px; grid-column: 3 / 5; grid-row: 1; } .sedit textarea, .sedit input { width: 100%; box-sizing: border-box; border: 1px solid var(--red); border-radius: 10px;
+  background: var(--card); color: var(--ink); padding: 8px 12px; }
+.sedit textarea { font: 400 20px/1.35 var(--display); resize: none; overflow: hidden; } .sedit input { font: 14px/1.4 var(--text); }
+.sedit .srow { display: flex; gap: 8px; }
+.sg li .sans { grid-column: 3 / 5; grid-row: 2; width: 100%; box-sizing: border-box; font: 15px/1.45 var(--text); color: var(--ink); background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; resize: none; overflow: hidden; margin-top: -2px; }
+.sg li .sans:focus { border-color: var(--red); outline: none; }
 a.lnk { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: none; border-bottom: 1px solid var(--bluebg); white-space: nowrap; margin-left: 4px; }
 a.lnk:hover { color: var(--red); border-color: var(--red); }
 .fb li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
 .fb .k { margin-top: 14px; } .fb p { margin: 0; } .fb label { margin: 0; }
-/* each person's cheat sheet (15 Dec 2026, A) */
-.ghero { display: grid; grid-template-columns: minmax(300px, 1fr) 1.6fr; gap: 26px; align-items: center; }
+/* each person's cheat sheet (15 Dec 2026, A); about 20% smaller on 16 Dec, her: "too much precious screen real estate" */
+.ghero { display: grid; grid-template-columns: minmax(280px, 1fr) 1.6fr; gap: 20px; align-items: center; }
 .ghero.solo { grid-template-columns: 1fr; }
-.gname { font: 400 clamp(34px, 2.8vw, 48px)/1.05 var(--display); }
-.gline { font-size: 18px; margin-top: 6px; } .grole { font-size: 14.5px; color: var(--soft); margin-top: 2px; }
-.gtags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.gname { font: 400 clamp(28px, 2.25vw, 38px)/1.05 var(--display); }
+.gline { font-size: 15px; margin-top: 5px; } .grole { font-size: 13px; color: var(--soft); margin-top: 2px; }
+.gtags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px; }
 .gacts { display: inline-flex; gap: 6px; margin-left: auto; } .gacts button { padding: 5px 13px; font-size: 13px; }
 .chip { display: inline-block; border-radius: 99px; padding: 5px 12px; font: 600 11.5px/1.2 var(--text); letter-spacing: .08em; text-transform: uppercase; }
 .chip.close { background: var(--redbg); color: var(--red); } .chip.met { background: var(--bluebg); color: var(--blue); }
 .chip.new { background: var(--btn); color: var(--soft); } .chip.warn { background: #F5E6C8; color: #A86B12; }
-.gfacts { display: grid; gap: 14px; }
-.fact { background: var(--paper); border-radius: 14px; padding: 14px 18px; }
-.fact b { display: block; font: 400 clamp(30px, 2.6vw, 44px)/1 var(--display); color: var(--red); }
-.fact span { display: block; margin-top: 6px; font-size: 15px; }
+.gfacts { display: grid; gap: 11px; }
+.fact { background: var(--paper); border-radius: 12px; padding: 10px 14px; }
+.fact b { display: block; font: 400 clamp(24px, 2.1vw, 35px)/1 var(--display); color: var(--red); }
+.fact span { display: block; margin-top: 5px; font-size: 13px; }
 .gopen { margin-top: 22px; border-left: 5px solid var(--red); padding: 2px 0 2px 20px; } .gopen .k { color: var(--red); }
 .gopen p { margin: 6px 0 0; font: 400 clamp(22px, 1.9vw, 30px)/1.3 var(--display); }
 .gask { display: grid; gap: 14px; margin-top: 18px; }
@@ -1857,7 +1870,8 @@ let tab = 'call', looking = {}, lookErr = {}, ptimer = null, pwaiting = null, ab
 function show(t){ tab = t; if(t === 'call' && $('pcards') && C[cur]) $('pcards').outerHTML = pcards(C[cur]);
   ['call', 'people', 'sheet'].forEach(x => { const on = x === t;
   if($('t-' + x)) $('t-' + x).hidden = !on; if($('tb-' + x)) $('tb-' + x).className = on ? 'on' : '' });
-  if(t === 'people') document.querySelectorAll('#t-people textarea').forEach(grow) }
+  if(t === 'people') document.querySelectorAll('#t-people textarea').forEach(grow); if(t === 'sheet') growAns() }
+function growAns(){ document.querySelectorAll('#t-sheet textarea.sans').forEach(el => { if(el.offsetParent) grow(el) }) }
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function people(c){ c = c || C[cur]; if(!c) return []; c.prep = c.prep || {};
   if(!Array.isArray(c.prep.people)) c.prep.people = (c.invite || []).map(x => ({id: newId(), name: x.name || '', linkedin: '', hint: x.hint || ''}));
@@ -1996,19 +2010,34 @@ function toPerson(id){ show('people'); const el = $('p-' + id); if(el) el.scroll
 // and that cheat sheet can be the third tab". Every question (Claude's ideas for the call, each person's three and all
 // their questions) has a tick box; the ticked ones gather here, by who they're for, in the order she ticked them.
 function picks(c){ c = c || C[cur]; if(!c) return []; c.prep = c.prep || {}; if(!Array.isArray(c.prep.picks)) c.prep.picks = []; return c.prep.picks }
-function picked(q){ return picks().some(x => x.q === q) }
+function picked(q){ return picks().some(x => x.q === q || x.from === q) }
 function pk(q, who, why){ return `<input type="checkbox" class="pk" data-q="${esc(q)}" data-who="${esc(who)}" data-why="${esc(why || '')}"${picked(q) ? ' checked' : ''} title="Put it on your cheat sheet">` }
 document.addEventListener('change', e => { const b = e.target; if(!b.classList || !b.classList.contains('pk')) return;
-  const P = picks(), q = b.dataset.q, i = P.findIndex(x => x.q === q);
+  const P = picks(), q = b.dataset.q, i = P.findIndex(x => x.q === q || x.from === q);
   if(b.checked && i < 0) P.push({q: q, who: b.dataset.who || '', why: b.dataset.why || ''}); if(!b.checked && i >= 0) P.splice(i, 1);
   syncPicks() });
 function syncPicks(){ document.querySelectorAll('input.pk').forEach(x => x.checked = picked(x.dataset.q));
   post({picks: cur, list: picks()}); saved();
-  if($('sn')) $('sn').textContent = picks().length || ''; if($('t-sheet')) $('t-sheet').innerHTML = sheetPane(C[cur]) }
+  if($('sn')) $('sn').textContent = picks().length || ''; if($('t-sheet')) $('t-sheet').innerHTML = sheetPane(C[cur]); growAns() }
 function unpick(i){ picks().splice(i, 1); syncPicks() }
-function movePick(i, d){ const P = picks(); let j = i + d;               // within its own group
-  const c = C[cur]; while(j >= 0 && j < P.length && head(c, P[j].who) !== head(c, P[i].who)) j += d;
-  if(j < 0 || j >= P.length) return; const t = P[i]; P[i] = P[j]; P[j] = t; syncPicks() }
+// 16 Dec 2026, her: the up and down arrows "just goes up one and then it pops back down" (after a move, the row under
+// her mouse is the one that came down, so a second click puts it back). Now a grip to drag each question, within its list.
+let dragI = null;
+function sameList(a, b){ const P = picks(), c = C[cur]; return P[a] && P[b] && head(c, P[a].who) === head(c, P[b].who) }
+function pickRow(e){ const li = e.target.closest && e.target.closest('#t-sheet li[id^="pick-"]'); return li ? [li, +li.id.slice(5)] : [null, -1] }
+function dropMarks(){ document.querySelectorAll('#t-sheet .drop-above, #t-sheet .drop-below, #t-sheet .dragging').forEach(x => x.classList.remove('drop-above', 'drop-below', 'dragging')) }
+document.addEventListener('mousedown', e => { const g = e.target.closest && e.target.closest('#t-sheet .grip'); if(g) g.closest('li').draggable = true });
+document.addEventListener('dragstart', e => { const [li, i] = pickRow(e); if(!li || !li.draggable) return;
+  dragI = i; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)) });
+document.addEventListener('dragover', e => { if(dragI === null) return; const [li, j] = pickRow(e); if(!li || !sameList(dragI, j)) return;
+  e.preventDefault(); const r = li.getBoundingClientRect(), above = e.clientY < r.top + r.height / 2;
+  document.querySelectorAll('#t-sheet .drop-above, #t-sheet .drop-below').forEach(x => x.classList.remove('drop-above', 'drop-below'));
+  if(j !== dragI) li.classList.add(above ? 'drop-above' : 'drop-below') });
+document.addEventListener('drop', e => { if(dragI === null) return; const [li, j] = pickRow(e); const i = dragI;
+  if(!li || !sameList(i, j) || i === j){ return } e.preventDefault();
+  const r = li.getBoundingClientRect(), above = e.clientY < r.top + r.height / 2, P = picks(), x = P.splice(i, 1)[0];
+  let k = j > i ? j - 1 : j; if(!above) k++; P.splice(k, 0, x); dragI = null; dropMarks(); syncPicks() });
+document.addEventListener('dragend', e => { dragI = null; dropMarks(); document.querySelectorAll('#t-sheet li[draggable="true"]').forEach(x => x.draggable = false) });
 // 15 Dec 2026, her: "i should have the ability to type in my own questions too on the cheat sheet"
 function ownBox(c){ const N = named(c);
   return `<div class="own"><label class="k" for="oq">Add your own question</label><div class="ownrow">
@@ -2035,16 +2064,37 @@ function head(c, who){ const N = named(c); who = who || '';
   if(N.length === 1) return m ? first(m[1]) + ' may ask you' : 'You ask ' + first(N[0]);
   return who || 'For the call' }
 function sheetPane(c){ const P = picks(c), p = c.prep || {};
-  P.forEach(x => { if(!x.why && !x.own) x.why = noteFor(c, x.q) || undefined });
+  P.forEach(x => { if(!x.why && !x.own && !x.from) x.why = noteFor(c, x.q) || undefined });
   if(!P.length) return ownBox(c) + `<p class="sheet-empty">Tick the questions you want to ask: in Ask on The call, and on each person's card. They gather here, ready to read during the call, with any you type above. The card beside a call shows them too.</p>`;
   const groups = []; P.forEach((x, i) => { const h = head(c, x.who); let g = groups.find(g => g.h === h);
     if(!g) groups.push(g = {h: h, theirs: / may ask you$/.test(x.who || ''), items: []}); g.items.push(i) });
   groups.sort((a, b) => a.theirs - b.theirs);                // what she asks first, then what they may ask her
   let n = 0;
   return `${p.goal ? `<div class="sgoal"><span class="k">Your goal</span>${esc(p.goal)}</div>` : ''}
-    ${groups.map(g => `<div class="sg"><div class="k">${esc(g.h)}</div><ol>${g.items.map(i => `<li><b>${++n}</b><p>${esc(P[i].q)}${P[i].own ? '<span class="mine">yours</span>' : ''}${P[i].why ? `<span class="swhy">${esc(P[i].why)}</span>` : ''}</p>
-      <span class="sb"><button class="ghost tiny" title="Move up" onclick="movePick(${i}, -1)">&#8593;</button><button class="ghost tiny" title="Move down" onclick="movePick(${i}, 1)">&#8595;</button><button class="ghost tiny" title="Take it off" onclick="unpick(${i})">&times;</button></span></li>`).join('')}</ol></div>`).join('')}
+    ${groups.map(g => `<div class="sg"><div class="k">${esc(g.h)}</div><ol>${g.items.map(i => `<li id="pick-${i}"><span class="grip" title="Drag to move">&#9776;</span><b>${++n}</b><p ondblclick="editPick(${i})" title="Double-click to edit">${esc(P[i].q)}${P[i].own ? '<span class="mine">yours</span>' : ''}${P[i].why ? `<span class="swhy">${g.theirs ? 'Suggested: ' : ''}${esc(P[i].why)}</span>` : ''}</p>
+      ${g.theirs ? `<textarea class="sans" rows="2" maxlength="1500" placeholder="Your answer" oninput="ansPick(${i}, this)">${esc(P[i].answer || '')}</textarea>` : ''}
+      <span class="sb"><button class="ghost tiny" title="Edit" onclick="editPick(${i})">&#9998;</button><button class="ghost tiny" title="Take it off" onclick="unpick(${i})">&times;</button></span></li>`).join('')}</ol></div>`).join('')}
     ${ownBox(c)}` }
+// 16 Dec 2026, her: "give me the ability to edit the questions once they have been put onto the cheat sheet".
+// The pencil (or a double-click) opens the question and its note for editing; Return saves, Escape puts it back.
+function editPick(i){ const x = picks()[i], li = $('pick-' + i); if(!x || !li || li.querySelector('.sedit')) return;
+  const p = li.querySelector('p'); const d = document.createElement('div'); d.className = 'sedit';
+  d.innerHTML = `<textarea class="eq" rows="1" maxlength="300">${esc(x.q)}</textarea>
+    <input class="ew" type="text" maxlength="300" placeholder="A note under it, if you want one" value="${esc(x.why || '')}">
+    <span class="srow"><button onclick="savePick(${i})">Save</button><button class="ghost" onclick="syncPicks()">Cancel</button></span>`;
+  p.replaceWith(d); li.querySelector('.sb').style.display = 'none';
+  d.addEventListener('keydown', e => { if(e.key === 'Escape'){ e.preventDefault(); syncPicks() }
+    if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); savePick(i) } });
+  const t = d.querySelector('.eq'); grow(t); t.addEventListener('input', () => grow(t)); t.focus(); t.setSelectionRange(t.value.length, t.value.length) }
+function savePick(i){ const P = picks(), x = P[i], li = $('pick-' + i); if(!x || !li) return;
+  const q = li.querySelector('.eq').value.replace(/\s+/g, ' ').trim(), w = li.querySelector('.ew').value.trim();
+  if(q && !P.some((y, j) => j !== i && y.q === q)){ if(q !== x.q || w !== (x.why || '')){ x.from = x.from || x.q; x.q = q; x.why = w || undefined } }
+  syncPicks() }
+// 16 Dec 2026, her: for what they may ask, "a section right underneath it where I could put in my answer", smaller.
+// It saves as she types, without redrawing the sheet, so the box keeps her cursor.
+let ansTimer; function ansPick(i, el){ grow(el); const x = picks()[i]; if(!x) return; x.answer = el.value;
+  clearTimeout(ansTimer); ansTimer = setTimeout(() => { post({picks: cur, list: picks()}); saved() }, 400) }
+document.addEventListener('focusin', e => { if(e.target.classList && e.target.classList.contains('sans')) grow(e.target) });
 function bring(n){ const h = (C[cur].held || [])[n]; if(!h) return; flush(); post({bring: cur, key: h.key}) }
 function brought(i, prep, key, j){ C[i].prep = prep; C.forEach(c => c.held = (c.held || []).filter(h => h.key !== key));
   if(j >= 0 && C[j]) C[j].prep = {}; rows(); if(i === cur) pane() }
