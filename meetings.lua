@@ -1145,6 +1145,76 @@ function M.dayOf(ev, now)                                            -- which da
     if os.date("%Y-%m-%d", dayStart(day, now)) == os.date("%Y-%m-%d", t) then return day end
   end
 end
+-- 15 Dec 2026, her: "a search field on the top to quickly search for past calls ... names and titles and companies all
+-- separated by commas". Every call with prep (past or to come) and every call on the calendar is searched: its title, who
+-- was invited, the people on its People tab (name, LinkedIn, what helps find them, their headline and the companies and
+-- shows in their path), and the goal, about and notes. Each comma-separated term is looked for on its own: calls that
+-- match more of them come first, then the nearest in time.
+function M.searchCalls(q, now)
+  now = now or os.time()
+  local terms = {}
+  for raw in tostring(q or ""):gmatch("[^,]+") do
+    local t = raw:gsub("^%s+", ""):gsub("%s+$", ""):lower()
+    if #t >= 2 and #terms < 8 then terms[#terms + 1] = t end
+  end
+  if #terms == 0 then return {} end
+  local all, cands, seen = readPrep(), {}, {}
+  for _, ev in ipairs(upcoming()) do cands[#cands + 1] = ev; seen[ev.id] = true end
+  for key, p in pairs(all) do
+    local t = type(p) == "table" and (startOf(p.start) or tonumber(tostring(key):match("@(%d+)$")))
+    if t and not seen[key] and type(key) == "string" and p.title then
+      cands[#cands + 1] = { id = key, title = p.title, start = p.start, start_ts = t, calendar = "", people = {}, past = t < now }
+    end
+  end
+  local out = {}
+  for _, ev in ipairs(cands) do
+    local p = prepOf(all, ev) or {}
+    local fields = { { ev.title, ev.title } }
+    for _, who in ipairs(type(ev.people) == "table" and ev.people or {}) do fields[#fields + 1] = { who, (tostring(who):gsub("%s*<.*", "")) } end
+    for _, q2 in ipairs(type(p.people) == "table" and p.people or {}) do
+      if type(q2) == "table" then
+        local name = q2.name or ""
+        fields[#fields + 1] = { name, name }
+        fields[#fields + 1] = { q2.linkedin, name }
+        fields[#fields + 1] = { q2.hint, name }
+        local F = type(q2.look) == "table" and type(q2.look.found) == "table" and q2.look.found or {}
+        fields[#fields + 1] = { F.headline, F.headline }
+        for _, c in ipairs(type(F.career) == "table" and F.career or {}) do
+          if type(c) == "table" then fields[#fields + 1] = { (c.org or "") .. " " .. (c.role or "") .. " " .. (c.work or ""), c.org } end
+        end
+      end
+    end
+    for _, k in ipairs({ "goal", "about", "notes" }) do fields[#fields + 1] = { p[k], k == "goal" and "your goal" or k == "about" and "what it's about" or "your notes" } end
+    local score, hits, got = 0, {}, {}
+    for _, term in ipairs(terms) do
+      for _, f in ipairs(fields) do
+        if type(f[1]) == "string" and f[1]:lower():find(term, 1, true) then
+          score = score + 1
+          local label = tostring(f[2] or ""):sub(1, 70)
+          if label ~= "" and not got[label] then got[label] = true; hits[#hits + 1] = label end
+          break
+        end
+      end
+    end
+    local t = evTime(ev)
+    if score > 0 and t then
+      out[#out + 1] = { key = ev.id, title = ev.title or "A call", when = when(ev), past = t < now, score = score, hits = hits,
+                        t = t, gap = math.abs(t - now) }
+    end
+  end
+  table.sort(out, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.gap < b.gap end)
+  for n = #out, 31, -1 do out[n] = nil end
+  for _, r in ipairs(out) do r.gap, r.t = nil, nil end
+  return out
+end
+function M.findCall(key, now)                                        -- the call a search result names, as an event
+  now = now or os.time()
+  for _, ev in ipairs(upcoming()) do if ev.id == key then return ev end end
+  local p = readPrep()[key]
+  local t = type(p) == "table" and (startOf(p.start) or tonumber(tostring(key):match("@(%d+)$")))
+  if t then return { id = key, title = p.title or "A call", start = p.start, start_ts = t, calendar = "", people = {}, past = t < now } end
+end
+
 local function dayNav(day, now)
   local title = day == 0 and "Today's calls" or day == 1 and "Tomorrow's calls" or day == -1 and "Yesterday's calls"
     or (os.date("%A", dayStart(day, now)) .. "'s calls")
@@ -1485,7 +1555,20 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
    bar of its own: drag it to move the window, drag the corner to resize it. */
 #bar { position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 3; background: var(--red); color: var(--card);
   display: flex; align-items: center; gap: 14px; padding: 0 8px 0 18px; cursor: grab; -webkit-user-select: none; user-select: none; }
-#bar .bt { flex: 1; font: 600 13px/1 var(--text); letter-spacing: .12em; text-transform: uppercase; }
+#bar .bt { flex: 0 1 auto; font: 600 13px/1 var(--text); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+#qbox { flex: 1; position: relative; max-width: 720px; margin: 0 auto; }
+#q { width: 100%; height: 30px; border-radius: 99px; border: 0; padding: 0 16px; font: 14.5px var(--text); color: var(--ink);
+  background: var(--card); outline: none; }
+#q::placeholder { color: var(--soft); }
+#found { position: absolute; top: 38px; left: 0; right: 0; max-height: 70vh; overflow-y: auto; background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(43,35,38,.35); padding: 6px; z-index: 40; }
+#found .qr { padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+#found .qr.on, #found .qr:hover { background: var(--redbg); }
+#found .qw { font: 600 12px/1.3 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
+#found .qp { color: var(--soft); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; margin-left: 6px; font-size: 10.5px; }
+#found .qt { font-size: 16px; font-weight: 600; margin-top: 2px; }
+#found .qh { font-size: 13.5px; color: var(--soft); margin-top: 2px; }
+#found .qn { padding: 14px; color: var(--soft); }
 /* 14 Dec 2026, her: "collapse the TODAY'S CALLS panel to give even more room to the call I am on" */
 body.slim #box { grid-template-columns: 1fr; } body.slim #left { display: none; }
 #bar button { background: transparent; color: var(--card); border: 1.5px solid rgba(251,246,236,.75); padding: 6px 16px; font-size: 14px; }
@@ -1603,7 +1686,7 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
   </div>
   <div id="right"><div id="pane"></div></div>
 </div>
-<div id="bar"><button id="tg" onclick="slim()">&#9666; Hide today's calls</button><span class="bt">Prep today's calls</span><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
+<div id="bar"><button id="tg" onclick="slim()">&#9666; Hide today's calls</button><span class="bt">Prep today's calls</span><div id="qbox"><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search calls: names, titles, companies, separated by commas"><div id="found" hidden></div></div><span id="status">Saves as you type</span><button id="x" onclick="done()">Done</button></div>
 <div id="grip" title="Drag to resize"></div>
 <div class="rz" data-e="n"></div><div class="rz" data-e="s"></div><div class="rz" data-e="e"></div><div class="rz" data-e="w"></div>
 <div class="rz" data-e="nw"></div><div class="rz" data-e="ne"></div><div class="rz" data-e="sw"></div>
@@ -1614,7 +1697,7 @@ document.addEventListener('mousedown', e => {                    // the red bar 
   const rz = e.target.closest('.rz');
   if(rz) { e.preventDefault(); post({drag: 'size', edge: rz.dataset.e}) }
   else if(e.target.closest('#grip')) { e.preventDefault(); post({drag: 'size', edge: 'se'}) }
-  else if(e.target.closest('#bar') && !e.target.closest('button')) { e.preventDefault(); post({drag: 'move'}) }
+  else if(e.target.closest('#bar') && !e.target.closest('button') && !e.target.closest('#qbox')) { e.preventDefault(); post({drag: 'move'}) }
 });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -1845,7 +1928,26 @@ function load(calls, at, focus, date, slimmed, about, nav){ if(slimmed) slim(tru
   document.querySelector('#bar .bt').textContent = (NAV.day < 0 ? 'Your prep for ' : 'Prep ') + NAV.title.charAt(0).toLowerCase() + NAV.title.slice(1); C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in')));
   setTimeout(() => document.body.classList.add('in'), 80) }      // in case the frames don't come: never stay invisible
-document.addEventListener('keydown', e => { if(e.key === 'Escape') done() });
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ if($('q').value || !$('found').hidden){ clearQ(); return } done() } });
+// the search box: each comma-separated term is searched on its own, in every call with prep and every call on the calendar
+let qtimer = null, qsel = 0, Q = [];
+function clearQ(){ $('q').value = ''; $('found').hidden = true; Q = []; $('q').blur() }
+$('q').addEventListener('input', () => { clearTimeout(qtimer); const v = $('q').value;
+  if(!v.trim()){ $('found').hidden = true; return } qtimer = setTimeout(() => post({search: v}), 220) });
+$('q').addEventListener('keydown', e => {
+  if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if(!Q.length) return;
+    qsel = (qsel + (e.key === 'ArrowDown' ? 1 : -1) + Q.length) % Q.length; drawQ() }
+  if(e.key === 'Enter' && Q[qsel]) openQ(qsel) });
+$('q').addEventListener('focus', () => { if(Q.length && $('q').value.trim()) $('found').hidden = false });
+document.addEventListener('mousedown', e => { if(!$('qbox').contains(e.target)) $('found').hidden = true });
+function found(q, list){ if(q !== $('q').value) return; Q = list || []; qsel = 0; drawQ(); $('found').hidden = false }
+function drawQ(){
+  $('found').innerHTML = Q.length ? Q.map((r, n) => `<div class="qr${n === qsel ? ' on' : ''}" onmousedown="openQ(${n})">
+      <div class="qw">${esc(r.when)}${r.past ? ' <span class="qp">past</span>' : ''}</div><div class="qt">${esc(r.title)}</div>
+      <div class="qh">${(r.hits || []).filter(h => h !== r.title).map(esc).join(' · ')}</div></div>`).join('')
+    : '<div class="qn">No calls match. Try a first name, a company or part of a title.</div>';
+  const on = $('found').querySelector('.on'); if(on) on.scrollIntoView({block: 'nearest'}) }
+function openQ(n){ const r = Q[n]; if(!r) return; flush(); post({find: r.key}); clearQ() }
 </script>]==]
 
 local overlay
@@ -1964,6 +2066,14 @@ function M.prepOverlay(focusEv, dry)
         if photoOK(b.src) then M.savePhoto(ev, id, { src = b.src, by = "you" })
         elseif b.no then M.savePhoto(ev, id, { no = photoOK(b.no) and b.no or nil })
         else M.savePhoto(ev, id, nil) end
+      end
+    elseif b.search then                                -- the search box in the bar
+      js("found(" .. jsString(tostring(b.search)) .. "," .. hs.json.encode(M.searchCalls(b.search)) .. ")")
+    elseif b.find then                                  -- a search result: that call, on its own day
+      local ev = M.findCall(tostring(b.find))
+      if ev then
+        local d = math.max(M.MIN_DAY, dayIndex(evTime(ev), os.time()))
+        shown = d; build(d, ev); js(loadJS())
       end
     elseif b.day then                                   -- the arrows beside the date
       local d = math.floor(tonumber(b.day) or 999)

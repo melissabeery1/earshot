@@ -275,6 +275,27 @@ check("past calls open again from their prep, and days with nothing prepped are 
   eq(M.startOf("2026-12-02T17:15:00-07:00"), M.startOf("2026-12-03T00:15:00Z"), "a time with an offset reads right")
 end)
 
+check("the search finds calls by name, title or company, each comma-separated term on its own", function()
+  fresh({ choice = "on" })
+  local now = os.time()
+  local function iso(t) return os.date("!%Y-%m-%dT%H:%M:%SZ", t) end
+  write(meet .. "/upcoming-calendar.json", hs.json.encode({ { id = "cal@" .. (now + 86400), series = "cal", title = "Made-up budget review",
+    is_call = true, start = iso(now + 86400), start_ts = now + 86400, end_ts = now + 88200, people = { "Jo Example <jo@example.com>" } } }))
+  write(meet .. "/prep.json", hs.json.encode({
+    ["a@" .. (now - 3 * 86400)] = { title = "Made-up intro", start = iso(now - 3 * 86400), goal = "Talk about the pipeline",
+      people = { { id = "p1", name = "Sam Sample", hint = "", look = { found = { headline = "Producer at Made Up Studio",
+        career = { { org = "Another Made Up Studio", role = "Animator", years = "", work = "Made-up film" } } } } } } },
+    ["b@" .. (now - 9 * 86400)] = { title = "Made-up coffee with Sam", start = iso(now - 9 * 86400) } }))
+  local M = load("meetings.lua")
+  local r = M.searchCalls("sam")
+  eq(#r, 2, "both calls with Sam"); eq(r[1].title, "Made-up intro", "the nearer first")
+  r = M.searchCalls("sam, another made up studio")
+  eq(r[1].title, "Made-up intro", "matching both terms comes first"); eq(r[1].score, 2, "two terms matched")
+  eq(#M.searchCalls("Jo Example"), 1, "an invited guest on the calendar"); eq(#M.searchCalls("pipeline"), 1, "your goal")
+  eq(#M.searchCalls("budget"), 1, "a title"); eq(#M.searchCalls("x"), 0, "one letter finds nothing"); eq(#M.searchCalls("%."), 0, "no pattern tricks")
+  eq(M.findCall(r[1].key).title, "Made-up intro", "a result opens its call"); eq(M.findCall("cal@" .. (now + 86400)).title, "Made-up budget review", "and a calendar one")
+end)
+
 check("holds: prep done on a hold is offered to the real call, and one click brings it across", function()
   fresh({ choice = "on" })
   local M = load("meetings.lua")
