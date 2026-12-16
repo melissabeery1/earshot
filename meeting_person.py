@@ -85,7 +85,8 @@ GLANCE = {"type": "object", "description": "the cheat sheet at the top of the ca
     "who": {"type": "string", "description": "who they are in one line, under 12 words, e.g. 'Animator turned tools lead, "
             "14 years at Lantern'"},
     "facts": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "object", "properties": {
-        "big": {"type": "string", "description": "a number with its unit, under 3 words, e.g. '14 years', '9 months', '3 films'"},
+        "big": {"type": "string", "description": "always a number with its unit, starting with a digit, under 3 words, e.g. "
+                "'14 years', '9 months', '3 films'. Never a word or a place: pick another fact if it has no number"},
         "small": {"type": "string", "description": "what the number is, under 9 words, e.g. 'animator, then directing animator, "
                   "at Lantern'"}}, "required": ["big", "small"]},
         "description": "the facts that matter most for this call, each led by a number"},
