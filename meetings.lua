@@ -1250,7 +1250,13 @@ end
 local function cardOf(p)
   local I = type(p.ideas) == "table" and p.ideas or {}
   local qs = {}
-  for i, q in ipairs(type(I.questions) == "table" and I.questions or {}) do if i <= 5 then qs[#qs + 1] = q end end
+  -- the questions she ticked for her cheat sheet (15 Dec 2026) come first; without any, Claude's first five
+  for _, q in ipairs(type(p.picks) == "table" and p.picks or {}) do
+    if type(q) == "table" and type(q.q) == "string" and #qs < 8 then qs[#qs + 1] = q.q end
+  end
+  if #qs == 0 then
+    for i, q in ipairs(type(I.questions) == "table" and I.questions or {}) do if i <= 5 then qs[#qs + 1] = q end end
+  end
   return { goal = p.goal or "", opener = I.opener or "", questions = qs, watch_for = I.watch_for or "" }
 end
 function M.savePrep(ev, fields)
@@ -1258,7 +1264,7 @@ function M.savePrep(ev, fields)
   local p = prepOf(all, ev) or {}
   for k, v in pairs(fields) do p[k] = v end
   p.title, p.start, p.saved = p.title or ev.title, p.start or ev.start, os.time()
-  if type(p.ideas) == "table" or type(p.card) == "table" then p.card = cardOf(p) end
+  if type(p.ideas) == "table" or type(p.card) == "table" or type(p.picks) == "table" then p.card = cardOf(p) end
   all[ev.id] = p
   writePrep(all)
   return p
@@ -1318,6 +1324,16 @@ function M.savePeople(ev, list)
     end
   end
   return M.savePrep(ev, { people = out })
+end
+-- 15 Dec 2026, her: "check boxes next to all the questions that then creates a cheat sheet ... the third tab". The
+-- questions she ticked, in her order, each { q = the question, who = the person it's for, or "" for the call }.
+function M.savePicks(ev, list)
+  local out, seen = {}, {}
+  for _, x in ipairs(type(list) == "table" and list or {}) do
+    local q = type(x) == "table" and cut(x.q, 300):gsub("^%s+", ""):gsub("%s+$", "")
+    if q and q ~= "" and not seen[q] and #out < 30 then seen[q] = true; out[#out + 1] = { q = q, who = cut(x.who, 120) } end
+  end
+  return M.savePrep(ev, { picks = out })
 end
 function M.saveLook(ev, id, look)
   local list = (prepOf(readPrep(), ev) or {}).people
@@ -1685,6 +1701,19 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .fb { display: grid; padding: 0 2px 16px 188px; font-size: 15.5px; }
 .fb ul { margin: 0; padding: 0; list-style: none; } .fb li { padding: 7px 0; border-top: 1px solid var(--line); } .fb li:first-child { border-top: 0; }
 #ideas li:has(.why), .fb li:has(.why) { display: grid; }
+input.pk { width: 18px; height: 18px; accent-color: var(--red); cursor: pointer; margin: 3px 0 0; }
+li.pq { display: grid !important; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; }
+li.pq .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
+.k .tick { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--soft); margin-left: 6px; }
+.gask .q { position: relative; } .gask .q input.pk { position: absolute; top: 16px; right: 16px; }
+.sheet-empty { font-size: 17px; color: var(--soft); margin: 26px 0 0; }
+.sgoal { margin-top: 22px; font-size: 16px; color: var(--soft); } .sgoal .k { margin-right: 10px; }
+.sg { margin-top: 26px; } .sg ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.sg li { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--line); }
+.sg li b { font: 400 40px/1 var(--display); color: var(--red); }
+.sg li p { margin: 0; font: 400 clamp(24px, 2vw, 32px)/1.3 var(--display); text-wrap: pretty; }
+.sg .sb { display: inline-flex; gap: 4px; opacity: .3; } .sg li:hover .sb { opacity: 1; }
+.sg .sb button { padding: 3px 10px; }
 a.lnk { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: none; border-bottom: 1px solid var(--bluebg); white-space: nowrap; margin-left: 4px; }
 a.lnk:hover { color: var(--red); border-color: var(--red); }
 .fb li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
@@ -1781,8 +1810,9 @@ function pane(){
   const drafted = I && p.goal && p.goal === I.goal ? '<div class="drafted">Drafted by Claude. Change it to your own words.</div>' : '';
   $('pane').innerHTML = `<div class="top" id="top"><div class="head"><div class="ht"><div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when" id="cwho">${whoLine(c)}</div></div>
     <div class="faces" id="faces">${faces(c)}</div></div>
-    <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')"><span id="ptab">${esc(tabName(c))}</span><span class="n" id="pn"></span></button></div></div>
+    <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')"><span id="ptab">${esc(tabName(c))}</span><span class="n" id="pn"></span></button><button id="tb-sheet" onclick="show('sheet')">Cheat sheet<span class="n" id="sn">${picks(c).length || ''}</span></button></div></div>
     <div id="t-people">${peoplePane(c)}</div>
+    <div id="t-sheet">${sheetPane(c)}</div>
     <div id="t-call">${(c.held || []).map((h, n) => `<div class="held"><span>You prepped a hold: <b>${esc(h.title)}</b>${h.when ? ', ' + esc(h.when) : ''}. Bring its goal, notes, people and ideas here?</span><button class="ghost" onclick="bring(${n})">Bring that prep here</button></div>`).join('')}
     ${p.from_hold ? `<div class="drafted">Prep brought over from ${esc(p.from_hold)}. You can delete the hold from your calendar.</div>` : ''}
     ${C.focus ? `<div class="focus"><div class="k">Your focus right now</div>${esc(C.focus)}</div>` : ''}
@@ -1790,7 +1820,7 @@ function pane(){
     ${I && I.from_before ? `<div class="before"><b>From last time</b> ${esc(I.from_before)}</div>` : ''}
     <div id="ideas">${I ? `<div class="glance3">
       <div><div class="k">Open with</div><p class="big">${esc(I.opener)}</p></div>
-      <div><div class="k">Ask</div><ul>${list(I.questions)}</ul></div>
+      <div><div class="k">Ask <span class="tick">tick to use</span></div><ul>${li(I.questions, q => `<li class="pq">${pk(q, '')}<span>${esc(q)}</span></li>`)}</ul></div>
       <div><div class="k">Have ready</div><ul>${list(I.touch_on)}</ul></div></div>` : ''}
       <div class="ideabar"><span>${I ? (I.watch_for ? `<b>Watch for</b> ${esc(I.watch_for)}` : '') : 'No ideas yet. Claude drafts an opener, questions and what to have ready, from your goal, your notes and the people on the call.'}</span>
       <button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
@@ -1812,7 +1842,7 @@ function pane(){
 // referencing the purpose of the meeting ... colleagues in common, interests in common ... questions I can ask".
 let tab = 'call', looking = {}, lookErr = {}, ptimer = null, pwaiting = null, aboutYou = '', ytimer = null;
 function show(t){ tab = t; if(t === 'call' && $('pcards') && C[cur]) $('pcards').outerHTML = pcards(C[cur]);
-  ['call', 'people'].forEach(x => { const on = x === t;
+  ['call', 'people', 'sheet'].forEach(x => { const on = x === t;
   if($('t-' + x)) $('t-' + x).hidden = !on; if($('tb-' + x)) $('tb-' + x).className = on ? 'on' : '' });
   if(t === 'people') document.querySelectorAll('#t-people textarea').forEach(grow) }
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -1902,7 +1932,7 @@ function brief(p){
   if(looking[p.id]) return `<p class="soft">Searching the web for ${esc(p.name || 'them')}, then comparing what it finds with About you and this call. About a minute or two. You can keep working.</p>`;
   const L = p.look; if(!L || !L.brief) return lookErr[p.id] ? `<p class="unsure">${esc(lookErr[p.id])}</p>` : `<p class="soft">Add their name and LinkedIn, then Look them up. Claude searches the web for who they are, then compares it with About you and what this call is for.</p>`;
   const F = L.found || {}, B = L.brief, G = glance(L), k = p.id + ':', when = L.at ? new Date(L.at).toLocaleDateString([], {day: 'numeric', month: 'short'}) : '';
-  const facts = (G.facts || []).slice(0, 3), ask = (G.ask || []).slice(0, 3), dot = a => a.map(esc).join(' · ');
+  const facts = (G.facts || []).slice(0, 3), ask = (G.ask || []).slice(0, 3), dot = a => a.map(esc).join(' · '), who = (p.name || F.name || '').trim();
   return `${lookErr[p.id] ? `<p class="unsure">${esc(lookErr[p.id])}</p>` : ''}
     <div class="ghero${facts.length ? '' : ' solo'}"><div class="gwho">
       <div class="gname">${esc((p.name || F.name || '').trim())}</div>
@@ -1912,13 +1942,13 @@ function brief(p){
     </div>${facts.length ? `<div class="gfacts" style="grid-template-columns:repeat(${facts.length},1fr)">${li(facts, x => `<div class="fact"><b>${esc(x.big)}</b><span>${esc(x.small)}</span></div>`)}</div>` : ''}</div>
     ${B.unsure || F.identified === false ? `<div class="unsure">${esc(B.unsure || F.confidence_note)}</div>` : ''}
     ${G.opener ? `<div class="gopen"><div class="k">Open with</div><p>${esc(G.opener)}</p></div>` : ''}
-    ${ask.length ? `<div class="gask" style="grid-template-columns:repeat(${ask.length},1fr)">${li(ask, (x, n) => `<div class="q"><i>${n + 1}</i><p>${esc(x)}</p></div>`)}</div>` : ''}
+    ${ask.length ? `<div class="gask" style="grid-template-columns:repeat(${ask.length},1fr)">${li(ask, (x, n) => `<div class="q">${pk(x, who)}<i>${n + 1}</i><p>${esc(x)}</p></div>`)}</div>` : ''}
     <div class="folds">
     ${B.know_them && B.know_them.why ? fold(k + 'knew', 'How you know them', esc(B.know_them.why), `<p>${esc(B.know_them.why)}</p>`) : ''}
     ${fold(k + 'common', 'In common', (B.in_common || []).length ? dot(B.in_common.map(x => x.what)) : 'Nothing solid found',
         `<ul>${li(B.in_common, x => `<li><span>${esc(x.what)}${ln(x.link)}</span><span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>`)}
     ${(B.they_care_about || []).length ? fold(k + 'care', 'They care about', dot(B.they_care_about), `<ul>${li(B.they_care_about, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
-    ${(B.questions || []).length ? fold(k + 'qs', 'All the questions', dot(B.questions.map(x => x.q)), `<ul>${li(B.questions, x => `<li>${esc(x.q)}<span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
+    ${(B.questions || []).length ? fold(k + 'qs', 'All the questions', dot(B.questions.map(x => x.q)), `<ul>${li(B.questions, x => `<li class="pq">${pk(x.q, who)}<span><span>${esc(x.q)}</span><span class="why">${esc(x.why)}</span></span></li>`)}</ul>`) : ''}
     ${(B.bring || []).length ? fold(k + 'bring', 'Worth telling them', dot(B.bring), `<ul>${li(B.bring, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.careful || []).length ? fold(k + 'careful', 'Careful with', dot(B.careful), `<ul>${li(B.careful, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.may_both_know || []).length ? fold(k + 'both', 'You may both know', dot(B.may_both_know.map(x => x.who)), `<ul>${li(B.may_both_know, x => `<li><span>${esc(x.who)}${ln(x.link)}</span><span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
@@ -1945,6 +1975,30 @@ function pcards(c){ const P = people(c).filter(p => (p.name || p.linkedin || '')
         ${chip(B.know_them)}</div>` }).join('')}
     <div class="pc add" onclick="show('people'); addPerson()"><b>+ Add a person</b><span>Their name and LinkedIn, for a cheat sheet on them</span></div></div>` }
 function toPerson(id){ show('people'); const el = $('p-' + id); if(el) el.scrollIntoView({behavior: 'smooth', block: 'start'}) }
+// ---- the Cheat sheet tab (15 Dec 2026). Her: "check boxes next to all the questions that then creates a cheat sheet
+// and that cheat sheet can be the third tab". Every question (Claude's ideas for the call, each person's three and all
+// their questions) has a tick box; the ticked ones gather here, by who they're for, in the order she ticked them.
+function picks(c){ c = c || C[cur]; if(!c) return []; c.prep = c.prep || {}; if(!Array.isArray(c.prep.picks)) c.prep.picks = []; return c.prep.picks }
+function picked(q){ return picks().some(x => x.q === q) }
+function pk(q, who){ return `<input type="checkbox" class="pk" data-q="${esc(q)}" data-who="${esc(who)}"${picked(q) ? ' checked' : ''} title="Put it on your cheat sheet">` }
+document.addEventListener('change', e => { const b = e.target; if(!b.classList || !b.classList.contains('pk')) return;
+  const P = picks(), q = b.dataset.q, i = P.findIndex(x => x.q === q);
+  if(b.checked && i < 0) P.push({q: q, who: b.dataset.who || ''}); if(!b.checked && i >= 0) P.splice(i, 1);
+  syncPicks() });
+function syncPicks(){ document.querySelectorAll('input.pk').forEach(x => x.checked = picked(x.dataset.q));
+  post({picks: cur, list: picks()}); saved();
+  if($('sn')) $('sn').textContent = picks().length || ''; if($('t-sheet')) $('t-sheet').innerHTML = sheetPane(C[cur]) }
+function unpick(i){ picks().splice(i, 1); syncPicks() }
+function movePick(i, d){ const P = picks(); let j = i + d;               // within its own group
+  while(j >= 0 && j < P.length && P[j].who !== P[i].who) j += d;
+  if(j < 0 || j >= P.length) return; const t = P[i]; P[i] = P[j]; P[j] = t; syncPicks() }
+function sheetPane(c){ const P = picks(c), p = c.prep || {};
+  if(!P.length) return `<p class="sheet-empty">Tick the questions you want to ask: in Ask on The call, and on each person's card. They gather here, by who they're for, ready to read during the call. The card beside a call shows them too.</p>`;
+  const groups = []; P.forEach((x, i) => { let g = groups.find(g => g.who === x.who); if(!g) groups.push(g = {who: x.who, items: []}); g.items.push(i) });
+  let n = 0;
+  return `${p.goal ? `<div class="sgoal"><span class="k">Your goal</span>${esc(p.goal)}</div>` : ''}
+    ${groups.map(g => `<div class="sg"><div class="k">${esc(g.who || 'For the call')}</div><ol>${g.items.map(i => `<li><b>${++n}</b><p>${esc(P[i].q)}</p>
+      <span class="sb"><button class="ghost tiny" title="Move up" onclick="movePick(${i}, -1)">&#8593;</button><button class="ghost tiny" title="Move down" onclick="movePick(${i}, 1)">&#8595;</button><button class="ghost tiny" title="Take it off" onclick="unpick(${i})">&times;</button></span></li>`).join('')}</ol></div>`).join('')}` }
 function bring(n){ const h = (C[cur].held || [])[n]; if(!h) return; flush(); post({bring: cur, key: h.key}) }
 function brought(i, prep, key, j){ C[i].prep = prep; C.forEach(c => c.held = (c.held || []).filter(h => h.key !== key));
   if(j >= 0 && C[j]) C[j].prep = {}; rows(); if(i === cur) pane() }
@@ -2153,6 +2207,9 @@ function M.prepOverlay(focusEv, dry)
     elseif b.people then                                -- the People tab: names, LinkedIn links, hints (never the briefs)
       local ev = calls[b.people + 1]
       if ev then M.savePeople(ev, b.list) end
+    elseif b.picks then                                 -- the questions ticked for the Cheat sheet tab
+      local ev = calls[b.picks + 1]
+      if ev then M.savePicks(ev, b.list) end
     elseif b.aboutme ~= nil then M.saveAboutYou(b.aboutme)
     elseif b.photo then                                 -- a photo dropped or pasted on a card, or Not them / Remove
       local ev, id = calls[b.photo + 1], tostring(b.id or "")
