@@ -1150,7 +1150,7 @@ function M.savePeople(ev, list)
     local id = type(q) == "table" and tostring(q.id or ""):match("^%w+$")
     if id and #out < 12 then
       id = id:sub(1, 16)
-      out[#out + 1] = { id = id, name = cut(q.name, 120), linkedin = cut(q.linkedin, 300), hint = cut(q.hint, 400),
+      out[#out + 1] = { id = id, name = cut(q.name, 120), linkedin = cut(q.linkedin, 300), hint = cut(q.hint, 4000),
                         look = old[id] and old[id].look or nil, photo = old[id] and old[id].photo or nil }
     end
   end
@@ -1401,6 +1401,7 @@ body.slim #box { grid-template-columns: 1fr; } body.slim #left { display: none; 
   background: linear-gradient(135deg, transparent 50%, var(--line) 50%, var(--line) 60%, transparent 60%, transparent 70%, var(--line) 70%, var(--line) 80%, transparent 80%); }
 #right h2 { font: 400 clamp(30px, 2.8vw, 44px)/1.05 var(--display); text-transform: uppercase; color: var(--red); margin: 8px 0 6px; }
 #right .when { color: var(--soft); font-size: 15px; padding-bottom: 14px; border-bottom: 2px solid var(--line); }
+#right .when .with { display: block; font: 34px/1.15 var(--display); color: var(--ink); letter-spacing: .02em; margin-top: 4px; }
 label { display: block; margin: 18px 0 7px; }
 input[type=text], textarea { width: 100%; font: 16px/1.5 var(--text); color: var(--ink); background: var(--card);
   border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; outline: none; transition: border-color .2s; }
@@ -1451,7 +1452,10 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .drop { width: 132px; height: 132px; border: 2px dashed var(--line); border-radius: 12px; display: flex; align-items: center;
   justify-content: center; text-align: center; padding: 12px; font-size: 13px; line-height: 1.35; color: var(--soft); cursor: text; }
 .drop:focus { outline: none; border-color: var(--red); color: var(--red); }
-.pin { display: grid; grid-template-columns: 1fr 1.3fr 1.5fr auto; gap: 14px; align-items: end; }
+.pin { display: grid; grid-template-columns: 1fr 1.5fr auto; gap: 14px; align-items: end; }
+.pin .phint { grid-column: 1 / -1; }
+.pin .phint .soft { color: var(--soft); text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+.pin .phint textarea { width: 100%; min-height: 54px; resize: vertical; }
 .pin label { margin: 0 0 6px; }
 .pin .pb { display: flex; gap: 8px; }
 .pin .x { padding: 8px 13px; }
@@ -1536,8 +1540,8 @@ function pane(){
   if(!c){ $('pane').innerHTML = '<p class="empty">Pick a call on the left.</p>'; return }
   const p = c.prep || {}, I = p.ideas;
   const drafted = I && p.goal && p.goal === I.goal ? '<div class="drafted">Drafted by Claude. Change it to your own words.</div>' : '';
-  $('pane').innerHTML = `<div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when">${esc(c.who)}</div>
-    <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')">People<span class="n" id="pn"></span></button></div>
+  $('pane').innerHTML = `<div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when" id="cwho">${whoLine(c)}</div>
+    <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')"><span id="ptab">${esc(tabName(c))}</span><span class="n" id="pn"></span></button></div>
     <div id="t-people">${peoplePane(c)}</div>
     <div id="t-call">${(c.held || []).map((h, n) => `<div class="held"><span>You prepped a hold: <b>${esc(h.title)}</b>${h.when ? ', ' + esc(h.when) : ''}. Bring its goal, notes, people and ideas here?</span><button class="ghost" onclick="bring(${n})">Bring that prep here</button></div>`).join('')}
     ${p.from_hold ? `<div class="drafted">Prep brought over from ${esc(p.from_hold)}. You can delete the hold from your calendar.</div>` : ''}
@@ -1568,7 +1572,16 @@ const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toStrin
 function people(c){ c = c || C[cur]; if(!c) return []; c.prep = c.prep || {};
   if(!Array.isArray(c.prep.people)) c.prep.people = (c.invite || []).map(x => ({id: newId(), name: x.name || '', linkedin: '', hint: x.hint || ''}));
   return c.prep.people }
-function count(){ const n = people().filter(p => (p.name || p.linkedin || '').trim()).length; if($('pn')) $('pn').textContent = n || '' }
+// 15 Dec 2026, her: "Person's name should show up here. It shouldn't just say people. It should say in larger letters
+// her name or his name." The names typed on the People tab lead, under the call's title and on the tab itself.
+function named(c){ return people(c).map(p => (p.name || '').trim()).filter(Boolean) }
+function whoLine(c){ const N = named(c);
+  return N.length ? `<span class="with">With ${esc(N.length > 1 ? N.slice(0, -1).join(', ') + ' and ' + N[N.length - 1] : N[0])}</span>` : esc(c.who) }
+function tabName(c){ const N = named(c);
+  return !N.length ? 'People' : N.length === 1 ? N[0] : N.length === 2 ? N.join(' & ') : `${N[0]} + ${N.length - 1} more` }
+function count(){ const c = C[cur], n = people().filter(p => (p.name || p.linkedin || '').trim()).length;
+  if($('pn')) $('pn').textContent = n && !named(c).length ? n : '';
+  if($('ptab')) $('ptab').textContent = tabName(c); if($('cwho')) $('cwho').innerHTML = whoLine(c) }
 function peoplePane(c){
   const P = people(c);
   return `<details class="you"${aboutYou.trim() ? '' : ' open'}><summary class="k">About you<span>Claude compares each person with this, for every call. Your roles, companies, years, shows, school, interests.</span></summary>
@@ -1586,9 +1599,9 @@ function card(p){
   return `<div class="person" id="p-${p.id}"><div class="face" id="f-${p.id}">${face(p)}</div><div class="pmain"><div class="pin">
     <div><label class="k">Name</label><input type="text" data-id="${p.id}" data-f="name" maxlength="120" value="${esc(p.name)}" placeholder="Their full name"></div>
     <div><label class="k">LinkedIn</label><input type="text" data-id="${p.id}" data-f="linkedin" maxlength="300" value="${esc(p.linkedin)}" placeholder="https://www.linkedin.com/in/…"></div>
-    <div><label class="k">Anything that helps find them</label><input type="text" data-id="${p.id}" data-f="hint" maxlength="400" value="${esc(p.hint)}" placeholder="company, role, city"></div>
     <div class="pb"><button id="lb-${p.id}" onclick="look('${p.id}')" ${looking[p.id] ? 'disabled' : ''}>${looking[p.id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up'}</button>
       <button class="ghost x" title="Take them off this call" onclick="drop('${p.id}')">&times;</button></div>
+    <div class="phint"><label class="k">Anything that helps find them <span class="soft">as much as you like</span></label><textarea data-id="${p.id}" data-f="hint" maxlength="4000" rows="2" placeholder="Company, role, city, shows or products they worked on, what their LinkedIn says, who introduced you…">${esc(p.hint)}</textarea></div>
     </div><div class="brief" id="b-${p.id}">${brief(p)}</div></div></div>`;
 }
 function nophoto(id){ const p = people().find(x => x.id === id); if(!p || !p.photo) return;
@@ -1647,8 +1660,10 @@ function knew(k){ if(!k || !k.level) return '';
 function openPhoto(id){ const p = people().find(x => x.id === id); if(p && p.photo && p.photo.page) post({open: p.photo.page}) }
 function openSrc(id, n){ const p = people().find(x => x.id === id), s = p && p.look && p.look.found && (p.look.found.sources || [])[n]; if(s) post({open: s.url}) }
 function peopleWire(){
-  document.querySelectorAll('#t-people input[data-id]').forEach(el => el.addEventListener('input', () => {
-    const p = people().find(x => x.id === el.dataset.id); if(p){ p[el.dataset.f] = el.value; savePeople(); count() } }));
+  document.querySelectorAll('#t-people [data-id][data-f]').forEach(el => { if(el._wired) return; el._wired = true;
+    if(el.tagName === 'TEXTAREA') grow(el);
+    el.addEventListener('input', () => { if(el.tagName === 'TEXTAREA') grow(el);
+      const p = people().find(x => x.id === el.dataset.id); if(p){ p[el.dataset.f] = el.value; savePeople(); count() } }) });
   if($('me')){ grow($('me')); $('me').addEventListener('input', () => { grow($('me')); aboutYou = $('me').value;
     $('status').textContent = 'Saving…'; $('status').className = ''; clearTimeout(ytimer);
     ytimer = setTimeout(() => { ytimer = null; post({aboutme: aboutYou}); saved() }, 600) }) }

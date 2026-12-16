@@ -116,7 +116,7 @@ def clean(v, limit):
 
 def web_prompt(person, call):
     """Run 1, with web search. Only the person's name, their LinkedIn link, the hint and the call's title."""
-    name, link, hint = clean(person.get("name"), 120), str(person.get("linkedin") or "").strip(), clean(person.get("hint"), 400)
+    name, link, hint = clean(person.get("name"), 120), str(person.get("linkedin") or "").strip(), clean(person.get("hint"), 4000)
     lines = [
         f"Today is {time.strftime('%Y-%m-%d')}. The user has a call coming up: {clean(call.get('title'), 200) or 'a call'}.",
         "They're meeting this person and want to know who they are before the call:",
@@ -162,7 +162,7 @@ def brief_prompt(person, call, found, you):
         "Speak to the user "
         "as 'you'. " + STYLE,
         UNTRUSTED, "",
-        "THE PERSON\n" + wrap("person", json.dumps({"name": clean(person.get("name"), 120), "hint": clean(person.get("hint"), 400)},
+        "THE PERSON\n" + wrap("person", json.dumps({"name": clean(person.get("name"), 120), "hint": clean(person.get("hint"), 4000)},
                                                    ensure_ascii=False)),
         "WHAT A WEB SEARCH FOUND\n" + wrap("found", json.dumps(found, ensure_ascii=False, indent=1)[:12000]),
         "ABOUT THE USER\n" + wrap("you", you[:6000] if you.strip() else "(they haven't written their About you yet: say "
