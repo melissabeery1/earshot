@@ -78,6 +78,15 @@ class Derived(unittest.TestCase):
         self.ideas({"title": "Weekly sync", "about": "", "goal": "", "notes": "", "people": []})
         self.assertIn("No past reviewed call with these people", self.sb.requests()[before]["input"])
 
+    def test_ideas_read_about_you_for_real_examples(self):
+        with open(os.path.join(self.sb.meet, "about-you.md"), "w") as f:
+            f.write("Made-up producer. Things I've built: CANARY-TOOL, a made-up app.")
+        before = len(self.sb.requests())
+        self.ideas({"title": "Anything", "people": []})
+        sent = self.sb.requests()[before]["input"]
+        self.assertIn("CANARY-TOOL", sent.split("ABOUT THEM")[1])
+        self.assertIn("Never a placeholder", sent)
+
     def test_one_time_send_stays_out_of_learnings_sent(self):
         self.sb.run("meeting_history.py", "--patterns")
         before = len(self.sb.requests())

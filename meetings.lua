@@ -1651,15 +1651,11 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .unsure { margin-top: 14px; font-size: 14px; color: var(--red); background: var(--redbg); border-radius: 10px; padding: 8px 12px; }
 .lookedat { font-size: 13px; color: var(--soft); }
 /* the call tab at a glance (15 Dec 2026, E) */
-.goalbox { margin-top: 20px; } .goalbox label { margin: 0 0 2px; }
-textarea.goal { font: 400 clamp(28px, 2.4vw, 42px)/1.2 var(--display); color: var(--ink); background: transparent; border-color: transparent;
-  padding: 4px 8px; margin-left: -9px; width: calc(100% + 18px); resize: none; min-height: 0; overflow: hidden; }
-textarea.goal:hover { border-color: var(--line); } textarea.goal:focus { border-color: var(--red); background: var(--card); }
 .pcards { display: grid; gap: 14px; margin-top: 20px; }
 .pc { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 12px; padding: 12px 16px;
   cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .pc:hover { border-color: var(--red); background: var(--hover); }
-.pc b { font-size: 17px; font-weight: 600; } .pc > span { font-size: 14px; color: var(--soft); } .pc .chip { margin-top: 6px; }
+.pc b { font-size: 17px; font-weight: 600; } .pc > span:not(.chip) { font-size: 14px; color: var(--soft); } .pc .chip { margin-top: 6px; }
 .pc.close { border-left-color: var(--red); } .pc.met { border-left-color: var(--blue); }
 .pc.add { border-style: dashed; border-left-width: 1px; justify-content: center; }
 .before { margin-top: 18px; background: var(--bluebg); border-radius: 12px; padding: 10px 16px; font-size: 15.5px; }
@@ -1669,7 +1665,7 @@ textarea.goal:hover { border-color: var(--line); } textarea.goal:focus { border-
 #ideas li { padding: 8px 0; border-top: 1px solid var(--line); } #ideas li:first-child { border-top: 0; }
 #ideas li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
 .glance3 { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 0 32px; }
-.glance3 .big, .gopen p, .gask p, .fb p, textarea.goal { text-wrap: pretty; }
+.glance3 .big, .gopen p, .gask p, .fb p { text-wrap: pretty; }
 .glance3 .big { font: 400 clamp(22px, 1.8vw, 28px)/1.3 var(--display); margin: 8px 0 0; }
 .ideabar { display: flex; align-items: center; gap: 20px; }
 .glance3 + .ideabar { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -1677,6 +1673,7 @@ textarea.goal:hover { border-color: var(--line); } textarea.goal:focus { border-
 .ideabar button { white-space: nowrap; }
 /* folded rows: a label, the first line of what's inside, and Open */
 .folds { margin-top: 20px; border-top: 1px solid var(--line); }
+.fhead { margin-top: 28px; } .fhead + .folds { margin-top: 8px; }
 .fold { border-bottom: 1px solid var(--line); }
 .fold > summary { list-style: none; display: flex; align-items: baseline; gap: 16px; padding: 12px 2px; cursor: pointer; }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -1780,7 +1777,6 @@ function pane(){
     <div id="t-people">${peoplePane(c)}</div>
     <div id="t-call">${(c.held || []).map((h, n) => `<div class="held"><span>You prepped a hold: <b>${esc(h.title)}</b>${h.when ? ', ' + esc(h.when) : ''}. Bring its goal, notes, people and ideas here?</span><button class="ghost" onclick="bring(${n})">Bring that prep here</button></div>`).join('')}
     ${p.from_hold ? `<div class="drafted">Prep brought over from ${esc(p.from_hold)}. You can delete the hold from your calendar.</div>` : ''}
-    <div class="goalbox"><label class="k" for="g">Your goal for this call</label><textarea id="g" class="goal" rows="1" maxlength="2000" placeholder="What do you want from this call?">${esc(p.goal)}</textarea>${drafted}</div>
     ${C.focus ? `<div class="focus"><div class="k">Your focus right now</div>${esc(C.focus)}</div>` : ''}
     ${pcards(c)}
     ${I && I.from_before ? `<div class="before"><b>From last time</b> ${esc(I.from_before)}</div>` : ''}
@@ -1791,7 +1787,9 @@ function pane(){
       <div class="ideabar"><span>${I ? (I.watch_for ? `<b>Watch for</b> ${esc(I.watch_for)}` : '') : 'No ideas yet. Claude drafts an opener, questions and what to have ready, from your goal, your notes and the people on the call.'}</span>
       <button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
     </div>
+    <div class="k fhead">What Claude works from</div>
     <div class="folds">
+      ${callFold(c, 'goal', 'Your goal', p.goal, `<textarea id="g" rows="2" maxlength="2000" placeholder="e.g. find out what their team needs and whether there's paid work">${esc(p.goal)}</textarea>${drafted}`)}
       ${callFold(c, 'about', "What it's about", p.about, `<textarea id="a" rows="3" maxlength="4000">${esc(p.about)}</textarea>`)}
       ${callFold(c, 'notes', 'Your notes', p.notes, `<textarea id="nt" rows="4" maxlength="8000">${esc(p.notes)}</textarea>`)}
       ${callFold(c, 'links', 'Links', urls(p.links).map(x => x.replace(/^https?:\/\/(www\.)?/, '')).join(' · '), `<div class="soft" style="font-size:13.5px;margin-bottom:6px">The meeting, their site, a doc. One per line.</div><textarea id="ln" rows="2" maxlength="4000" placeholder="https://">${esc(p.links)}</textarea><div id="lk"></div>`)}

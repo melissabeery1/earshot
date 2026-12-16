@@ -178,6 +178,9 @@ def brief_prompt(person, call, found, you):
         "brief as a reconnection between colleagues, not an introduction: the summary says so, the questions pick up from "
         "their shared history and what has happened since, and nothing explains to the user things they lived through "
         "together. If the search wasn't sure it found the right person, say so in unsure and keep the rest cautious. "
+        "Where the brief points to the user's own experience or proof of a skill (worth telling them, the opener, "
+        "questions), name one specific thing from ABOUT THE USER (a show, a role, a tool they built) and what it did, "
+        "never a placeholder like 'one AI workflow you have run'. "
         "Then write the glance: the same brief cut to what can be read in ten seconds before the call, every line short. "
         "Speak to the user "
         "as 'you'. " + STYLE,

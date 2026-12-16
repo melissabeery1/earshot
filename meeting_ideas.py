@@ -92,6 +92,20 @@ def learnings_text():
     return meeting_learnings.overall_md(items, pats).split("## Playbook: lines to try")[0][:9000]
 
 
+def about_you():
+    """Their About you (Meetings/about-you.md, written on the People tab): roles, shows, and the things they've built.
+    15 Dec 2026, her: "claude should be able to give me an example of my own tools since I built most of them"."""
+    try:
+        return open(os.path.join(MEET, "about-you.md")).read()[:6000]
+    except OSError:
+        return ""
+
+
+PROOF = ("When a point is about their own experience or proof of a skill, name one specific thing from About them (a "
+         "show, a role, a tool they built) and what it did. Never a placeholder like 'one AI workflow you have run' or "
+         "'a show you delivered': pick the real one that fits this call best. ")
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--send"]
     call = json.load(open(args[0])) if args else json.load(sys.stdin)
@@ -100,16 +114,18 @@ def main():
         return
     learnings = learnings_text()
     before = past_calls(call)
+    you = about_you()
     prompt = (
         "The user has a call coming up and wants a few ideas before it. Give them things to touch on, open questions "
         "to ask, a natural opener, and the one habit of theirs to watch on this call, taken from their learnings. "
         "If they didn't say what they want from the call, suggest the most likely goal; it's a draft they can change. "
         "Fit everything to what this call is about and what they want from it. Concrete and specific to this call, "
         "not generic advice. If the call has who_they_are (what a web search found about the people on it), fit the "
-        "opener and questions to those people. Plain words, short sentences, no em dashes, no flattery. Speak to them as 'you'.\n"
+        "opener and questions to those people. " + PROOF + "Plain words, short sentences, no em dashes, no flattery. Speak to them as 'you'.\n"
         + UNTRUSTED + "\n\n"
         "THE CALL\n" + wrap("call", json.dumps(dict(call, people=names_only(call.get("people"))), indent=1, ensure_ascii=False)) + "\n\n"
-        "THEIR LEARNINGS ACROSS PAST CALLS\n" + wrap("reviews", learnings) + "\n\n"
+        + ("ABOUT THEM\n" + wrap("you", you) + "\n\n" if you.strip() else "")
+        + "THEIR LEARNINGS ACROSS PAST CALLS\n" + wrap("reviews", learnings) + "\n\n"
         + ("PAST CALLS WITH THESE PEOPLE\n" + wrap("reviews", "\n\n---\n\n".join(before)) if before else "No past reviewed call with these people.")
     )
     try:
