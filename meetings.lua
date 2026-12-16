@@ -2016,7 +2016,16 @@ function ownBox(c){ const N = named(c);
 function addOwn(){ const q = ($('oq').value || '').trim(); if(!q) return; const who = $('ow') ? $('ow').value : '';
   const P = picks(); if(!P.some(x => x.q === q)) P.push({q: q, who: who, own: true});
   syncPicks(); if($('ow')) $('ow').value = who; $('oq').focus() }
+// a question ticked before notes came along with it: its note from the ideas or a brief, when the question is still there
+function noteFor(c, q){ const p = c.prep || {}, I = p.ideas || {};
+  const n = (I.questions || []).indexOf(q); if(n >= 0 && (I.question_notes || [])[n]) return I.question_notes[n];
+  for(const x of (p.people || [])){ const B = ((x.look || {}).brief) || {};
+    for(const y of (B.questions || [])) if(y.q === q) return y.why || '';
+    for(const y of ((B.glance || {}).ask || [])) if(y && y.q === q) return y.why || '';
+    for(const y of (B.they_may_ask || [])) if(y.q === q) return y.answer || '' }
+  return '' }
 function sheetPane(c){ const P = picks(c), p = c.prep || {};
+  P.forEach(x => { if(!x.why && !x.own) x.why = noteFor(c, x.q) || undefined });
   if(!P.length) return ownBox(c) + `<p class="sheet-empty">Tick the questions you want to ask: in Ask on The call, and on each person's card. They gather here, by who they're for, ready to read during the call, with any you type above. The card beside a call shows them too.</p>`;
   const groups = []; P.forEach((x, i) => { let g = groups.find(g => g.who === x.who); if(!g) groups.push(g = {who: x.who, items: []}); g.items.push(i) });
   let n = 0;
