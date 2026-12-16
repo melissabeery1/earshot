@@ -1643,11 +1643,17 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .you textarea { margin-top: 10px; }
 .person { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--red);
   border-radius: 14px; padding: 16px 20px 18px; }
-.head { display: flex; gap: 28px; align-items: flex-end; border-bottom: 2px solid var(--line); padding-bottom: 14px; }
+.head { display: flex; gap: 28px; align-items: flex-start; border-bottom: 2px solid var(--line); padding-bottom: 14px; }
 .head .ht { flex: 1; min-width: 0; }
 #right .head .when { border-bottom: 0; padding-bottom: 0; }
 .faces { display: flex; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
-.faces .fc { width: 132px; }
+.faces .fc { width: auto; }
+/* 16 Dec 2026, her: move the call's name up "so I can have more space for questions". The title sits at the top, and
+   the photo's source and Not them go to its left, so the header is only as tall as the photo. */
+.face { display: grid; grid-template-columns: auto auto; grid-template-rows: auto 1fr auto auto; column-gap: 12px; justify-items: end; }
+.face > img, .face > .drop { grid-column: 2; grid-row: 1 / span 4; }
+.face > :not(img):not(.drop) { grid-column: 1; text-align: right; max-width: 130px; }
+.face > .fn { grid-row: 1; margin-top: 0; } .face > .from { grid-row: 3; } .face > .tiny { grid-row: 4; }
 .faces .fn { font-size: 14px; font-weight: 600; margin-top: 6px; line-height: 1.3; }
 .faces .fn:empty { display: none; }
 .face.over .drop, .person.over { border-color: var(--red); background: var(--hover); }
