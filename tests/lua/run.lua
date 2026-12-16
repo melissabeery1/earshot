@@ -252,6 +252,29 @@ check("a meeting that moves keeps its prep; a repeating one never borrows anothe
   eq(M.followMoves(now), 0, "running it again changes nothing")
 end)
 
+check("past calls open again from their prep, and days with nothing prepped are skipped", function()
+  fresh({ choice = "on" })
+  local now = os.time()
+  local function iso(t) return os.date("!%Y-%m-%dT%H:%M:%SZ", t) end
+  local d3, d10 = now - 3 * 86400, now - 10 * 86400
+  write(meet .. "/upcoming-calendar.json", hs.json.encode({}))
+  write(meet .. "/prep.json", hs.json.encode({
+    ["a@" .. d3] = { title = "Made-up call three days ago", start = iso(d3), goal = "Made-up goal",
+                     people = { { id = "p1", name = "Sam Sample (made up)", look = { brief = { summary = "made up" } } } } },
+    ["b@x"] = { title = "Made-up call ten days ago", start = os.date("%Y-%m-%dT%H:%M:%S-07:00", d10 - 7 * 3600 - (os.time(os.date("!*t", now)) - now)) },
+    ["c@" .. (now + 86400)] = { title = "Made-up call tomorrow, not on the calendar", start = iso(now + 86400) } }))
+  local M = load("meetings.lua")
+  local days = M.pastDays(now)
+  eq(#days, 2, "two past days have prep"); eq(days[1], -3, "the nearest first"); eq(days[2], -10, "then ten days back")
+  local calls = M.dayCalls(-3, now, nil, true)
+  eq(#calls, 1, "three days ago has its call"); eq(calls[1].title, "Made-up call three days ago", "by its saved title")
+  eq(M.prepOf(hs.json.read(meet .. "/prep.json"), calls[1]).people[1].name, "Sam Sample (made up)", "with its people and briefs")
+  eq(#M.dayCalls(-2, now, nil, true), 0, "a day with nothing prepped is empty")
+  eq(#M.dayCalls(1, now, nil, true), 0, "a future call comes only from the calendar")
+  eq(#M.dayCalls(-3, now), 0, "and nothing past shows without asking (the morning prep)")
+  eq(M.startOf("2026-12-02T17:15:00-07:00"), M.startOf("2026-12-03T00:15:00Z"), "a time with an offset reads right")
+end)
+
 check("holds: prep done on a hold is offered to the real call, and one click brings it across", function()
   fresh({ choice = "on" })
   local M = load("meetings.lua")
