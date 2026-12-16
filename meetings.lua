@@ -1134,6 +1134,39 @@ function M.savePrep(ev, fields)
   return p
 end
 
+-- A meeting that moves keeps its prep (15 Dec 2026: an intro call moved five hours later, and its prep, with the
+-- person's LinkedIn and her goal, stayed at the old time, so the meeting opened empty). Prep is keyed id@start, so a
+-- move leaves it behind. For a meeting that happens once (only one occurrence of it on the calendar), prep saved under
+-- another start within two weeks, still to come, is moved to the new time. A weekly call never borrows another week's
+-- prep, and nothing is taken from a time that has passed (a call every two weeks keeps last time's prep where it was).
+function M.followMoves(now)
+  now = now or os.time()
+  local all, evs, count, here = readPrep(), upcoming(), {}, {}
+  for _, ev in ipairs(evs) do
+    local base = ev.series or ev.id
+    count[base] = (count[base] or 0) + 1; here[ev.id] = true
+  end
+  local moved = 0
+  for _, ev in ipairs(evs) do
+    local base, t = ev.series or ev.id, ev.start_ts
+    if count[base] == 1 and t and not all[ev.id] then
+      for key, entry in pairs(all) do
+        local b, ts = tostring(key):match("^(.*)@(%d+)$")
+        ts = tonumber(ts)
+        if b == base and ts and ts ~= t and ts > now - 3600 and not here[key] and math.abs(ts - t) <= 14 * 86400
+           and type(entry) == "table" then
+          entry.moved_from, entry.start = entry.start, ev.start
+          all[ev.id], all[key] = entry, nil
+          moved = moved + 1
+          break
+        end
+      end
+    end
+  end
+  if moved > 0 then writePrep(all) end
+  return moved
+end
+
 -- The People tab (15 Dec 2026): who she's meeting, each { id, name, linkedin, hint, look }. `look` is what
 -- meeting_person.py found and wrote; the page never sends it back, so a save from the page can't wipe a brief that
 -- arrived while she was typing. A person's id is made by the page; only letters and digits.
@@ -1747,6 +1780,7 @@ function M.prepOverlay(focusEv, dry)
   local shown = focusEv and M.dayOf(focusEv) or 0                    -- the day on show
   local calls, list, at, loadJS
   local function build(day, focus)                                   -- that day's calls, for the page
+    pcall(M.followMoves)
     local all, ticks = readPrep(), hs.settings.get("earshot.prepTicks") or {}
     calls, list, at = M.dayCalls(day, os.time(), focus), {}, 0
     for i, ev in ipairs(calls) do

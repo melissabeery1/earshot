@@ -232,6 +232,26 @@ check("people tab: a save from the page never wipes a brief, and a lookup sends 
   done()
 end)
 
+check("a meeting that moves keeps its prep; a repeating one never borrows another week's", function()
+  fresh({ choice = "on" })
+  local now = os.time()
+  local function ev(id, series, t) return { id = id, series = series, title = "Made-up call " .. series, is_call = true,
+    start = os.date("!%Y-%m-%dT%H:%M:%SZ", t), start_ts = t, end_ts = t + 1800, people = {} } end
+  local old, new = now + 86400, now + 86400 + 5 * 3600
+  local events = { ev("once@x@" .. new, "once@x", new), ev("weekly@x@" .. new, "weekly@x", new),
+                   ev("weekly@x@" .. (new + 7 * 86400), "weekly@x", new + 7 * 86400) }
+  write(meet .. "/upcoming-calendar.json", hs.json.encode(events))
+  write(meet .. "/prep.json", hs.json.encode({ ["once@x@" .. old] = { goal = "Made-up goal, moved" },
+    ["weekly@x@" .. old] = { goal = "Made-up weekly goal" }, ["once@x@" .. (now - 3 * 86400)] = { goal = "past" } }))
+  local M = load("meetings.lua")
+  eq(M.followMoves(now), 1, "one entry moved")
+  local P = hs.json.read(meet .. "/prep.json")
+  eq(P["once@x@" .. new] and P["once@x@" .. new].goal, "Made-up goal, moved", "the moved meeting has its prep")
+  eq(P["once@x@" .. old], nil, "nothing left at the old time")
+  eq(P["weekly@x@" .. new], nil, "a weekly call borrows nothing"); eq(P["weekly@x@" .. old].goal, "Made-up weekly goal", "its prep stays put")
+  eq(M.followMoves(now), 0, "running it again changes nothing")
+end)
+
 check("holds: prep done on a hold is offered to the real call, and one click brings it across", function()
   fresh({ choice = "on" })
   local M = load("meetings.lua")
