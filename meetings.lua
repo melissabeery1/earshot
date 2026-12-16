@@ -2344,6 +2344,8 @@ function M.menuItems()
     or { title = "Record a meeting now", fn = function() ask(M.start, false) end })
   if active then add({ title = "Set this call's goal", fn = M.setGoal }) end
   add({ title = "Pitch timer during calls: " .. (pitch.enabled() and "on" or "off"), fn = pitch.toggle })
+  add({ title = "Upcoming calls: prep", menu = upcomingMenu() })
+  add({ title = "Recent meetings", menu = recent() })
   add({ title = "Claude coaching: " .. (({ on = "on", off = "off" })[cloudChoice()] or "not chosen yet"),
         fn = function() M.chooseCloud() end })
   if cloudChoice() == "on" and settingOn("follow_ups") then
@@ -2356,8 +2358,6 @@ function M.menuItems()
       hs.alert.show(auto and "Follow-ups will ask you first." or "Follow-ups will all go to Reminders.", 3)
     end })
   end
-  add({ title = "Upcoming calls: prep", menu = upcomingMenu() })
-  add({ title = "Recent meetings", menu = recent() })
   if hs.fs.attributes(MEET .. "/calls.html") then
     add({ title = "All my calls: grades and trends", fn = function() open(MEET .. "/calls.html") end })
   end

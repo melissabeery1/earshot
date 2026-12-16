@@ -820,6 +820,12 @@ if M.menu then
     { title = (M.prompter and M.prompter.win) and "Turn off the teleprompter  (Control-Option-T)" or "Teleprompter  (Control-Option-T)",
       disabled = not M.prompter,
       fn = function() if M.prompter then M.prompter.open() end end },
+    { title = "-" },
+    table.unpack(meetings and meetings.menuItems() or {}),
+  }
+  -- 15 Dec 2026, her order: the call tools come right after Search; history and word lists sit below them.
+  local wordTools = {
+    { title = "-" },
     { title = historyPaused() and "Resume dictation history" or "Pause dictation history", fn = function()
       hs.settings.set("earshot.historyPaused", not historyPaused())
       hs.alert.show(historyPaused() and "Dictation history paused: nothing new is saved." or "Dictation history is back on.")
@@ -834,9 +840,8 @@ if M.menu then
     { title = "Edit my word list", fn = function() open(HERE .. "/words.txt", true) end },
     { title = "Edit my snippets", fn = function() open(HERE .. "/snippets.txt", true) end },
     { title = "Edit my transcript spelling fixes", fn = function() open(HERE .. "/fixes.txt", true) end },
-    { title = "-" },
-    table.unpack(meetings and meetings.menuItems() or {}),
   }
+  for _, item in ipairs(wordTools) do table.insert(items, item) end
   if hs.fs.attributes(RETRY) then                                    -- a clip that didn't turn into words
     table.insert(items, 5, { title = "Try my last dictation again", fn = function()
       if working then hs.alert.show("Still writing the last one"); return end
