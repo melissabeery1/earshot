@@ -1252,7 +1252,9 @@ local function cardOf(p)
   local qs = {}
   -- the questions she ticked for her cheat sheet (15 Dec 2026) come first; without any, Claude's first five
   for _, q in ipairs(type(p.picks) == "table" and p.picks or {}) do
-    if type(q) == "table" and type(q.q) == "string" and #qs < 8 then qs[#qs + 1] = q.q end
+    -- the ones they may ask her are hers to answer, not to ask, so they stay off the card (16 Dec 2026)
+    if type(q) == "table" and type(q.q) == "string" and #qs < 8
+      and not (type(q.who) == "string" and q.who:find(" may ask you$")) then qs[#qs + 1] = q.q end
   end
   if #qs == 0 then
     for i, q in ipairs(type(I.questions) == "table" and I.questions or {}) do if i <= 5 then qs[#qs + 1] = q end end
@@ -2005,13 +2007,14 @@ function syncPicks(){ document.querySelectorAll('input.pk').forEach(x => x.check
   if($('sn')) $('sn').textContent = picks().length || ''; if($('t-sheet')) $('t-sheet').innerHTML = sheetPane(C[cur]) }
 function unpick(i){ picks().splice(i, 1); syncPicks() }
 function movePick(i, d){ const P = picks(); let j = i + d;               // within its own group
-  while(j >= 0 && j < P.length && P[j].who !== P[i].who) j += d;
+  const c = C[cur]; while(j >= 0 && j < P.length && head(c, P[j].who) !== head(c, P[i].who)) j += d;
   if(j < 0 || j >= P.length) return; const t = P[i]; P[i] = P[j]; P[j] = t; syncPicks() }
 // 15 Dec 2026, her: "i should have the ability to type in my own questions too on the cheat sheet"
 function ownBox(c){ const N = named(c);
   return `<div class="own"><label class="k" for="oq">Add your own question</label><div class="ownrow">
     <input type="text" id="oq" maxlength="300" placeholder="Type a question, then Return" onkeydown="if(event.key==='Enter'){event.preventDefault(); addOwn()}">
-    ${N.length ? `<select id="ow" title="Who it's for"><option value="">For the call</option>${N.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}
+    ${N.length === 1 ? `<select id="ow" title="Which list"><option value="">You ask ${esc(first(N[0]))}</option><option value="${esc(N[0])} may ask you">${esc(first(N[0]))} may ask you</option></select>`
+      : N.length ? `<select id="ow" title="Who it's for"><option value="">For the call</option>${N.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}
     <button onclick="addOwn()">Add</button></div></div>` }
 function addOwn(){ const q = ($('oq').value || '').trim(); if(!q) return; const who = $('ow') ? $('ow').value : '';
   const P = picks(); if(!P.some(x => x.q === q)) P.push({q: q, who: who, own: true});
@@ -2024,13 +2027,22 @@ function noteFor(c, q){ const p = c.prep || {}, I = p.ideas || {};
     for(const y of ((B.glance || {}).ask || [])) if(y && y.q === q) return y.why || '';
     for(const y of (B.they_may_ask || [])) if(y.q === q) return y.answer || '' }
   return '' }
+// 16 Dec 2026: "for the call" should be questions you might ask, and the person's name questions they might ask you.
+// With one person on the call: "You ask Sam", then "Sam may ask you". With several, by person as before.
+function first(n){ return String(n || '').trim().split(/\s+/)[0] }
+function head(c, who){ const N = named(c); who = who || '';
+  const m = who.match(/^(.*) may ask you$/);
+  if(N.length === 1) return m ? first(m[1]) + ' may ask you' : 'You ask ' + first(N[0]);
+  return who || 'For the call' }
 function sheetPane(c){ const P = picks(c), p = c.prep || {};
   P.forEach(x => { if(!x.why && !x.own) x.why = noteFor(c, x.q) || undefined });
-  if(!P.length) return ownBox(c) + `<p class="sheet-empty">Tick the questions you want to ask: in Ask on The call, and on each person's card. They gather here, by who they're for, ready to read during the call, with any you type above. The card beside a call shows them too.</p>`;
-  const groups = []; P.forEach((x, i) => { let g = groups.find(g => g.who === x.who); if(!g) groups.push(g = {who: x.who, items: []}); g.items.push(i) });
+  if(!P.length) return ownBox(c) + `<p class="sheet-empty">Tick the questions you want to ask: in Ask on The call, and on each person's card. They gather here, ready to read during the call, with any you type above. The card beside a call shows them too.</p>`;
+  const groups = []; P.forEach((x, i) => { const h = head(c, x.who); let g = groups.find(g => g.h === h);
+    if(!g) groups.push(g = {h: h, theirs: / may ask you$/.test(x.who || ''), items: []}); g.items.push(i) });
+  groups.sort((a, b) => a.theirs - b.theirs);                // what she asks first, then what they may ask her
   let n = 0;
   return `${p.goal ? `<div class="sgoal"><span class="k">Your goal</span>${esc(p.goal)}</div>` : ''}
-    ${groups.map(g => `<div class="sg"><div class="k">${esc(g.who || 'For the call')}</div><ol>${g.items.map(i => `<li><b>${++n}</b><p>${esc(P[i].q)}${P[i].own ? '<span class="mine">yours</span>' : ''}${P[i].why ? `<span class="swhy">${esc(P[i].why)}</span>` : ''}</p>
+    ${groups.map(g => `<div class="sg"><div class="k">${esc(g.h)}</div><ol>${g.items.map(i => `<li><b>${++n}</b><p>${esc(P[i].q)}${P[i].own ? '<span class="mine">yours</span>' : ''}${P[i].why ? `<span class="swhy">${esc(P[i].why)}</span>` : ''}</p>
       <span class="sb"><button class="ghost tiny" title="Move up" onclick="movePick(${i}, -1)">&#8593;</button><button class="ghost tiny" title="Move down" onclick="movePick(${i}, 1)">&#8595;</button><button class="ghost tiny" title="Take it off" onclick="unpick(${i})">&times;</button></span></li>`).join('')}</ol></div>`).join('')}
     ${ownBox(c)}` }
 function bring(n){ const h = (C[cur].held || [])[n]; if(!h) return; flush(); post({bring: cur, key: h.key}) }

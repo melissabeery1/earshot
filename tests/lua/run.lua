@@ -302,6 +302,9 @@ check("ticked questions are saved in order for the cheat sheet, and the card bes
   eq(#p.card.questions, 2, "only hers")
   eq(p.picks[1].why, "Lets you place yourself as the bridge.", "its note comes along")
   eq(p.picks[2].own, true, "one she typed is marked hers"); eq(p.picks[1].own, nil, "a ticked one isn't")
+  local p2 = M.savePicks(ev, { { q = "Mine?", who = "" }, { q = "Their budget?", who = "Sam Sample may ask you", why = "About ten" } })
+  eq(#p2.picks, 2, "a question they may ask is kept on the sheet")
+  eq(#p2.card.questions, 1, "but the card beside the call only lists what she asks")
 end)
 
 check("the search finds calls by name, title or company, each comma-separated term on its own", function()
