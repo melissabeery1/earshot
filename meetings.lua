@@ -1372,7 +1372,9 @@ local OVERLAY_HTML = [==[
 :root { --paper: #F2E8D5; --card: #FBF6EC; --ink: #2B2326; --soft: #6E6264; --line: #DDCFB6;
   --red: #C2281C; --redbg: #F6DDD5; --blue: #557BA6; --bluebg: #E2E9F1; --btn: #F1E6D1; --hover: #FFFBF3;
   --display: "Italiana", "Didot", "Bodoni 72", Georgia, serif;
-  --text: "Helvetica Neue", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; color-scheme: light; }
+  --text: "Helvetica Neue", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; color-scheme: light;
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(1000px 600px at 12% 8%, rgba(255,250,238,.55), transparent 70%); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--paper); font: 16px/1.5 var(--text); color: var(--ink); }
 #veil { position: fixed; inset: 0; background: rgba(43,35,38,.38); opacity: 0; transition: opacity .3s; }
@@ -1380,8 +1382,7 @@ html, body { margin: 0; height: 100%; background: var(--paper); font: 16px/1.5 v
    window (move it, resize it, Cmd-Tab away), so the card fills the window instead of floating over a dimmed screen. */
 #box { position: fixed; inset: 44px 0 0 0; opacity: 0; transition: opacity .25s;
   background-color: var(--paper);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
-    radial-gradient(1000px 600px at 12% 8%, rgba(255,250,238,.55), transparent 70%);
+  background-image: var(--grain);
   display: grid; grid-template-columns: minmax(230px, 21%) 1fr; overflow: hidden; }
 body.in #box { opacity: 1; }
 .k { font: 600 12px/1.3 var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
@@ -1410,7 +1411,16 @@ button:hover { filter: brightness(1.08); }
 button.ghost { background: var(--btn); color: var(--ink); border: 1px solid var(--line); padding: 8px 16px; font-weight: 500; }
 button.ghost:hover { background: var(--hover); border-color: var(--red); filter: none; }
 button:disabled { opacity: .45; cursor: default; filter: none; }
-#right { padding: 30px 40px 26px; overflow-y: auto; position: relative; }
+#right { padding: 0 40px 26px; overflow-y: auto; position: relative; }
+/* 15 Dec 2026, her: "for call prep lets keep the top sticky nav please". The time, title, who it's with, their photos and
+   the tabs stay at the top while the prep scrolls under them; once scrolled, the photos shrink so the prep keeps the room. */
+.top { position: sticky; top: 0; z-index: 5; margin: 0 -40px; padding: 30px 40px 0; background-color: var(--paper);
+  background-image: var(--grain); background-attachment: fixed; transition: box-shadow .2s; }
+.top.stuck { box-shadow: 0 8px 14px -10px rgba(43,35,38,.25); }
+.top.stuck .head { padding-bottom: 8px; }
+.top.stuck .face img, .top.stuck .drop { width: 64px; height: 64px; font-size: 0; padding: 0; }
+.top.stuck .faces .fc { width: auto; }
+.top.stuck .face .from, .top.stuck .face .tiny, .top.stuck .faces .fn { display: none; }
 /* 14 Dec 2026, her: "the title bar is transparent so it's difficult to drag around ... make it the same red". A solid red
    bar of its own: drag it to move the window, drag the corner to resize it. */
 #bar { position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 3; background: var(--red); color: var(--card);
@@ -1578,9 +1588,9 @@ function pane(){
   if(!c){ $('pane').innerHTML = '<p class="empty">Pick a call on the left.</p>'; return }
   const p = c.prep || {}, I = p.ideas;
   const drafted = I && p.goal && p.goal === I.goal ? '<div class="drafted">Drafted by Claude. Change it to your own words.</div>' : '';
-  $('pane').innerHTML = `<div class="head"><div class="ht"><div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when" id="cwho">${whoLine(c)}</div></div>
+  $('pane').innerHTML = `<div class="top" id="top"><div class="head"><div class="ht"><div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when" id="cwho">${whoLine(c)}</div></div>
     <div class="faces" id="faces">${faces(c)}</div></div>
-    <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')"><span id="ptab">${esc(tabName(c))}</span><span class="n" id="pn"></span></button></div>
+    <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')"><span id="ptab">${esc(tabName(c))}</span><span class="n" id="pn"></span></button></div></div>
     <div id="t-people">${peoplePane(c)}</div>
     <div id="t-call">${(c.held || []).map((h, n) => `<div class="held"><span>You prepped a hold: <b>${esc(h.title)}</b>${h.when ? ', ' + esc(h.when) : ''}. Bring its goal, notes, people and ideas here?</span><button class="ghost" onclick="bring(${n})">Bring that prep here</button></div>`).join('')}
     ${p.from_hold ? `<div class="drafted">Prep brought over from ${esc(p.from_hold)}. You can delete the hold from your calendar.</div>` : ''}
@@ -1765,6 +1775,9 @@ function slim(v, quiet){ if(v === undefined) v = !document.body.classList.contai
 let NAV = {day: 0, max: 13, title: "Today's calls"};
 function go(n){ const d = NAV.day + n; if(d < 0 || d > NAV.max) return; flush(); post({day: d}) }
 function load(calls, at, focus, date, slimmed, about, nav){ if(slimmed) slim(true, true); aboutYou = about || ''; busy = {};
+  const R = $('right'); if(R && !R._stick){ R._stick = true;
+    R.addEventListener('scroll', () => { const t = $('top'); if(!t) return;
+      if(R.scrollTop > 60) t.classList.add('stuck'); else if(R.scrollTop < 8) t.classList.remove('stuck') }) }
   NAV = nav || NAV; $('dayt').textContent = NAV.title; $('prev').disabled = NAV.day <= 0; $('next').disabled = NAV.day >= NAV.max;
   document.querySelector('#bar .bt').textContent = 'Prep ' + NAV.title.charAt(0).toLowerCase() + NAV.title.slice(1); C = calls; C.focus = focus; cur = Math.max(0, at); $('date').textContent = date; rows(); pane();
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('in')));
