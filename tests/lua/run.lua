@@ -281,11 +281,13 @@ check("ticked questions are saved in order for the cheat sheet, and the card bes
   local ev = { id = "made-up@1", title = "Made-up call", start = "2030-01-01T10:00:00Z" }
   local p0 = M.savePrep(ev, { ideas = { opener = "Hi", questions = { "Claude one?", "Claude two?" } } })
   eq(p0.card.questions[1], "Claude one?", "without ticks, Claude's questions")
-  local p = M.savePicks(ev, { { q = " Mine first? ", who = "Sam Sample" }, { q = "Mine first?", who = "" }, { q = "", who = "x" },
-                              { q = "Second?", who = "" }, "junk" })
+  local p = M.savePicks(ev, { { q = " Mine first? ", who = "Sam Sample", why = "Lets you place yourself as the bridge." }, { q = "Mine first?", who = "" }, { q = "", who = "x" },
+                              { q = "Second?", who = "", own = true }, "junk" })
   eq(#p.picks, 2, "blank, repeated and broken ones dropped"); eq(p.picks[1].q, "Mine first?", "trimmed, in order")
   eq(p.picks[1].who, "Sam Sample", "who it's for"); eq(p.card.questions[1], "Mine first?", "the card shows her ticks")
   eq(#p.card.questions, 2, "only hers")
+  eq(p.picks[1].why, "Lets you place yourself as the bridge.", "its note comes along")
+  eq(p.picks[2].own, true, "one she typed is marked hers"); eq(p.picks[1].own, nil, "a ticked one isn't")
 end)
 
 check("the search finds calls by name, title or company, each comma-separated term on its own", function()

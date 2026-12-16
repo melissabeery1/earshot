@@ -100,8 +100,11 @@ GLANCE = {"type": "object", "description": "the cheat sheet at the top of the ca
                   "at Lantern'"}}, "required": ["big", "small"]},
         "description": "the facts that matter most for this call, each led by a number"},
     "opener": {"type": "string", "description": "the first thing to say once hellos are done, as you'd say it, under 22 words"},
-    "ask": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"},
-            "description": "the three best questions to ask, each under 10 words"}},
+    "ask": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "object", "properties": {
+        "q": {"type": "string", "description": "the question, under 10 words"},
+        "why": {"type": "string", "description": "what asking it does for the user, under 12 words, e.g. 'Lets you place "
+                "yourself as the bridge.'"}}, "required": ["q", "why"]},
+            "description": "the three best questions to ask"}},
     "required": ["who", "facts", "opener", "ask"]}
 
 BRIEF = {"type": "object", "properties": {

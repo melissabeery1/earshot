@@ -1331,7 +1331,10 @@ function M.savePicks(ev, list)
   local out, seen = {}, {}
   for _, x in ipairs(type(list) == "table" and list or {}) do
     local q = type(x) == "table" and cut(x.q, 300):gsub("^%s+", ""):gsub("%s+$", "")
-    if q and q ~= "" and not seen[q] and #out < 30 then seen[q] = true; out[#out + 1] = { q = q, who = cut(x.who, 120) } end
+    if q and q ~= "" and not seen[q] and #out < 30 then
+      seen[q] = true
+      out[#out + 1] = { q = q, who = cut(x.who, 120), why = x.why and x.why ~= "" and cut(x.why, 300) or nil, own = x.own == true or nil }
+    end
   end
   return M.savePrep(ev, { picks = out })
 end
@@ -1706,12 +1709,19 @@ li.pq { display: grid !important; grid-template-columns: 22px 1fr; gap: 10px; al
 li.pq .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
 .k .tick { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--soft); margin-left: 6px; }
 .gask .q { position: relative; } .gask .q input.pk { position: absolute; top: 16px; right: 16px; }
-.sheet-empty { font-size: 17px; color: var(--soft); margin: 26px 0 0; }
+.sheet-empty { font-size: 17px; color: var(--soft); margin: 18px 0 0; }
+.own { margin-top: 28px; } .own label { margin: 0 0 7px; }
+.ownrow { display: flex; gap: 10px; align-items: center; } .ownrow input { flex: 1; }
+.ownrow select { font: 15px var(--text); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; max-width: 260px; }
+.sg li p .mine { font: 600 11px/1 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--blue); background: var(--bluebg);
+  border-radius: 99px; padding: 4px 9px; margin-left: 12px; vertical-align: middle; }
 .sgoal { margin-top: 22px; font-size: 16px; color: var(--soft); } .sgoal .k { margin-right: 10px; }
 .sg { margin-top: 26px; } .sg ol { list-style: none; margin: 8px 0 0; padding: 0; }
 .sg li { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--line); }
 .sg li b { font: 400 40px/1 var(--display); color: var(--red); }
 .sg li p { margin: 0; font: 400 clamp(24px, 2vw, 32px)/1.3 var(--display); text-wrap: pretty; }
+.sg li p .swhy { display: block; font: 15px/1.4 var(--text); color: var(--soft); margin-top: 4px; }
+.gask .q .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 6px; }
 .sg .sb { display: inline-flex; gap: 4px; opacity: .3; } .sg li:hover .sb { opacity: 1; }
 .sg .sb button { padding: 3px 10px; }
 a.lnk { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: none; border-bottom: 1px solid var(--bluebg); white-space: nowrap; margin-left: 4px; }
@@ -1925,6 +1935,8 @@ function fold(k, label, pv, body){ return `<details class="fold" data-k="${esc(k
 const KNEW = {'worked closely': ['close', "You've worked together"], 'likely crossed paths': ['met', "You've likely crossed paths"],
   'probably never met': ['new', 'Probably a first meeting']};
 function chip(k){ if(!k || !k.level) return ''; const L = KNEW[k.level] || ['new', k.level]; return `<span class="chip ${L[0]}">${esc(L[1])}</span>` }
+// the note for one of a person's three questions, from the full list when the same question is there
+function whyOf(B, q){ const x = (B.questions || []).find(y => y.q === q); return x ? x.why : '' }
 // a lookup from before the cheat sheet (no glance): the parts it can be made from
 function glance(L){ const B = L.brief || {}, F = L.found || {};
   return B.glance || {who: '', facts: [], opener: '', ask: (B.questions || []).slice(0, 3).map(x => x.q)} }
@@ -1942,13 +1954,14 @@ function brief(p){
     </div>${facts.length ? `<div class="gfacts" style="grid-template-columns:repeat(${facts.length},1fr)">${li(facts, x => `<div class="fact"><b>${esc(x.big)}</b><span>${esc(x.small)}</span></div>`)}</div>` : ''}</div>
     ${B.unsure || F.identified === false ? `<div class="unsure">${esc(B.unsure || F.confidence_note)}</div>` : ''}
     ${G.opener ? `<div class="gopen"><div class="k">Open with</div><p>${esc(G.opener)}</p></div>` : ''}
-    ${ask.length ? `<div class="gask" style="grid-template-columns:repeat(${ask.length},1fr)">${li(ask, (x, n) => `<div class="q">${pk(x, who)}<i>${n + 1}</i><p>${esc(x)}</p></div>`)}</div>` : ''}
+    ${ask.length ? `<div class="gask" style="grid-template-columns:repeat(${ask.length},1fr)">${li(ask, (x, n) => { const q = typeof x === 'string' ? x : x.q, why = typeof x === 'string' ? whyOf(B, x) : x.why;
+      return `<div class="q">${pk(q, who, why)}<i>${n + 1}</i><p>${esc(q)}</p>${why ? `<span class="why">${esc(why)}</span>` : ''}</div>` })}</div>` : ''}
     <div class="folds">
     ${B.know_them && B.know_them.why ? fold(k + 'knew', 'How you know them', esc(B.know_them.why), `<p>${esc(B.know_them.why)}</p>`) : ''}
     ${fold(k + 'common', 'In common', (B.in_common || []).length ? dot(B.in_common.map(x => x.what)) : 'Nothing solid found',
         `<ul>${li(B.in_common, x => `<li><span>${esc(x.what)}${ln(x.link)}</span><span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>`)}
     ${(B.they_care_about || []).length ? fold(k + 'care', 'They care about', dot(B.they_care_about), `<ul>${li(B.they_care_about, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
-    ${(B.questions || []).length ? fold(k + 'qs', 'All the questions', dot(B.questions.map(x => x.q)), `<ul>${li(B.questions, x => `<li class="pq">${pk(x.q, who)}<span><span>${esc(x.q)}</span><span class="why">${esc(x.why)}</span></span></li>`)}</ul>`) : ''}
+    ${(B.questions || []).length ? fold(k + 'qs', 'All the questions', dot(B.questions.map(x => x.q)), `<ul>${li(B.questions, x => `<li class="pq">${pk(x.q, who, x.why)}<span><span>${esc(x.q)}</span><span class="why">${esc(x.why)}</span></span></li>`)}</ul>`) : ''}
     ${(B.bring || []).length ? fold(k + 'bring', 'Worth telling them', dot(B.bring), `<ul>${li(B.bring, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.careful || []).length ? fold(k + 'careful', 'Careful with', dot(B.careful), `<ul>${li(B.careful, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.may_both_know || []).length ? fold(k + 'both', 'You may both know', dot(B.may_both_know.map(x => x.who)), `<ul>${li(B.may_both_know, x => `<li><span>${esc(x.who)}${ln(x.link)}</span><span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
@@ -1980,10 +1993,10 @@ function toPerson(id){ show('people'); const el = $('p-' + id); if(el) el.scroll
 // their questions) has a tick box; the ticked ones gather here, by who they're for, in the order she ticked them.
 function picks(c){ c = c || C[cur]; if(!c) return []; c.prep = c.prep || {}; if(!Array.isArray(c.prep.picks)) c.prep.picks = []; return c.prep.picks }
 function picked(q){ return picks().some(x => x.q === q) }
-function pk(q, who){ return `<input type="checkbox" class="pk" data-q="${esc(q)}" data-who="${esc(who)}"${picked(q) ? ' checked' : ''} title="Put it on your cheat sheet">` }
+function pk(q, who, why){ return `<input type="checkbox" class="pk" data-q="${esc(q)}" data-who="${esc(who)}" data-why="${esc(why || '')}"${picked(q) ? ' checked' : ''} title="Put it on your cheat sheet">` }
 document.addEventListener('change', e => { const b = e.target; if(!b.classList || !b.classList.contains('pk')) return;
   const P = picks(), q = b.dataset.q, i = P.findIndex(x => x.q === q);
-  if(b.checked && i < 0) P.push({q: q, who: b.dataset.who || ''}); if(!b.checked && i >= 0) P.splice(i, 1);
+  if(b.checked && i < 0) P.push({q: q, who: b.dataset.who || '', why: b.dataset.why || ''}); if(!b.checked && i >= 0) P.splice(i, 1);
   syncPicks() });
 function syncPicks(){ document.querySelectorAll('input.pk').forEach(x => x.checked = picked(x.dataset.q));
   post({picks: cur, list: picks()}); saved();
@@ -1992,13 +2005,23 @@ function unpick(i){ picks().splice(i, 1); syncPicks() }
 function movePick(i, d){ const P = picks(); let j = i + d;               // within its own group
   while(j >= 0 && j < P.length && P[j].who !== P[i].who) j += d;
   if(j < 0 || j >= P.length) return; const t = P[i]; P[i] = P[j]; P[j] = t; syncPicks() }
+// 15 Dec 2026, her: "i should have the ability to type in my own questions too on the cheat sheet"
+function ownBox(c){ const N = named(c);
+  return `<div class="own"><label class="k" for="oq">Add your own question</label><div class="ownrow">
+    <input type="text" id="oq" maxlength="300" placeholder="Type a question, then Return" onkeydown="if(event.key==='Enter'){event.preventDefault(); addOwn()}">
+    ${N.length ? `<select id="ow" title="Who it's for"><option value="">For the call</option>${N.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}
+    <button onclick="addOwn()">Add</button></div></div>` }
+function addOwn(){ const q = ($('oq').value || '').trim(); if(!q) return; const who = $('ow') ? $('ow').value : '';
+  const P = picks(); if(!P.some(x => x.q === q)) P.push({q: q, who: who, own: true});
+  syncPicks(); if($('ow')) $('ow').value = who; $('oq').focus() }
 function sheetPane(c){ const P = picks(c), p = c.prep || {};
-  if(!P.length) return `<p class="sheet-empty">Tick the questions you want to ask: in Ask on The call, and on each person's card. They gather here, by who they're for, ready to read during the call. The card beside a call shows them too.</p>`;
+  if(!P.length) return ownBox(c) + `<p class="sheet-empty">Tick the questions you want to ask: in Ask on The call, and on each person's card. They gather here, by who they're for, ready to read during the call, with any you type above. The card beside a call shows them too.</p>`;
   const groups = []; P.forEach((x, i) => { let g = groups.find(g => g.who === x.who); if(!g) groups.push(g = {who: x.who, items: []}); g.items.push(i) });
   let n = 0;
   return `${p.goal ? `<div class="sgoal"><span class="k">Your goal</span>${esc(p.goal)}</div>` : ''}
-    ${groups.map(g => `<div class="sg"><div class="k">${esc(g.who || 'For the call')}</div><ol>${g.items.map(i => `<li><b>${++n}</b><p>${esc(P[i].q)}</p>
-      <span class="sb"><button class="ghost tiny" title="Move up" onclick="movePick(${i}, -1)">&#8593;</button><button class="ghost tiny" title="Move down" onclick="movePick(${i}, 1)">&#8595;</button><button class="ghost tiny" title="Take it off" onclick="unpick(${i})">&times;</button></span></li>`).join('')}</ol></div>`).join('')}` }
+    ${groups.map(g => `<div class="sg"><div class="k">${esc(g.who || 'For the call')}</div><ol>${g.items.map(i => `<li><b>${++n}</b><p>${esc(P[i].q)}${P[i].own ? '<span class="mine">yours</span>' : ''}${P[i].why ? `<span class="swhy">${esc(P[i].why)}</span>` : ''}</p>
+      <span class="sb"><button class="ghost tiny" title="Move up" onclick="movePick(${i}, -1)">&#8593;</button><button class="ghost tiny" title="Move down" onclick="movePick(${i}, 1)">&#8595;</button><button class="ghost tiny" title="Take it off" onclick="unpick(${i})">&times;</button></span></li>`).join('')}</ol></div>`).join('')}
+    ${ownBox(c)}` }
 function bring(n){ const h = (C[cur].held || [])[n]; if(!h) return; flush(); post({bring: cur, key: h.key}) }
 function brought(i, prep, key, j){ C[i].prep = prep; C.forEach(c => c.held = (c.held || []).filter(h => h.key !== key));
   if(j >= 0 && C[j]) C[j].prep = {}; rows(); if(i === cur) pane() }
