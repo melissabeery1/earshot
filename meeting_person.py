@@ -112,8 +112,8 @@ BRIEF = {"type": "object", "properties": {
     "know_them": {"type": "object", "description": "how well the user most likely already knows this person, judged from "
                   "both their roles where they overlapped", "properties": {
         "level": {"type": "string", "enum": ["worked closely", "likely crossed paths", "probably never met"]},
-        "why": {"type": "string", "description": "the roles that make it so, e.g. 'He directed a made-up feature while "
-                "you were its animation production supervisor: you worked together daily.' One or two sentences"}},
+        "why": {"type": "string", "description": "the roles that make it so, e.g. 'She directed a made-up feature while "
+                "you were its production supervisor: you worked together daily.' One or two sentences"}},
         "required": ["level", "why"]},
     "summary": {"type": "string", "description": "who they are, in two sentences, written to the user as 'they'"},
     "in_common": {"type": "array", "maxItems": 6, "items": {"type": "object", "properties": {
