@@ -87,6 +87,13 @@ class Derived(unittest.TestCase):
         self.assertIn("CANARY-TOOL", sent.split("ABOUT THEM")[1])
         self.assertIn("Never a placeholder", sent)
 
+    def test_ideas_keep_only_links_they_were_given(self):
+        with open(os.path.join(self.sb.meet, "about-you.md"), "w") as f:
+            f.write("Made-up producer. My tool: https://made-up.example/real")
+        r = self.ideas({"title": "Anything", "people": []})
+        links = [t["link"] for t in json.loads(r.stdout)["touch_on"]]
+        self.assertEqual(links, ["https://made-up.example/real", "", ""])
+
     def test_one_time_send_stays_out_of_learnings_sent(self):
         self.sb.run("meeting_history.py", "--patterns")
         before = len(self.sb.requests())

@@ -1685,6 +1685,8 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .fb { display: grid; padding: 0 2px 16px 188px; font-size: 15.5px; }
 .fb ul { margin: 0; padding: 0; list-style: none; } .fb li { padding: 7px 0; border-top: 1px solid var(--line); } .fb li:first-child { border-top: 0; }
 #ideas li:has(.why), .fb li:has(.why) { display: grid; }
+a.lnk { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: none; border-bottom: 1px solid var(--bluebg); white-space: nowrap; margin-left: 4px; }
+a.lnk:hover { color: var(--red); border-color: var(--red); }
 .fb li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
 .fb .k { margin-top: 14px; } .fb p { margin: 0; } .fb label { margin: 0; }
 /* each person's cheat sheet (15 Dec 2026, A) */
@@ -1765,7 +1767,13 @@ function rows(){
 }
 function tick(i, v){ C[i].tick = v; post({tick: i, on: v}); if(v) pick(i); else rows() }
 function pick(i){ flush(); cur = i; rows(); pane() }
-function list(a){ return (a || []).map(x => typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li>${esc(x.point)}<span class="why">${esc(x.why)}</span></li>`).join('') }
+function list(a){ return (a || []).map(x => typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li><span>${esc(x.point)}${ln(x.link)}</span><span class="why">${esc(x.why)}</span></li>`).join('') }
+// 15 Dec 2026, her: "the AI should also provide links where it can". A small link after the line, to the page that shows
+// it (only addresses the search found, About you or the call held: the Python side drops any other). Opens in the browser.
+function ln(u){ u = String(u || '').trim(); if(!/^https?:\/\/[^\s<>"]+$/.test(u)) return '';
+  let h = u; try { h = new URL(u).hostname.replace(/^www\./, '') } catch(e){}
+  return ` <a class="lnk" data-u="${esc(u)}" title="${esc(u)}">${esc(h)}&nbsp;&#8599;</a>` }
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-u]'); if(a){ e.preventDefault(); post({open: a.dataset.u}) } });
 function pane(){
   const c = C[cur];
   if(!c){ $('pane').innerHTML = '<p class="empty">Pick a call on the left.</p>'; return }
@@ -1908,14 +1916,14 @@ function brief(p){
     <div class="folds">
     ${B.know_them && B.know_them.why ? fold(k + 'knew', 'How you know them', esc(B.know_them.why), `<p>${esc(B.know_them.why)}</p>`) : ''}
     ${fold(k + 'common', 'In common', (B.in_common || []).length ? dot(B.in_common.map(x => x.what)) : 'Nothing solid found',
-        `<ul>${li(B.in_common, x => `<li>${esc(x.what)}<span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>`)}
+        `<ul>${li(B.in_common, x => `<li><span>${esc(x.what)}${ln(x.link)}</span><span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>`)}
     ${(B.they_care_about || []).length ? fold(k + 'care', 'They care about', dot(B.they_care_about), `<ul>${li(B.they_care_about, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.questions || []).length ? fold(k + 'qs', 'All the questions', dot(B.questions.map(x => x.q)), `<ul>${li(B.questions, x => `<li>${esc(x.q)}<span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
     ${(B.bring || []).length ? fold(k + 'bring', 'Worth telling them', dot(B.bring), `<ul>${li(B.bring, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.careful || []).length ? fold(k + 'careful', 'Careful with', dot(B.careful), `<ul>${li(B.careful, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
-    ${(B.may_both_know || []).length ? fold(k + 'both', 'You may both know', dot(B.may_both_know.map(x => x.who)), `<ul>${li(B.may_both_know, x => `<li>${esc(x.who)}<span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
+    ${(B.may_both_know || []).length ? fold(k + 'both', 'You may both know', dot(B.may_both_know.map(x => x.who)), `<ul>${li(B.may_both_know, x => `<li><span>${esc(x.who)}${ln(x.link)}</span><span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
     ${(F.career || []).length ? fold(k + 'path', 'Their path', dot(F.career.map(x => x.org + (x.years ? ' ' + x.years : ''))),
-        `<ul>${li(F.career, x => `<li>${esc(x.org)}${x.years ? ' · ' + esc(x.years) : ''}<span class="why">${esc([x.role, x.work].filter(Boolean).join('. '))}</span></li>`)}</ul>`) : ''}
+        `<ul>${li(F.career, x => `<li><span>${esc(x.org)}${x.years ? ' · ' + esc(x.years) : ''}${ln(x.url)}</span><span class="why">${esc([x.role, x.work].filter(Boolean).join('. '))}</span></li>`)}</ul>`) : ''}
     ${fold(k + 'more', 'More about them', esc(B.summary), `<p>${esc(B.summary)}</p>
         ${(F.interests || []).length ? `<div class="k">Interests</div><div class="chips">${li(F.interests, x => `<span>${esc(x)}</span>`)}</div>` : ''}
         ${(F.education || []).length ? `<div class="k">School</div><ul>${li(F.education, x => `<li>${esc(x)}</li>`)}</ul>` : ''}

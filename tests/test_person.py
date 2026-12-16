@@ -66,6 +66,23 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class Links(unittest.TestCase):
+    """A link in the brief stays only if the search found it, or it was in About you or the call."""
+    def test_made_up_links_are_dropped(self):
+        import importlib.util
+        from helpers import CODE
+        spec = importlib.util.spec_from_file_location("mp", os.path.join(CODE, "meeting_person.py"))
+        mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
+        found = {"sources": [{"title": "Fest", "url": "https://made-up-fest.example/about"}], "career": [{"org": "A", "url": "nope"}]}
+        brief = {"in_common": [{"what": "a", "use_it": "b", "link": "https://made-up-fest.example/about"},
+                               {"what": "c", "use_it": "d", "link": "https://invented.example/"}],
+                 "may_both_know": [{"who": "w", "why": "y", "link": "https://my-made-up-tool.example"}]}
+        mp.keep_links(found, brief, "My tool: https://my-made-up-tool.example", {})
+        self.assertEqual([x["link"] for x in brief["in_common"]], ["https://made-up-fest.example/about", ""])
+        self.assertEqual(brief["may_both_know"][0]["link"], "https://my-made-up-tool.example")
+        self.assertEqual(found["career"][0]["url"], "")
+
+
 class Photo(unittest.TestCase):
     """The photo download only reaches public https pages, never this Mac, the home network or LinkedIn."""
     def test_only_public_https(self):

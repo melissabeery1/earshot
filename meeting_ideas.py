@@ -30,8 +30,10 @@ SCHEMA = {"type": "object", "properties": {
     "opener": {"type": "string", "description": "a natural first thing to say once hellos are done, under 25 words"},
     "touch_on": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "object", "properties": {
         "point": {"type": "string", "description": "a topic or point to raise, under 12 words"},
-        "why": {"type": "string", "description": "one short sentence on why it matters for this call"}},
-        "required": ["point", "why"]}},
+        "why": {"type": "string", "description": "one short sentence on why it matters for this call"},
+        "link": {"type": "string", "description": "the address of a page that shows it (one of their tools, a show, a "
+                 "festival), copied exactly from ABOUT THEM or THE CALL; empty if neither has one"}},
+        "required": ["point", "why", "link"]}},
     "questions": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"},
                   "description": "open questions to ask them, each under 20 words"},
     "watch_for": {"type": "string", "description": "their own habit most likely to show up on this call, and what to do instead, under 30 words"},
@@ -101,6 +103,7 @@ def about_you():
         return ""
 
 
+URL = re.compile(r"https?://[^\s<>\"')\]]+")
 PROOF = ("When a point is about their own experience or proof of a skill, name one specific thing from About them (a "
          "show, a role, a tool they built) and what it did. Never a placeholder like 'one AI workflow you have run' or "
          "'a show you delivered': pick the real one that fits this call best. ")
@@ -138,6 +141,12 @@ def main():
         print(json.dumps({"error": NO_CLAUDE if isinstance(err, FileNotFoundError) else str(err) if isinstance(err, NoToken)
                           else f"Couldn't reach Claude ({type(err).__name__})."}))
         return
+    if out:                       # a link stays only if it was in what Claude was given: it has no web, so others are made up
+        known = {u.rstrip("/.,;") for u in URL.findall(prompt)}
+        for t in out.get("touch_on") or []:
+            if isinstance(t, dict):
+                u = str(t.get("link") or "").strip()
+                t["link"] = u if URL.fullmatch(u) and u.rstrip("/.,;") in known else ""
     if not out:
         msg = (run.stdout or run.stderr or "")[-300:] if run else ""
         print(json.dumps({"error": "Claude didn't send ideas back. " + msg.strip()}))

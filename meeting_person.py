@@ -61,8 +61,10 @@ FOUND = {"type": "object", "properties": {
     "career": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
         "org": {"type": "string"}, "role": {"type": "string"},
         "years": {"type": "string", "description": "e.g. 2008-2012, or empty if unknown"},
-        "work": {"type": "string", "description": "productions, products or projects there, if known, else empty"}},
-        "required": ["org", "role", "years", "work"]}},
+        "work": {"type": "string", "description": "productions, products or projects there, if known, else empty"},
+        "url": {"type": "string", "description": "the address of a page you found that shows this job or credit (the "
+                "company, IMDb, an article), or empty"}},
+        "required": ["org", "role", "years", "work", "url"]}},
     "education": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
     "interests": {"type": "array", "maxItems": 8, "items": {"type": "string"},
                   "description": "what they talk, write or post about, causes, hobbies, from public sources"},
@@ -76,6 +78,13 @@ FOUND = {"type": "object", "properties": {
         "page_url": {"type": "string", "description": "the page it's on"}}, "required": ["image_url", "page_url"]}},
     "required": ["identified", "confidence_note", "name", "headline", "location", "career", "education", "interests",
                  "recent", "sources", "photo"]}
+
+# 15 Dec 2026, her: "the AI should also provide links where it can", e.g. beside "he co-chairs a film festival". A link
+# is kept only when it was in what the search found, in About you or in the call: the brief run has no web, so any other
+# address would be made up (main() drops those).
+LINK = ("the address of the page that shows it, such as the festival's, the show's or the tool's page, copied exactly "
+        "from WHAT A WEB SEARCH FOUND or ABOUT THE USER; empty if neither has one")
+URL = re.compile(r"https?://[^\s<>\"')\]]+")
 
 # 15 Dec 2026, her: the brief "doesn't pass the squint test". glance is the cheat sheet at the top of each person's card,
 # readable in the ten seconds before a call: a one-line who, three numbers, the line to open with, three short questions.
@@ -107,13 +116,15 @@ BRIEF = {"type": "object", "properties": {
     "in_common": {"type": "array", "maxItems": 6, "items": {"type": "object", "properties": {
         "what": {"type": "string", "description": "a real overlap: the same company and years, production, school, city, "
                  "interest or cause, under 18 words"},
-        "use_it": {"type": "string", "description": "how to bring it up naturally in the call, one sentence"}},
-        "required": ["what", "use_it"]}},
+        "use_it": {"type": "string", "description": "how to bring it up naturally in the call, one sentence"},
+        "link": {"type": "string", "description": LINK}},
+        "required": ["what", "use_it", "link"]}},
     "may_both_know": {"type": "array", "maxItems": 5, "items": {"type": "object", "properties": {
         "who": {"type": "string", "description": "a named person only when a source links them to both; otherwise the "
                 "group, e.g. 'the How to Train Your Dragon layout crew, 2008-2010'"},
-        "why": {"type": "string", "description": "the overlap it comes from, one sentence"}},
-        "required": ["who", "why"]}},
+        "why": {"type": "string", "description": "the overlap it comes from, one sentence"},
+        "link": {"type": "string", "description": LINK}},
+        "required": ["who", "why", "link"]}},
     "they_care_about": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "string"},
                         "description": "what they're most likely to care about in this call, given its purpose, each under 20 words"},
     "questions": {"type": "array", "minItems": 4, "maxItems": 7, "items": {"type": "object", "properties": {
@@ -143,7 +154,7 @@ def web_prompt(person, call):
                                    ensure_ascii=False)),
         "",
         "Use web search to find who this person is: their role and company now, their career (companies, roles, years, and "
-        "the productions, products or projects they worked on), education, what they talk, write or post about, and recent "
+        "the productions, products or projects they worked on, each with a page that shows it), education, what they talk, write or post about, and recent "
         "work or news. LinkedIn pages usually can't be read directly, so use what search results show from LinkedIn, and "
         "company pages, IMDb and other credits, interviews, talks, articles and their own posts. Give a source for what you "
         "find. Never mix up two people with the same name: if you can't tell which one it is, say so and set identified to "
@@ -267,6 +278,20 @@ def safe_sources(found):
             if isinstance(s, dict) and re.match(r"^https?://[^\s<>\"]+$", str(s.get("url", "")))][:10]
 
 
+def keep_links(found, brief, you, call):
+    """Clears any link in the brief that isn't an address the search found, or one in About you or the call."""
+    known = {u.rstrip("/.,;") for u in URL.findall(json.dumps(found, ensure_ascii=False) + " " + you + " "
+                                                    + json.dumps(call, ensure_ascii=False))}
+    for key in ("in_common", "may_both_know"):
+        for item in brief.get(key) or []:
+            if isinstance(item, dict):
+                u = str(item.get("link") or "").strip()
+                item["link"] = u if u.rstrip("/.,;") in known and URL.fullmatch(u) else ""
+    for job in found.get("career") or []:
+        if isinstance(job, dict) and not URL.fullmatch(str(job.get("url") or "")):
+            job["url"] = ""
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--send"]
     job = json.load(open(args[0])) if args else json.load(sys.stdin)
@@ -298,6 +323,7 @@ def main():
         print(json.dumps({"error": str(err)[:400]}))
         return
     found["sources"] = safe_sources(found)
+    keep_links(found, brief, you, call)
     result = {"found": found, "brief": brief, "at": int(time.time() * 1000)}
     photo = found.get("identified") and fetch_photo(str(spot.get("image_url") or ""), str(spot.get("page_url") or ""))
     if photo:
