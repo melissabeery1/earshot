@@ -28,6 +28,7 @@ class Person(unittest.TestCase):
         r = self.sb.run("meeting_person.py", self.job)
         out = json.loads(r.stdout)
         self.assertEqual(out["brief"]["summary"], "Sam is made up.")
+        self.assertEqual(len(out["brief"]["glance"]["ask"]), 3)
         self.assertEqual([s["url"] for s in out["found"]["sources"]], ["https://example.com/sam"], "only web links kept")
         web, brief = self.sb.requests()
         tools = lambda req: req["args"][req["args"].index("--tools") + 1]

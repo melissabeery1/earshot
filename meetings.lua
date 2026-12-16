@@ -1594,18 +1594,11 @@ input[type=text], textarea { width: 100%; font: 16px/1.5 var(--text); color: var
 input[type=text]:focus, textarea:focus { border-color: var(--red); }
 input::placeholder, textarea::placeholder { color: #A89C93; }
 textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
-#lk { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#lk { margin-top: 8px; line-height: 2.2; } #lk a { margin-right: 8px; white-space: nowrap; }
 #lk a { font-size: 14px; color: var(--blue); background: var(--bluebg); border-radius: 99px; padding: 4px 12px; cursor: pointer;
   text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #lk a:hover { color: var(--card); background: var(--blue); }
 .drafted { font-size: 13px; color: var(--soft); margin-top: 6px; }
-#cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; }
-#ideas { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; background: var(--card); border: 1px solid var(--line);
-  border-top: 4px solid var(--blue); border-radius: 14px; padding: 18px 20px; }
-#ideas ul { margin: 6px 0 0; padding: 0; list-style: none; }
-#ideas li { padding: 8px 0; border-top: 1px solid var(--line); }
-#ideas li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
-#ideas p { margin: 6px 0 0; }
 /* practise next: the matchbook label box, as on All my calls */
 .focus { margin-top: 20px; border: 3px solid var(--red); border-radius: 18px; padding: 14px 18px;
   font: 400 clamp(20px, 1.7vw, 26px)/1.1 var(--display); text-transform: uppercase; color: var(--red); }
@@ -1651,29 +1644,79 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .pin .pb { display: flex; gap: 8px; }
 .pin .x { padding: 8px 13px; }
 .brief { margin-top: 14px; }
-.brief .sum { font-size: 17px; margin: 4px 0 0; }
-.bgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 32px; margin-top: 14px; align-items: start; }
-.bgrid .k { margin-top: 14px; } .bgrid > div > .k:first-child { margin-top: 0; }
-.bgrid ul { margin: 6px 0 0; padding: 0; list-style: none; }
-.bgrid li { padding: 7px 0; border-top: 1px solid var(--line); }
-.bgrid li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.chips span { font-size: 13.5px; color: var(--blue); background: var(--bluebg); border-radius: 99px; padding: 3px 11px; }
-.src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips { margin-top: 8px; line-height: 2.1; }
+.chips span { margin-right: 6px; white-space: nowrap; font-size: 13.5px; color: var(--blue); background: var(--bluebg); border-radius: 99px; padding: 3px 11px; }
+.src { margin-top: 8px; line-height: 1.9; } .src a { margin-right: 14px; }
 .src a { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: underline; }
 .unsure { margin-top: 14px; font-size: 14px; color: var(--red); background: var(--redbg); border-radius: 10px; padding: 8px 12px; }
 .lookedat { font-size: 13px; color: var(--soft); }
-.knew { margin-top: 10px; border-radius: 12px; padding: 10px 14px; font-size: 15.5px; }
-.knew b { display: block; font: 600 12px/1.3 var(--text); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 3px; }
-.knew.close { background: var(--redbg); border-left: 4px solid var(--red); } .knew.close b { color: var(--red); }
-.knew.met { background: var(--bluebg); border-left: 4px solid var(--blue); } .knew.met b { color: var(--blue); }
-.knew.new { background: var(--btn); border-left: 4px solid var(--line); } .knew.new b { color: var(--soft); }
+/* the call tab at a glance (15 Dec 2026, E) */
+.goalbox { margin-top: 20px; } .goalbox label { margin: 0 0 2px; }
+textarea.goal { font: 400 clamp(28px, 2.4vw, 42px)/1.2 var(--display); color: var(--ink); background: transparent; border-color: transparent;
+  padding: 4px 8px; margin-left: -9px; width: calc(100% + 18px); resize: none; min-height: 0; overflow: hidden; }
+textarea.goal:hover { border-color: var(--line); } textarea.goal:focus { border-color: var(--red); background: var(--card); }
+.pcards { display: grid; gap: 14px; margin-top: 20px; }
+.pc { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 12px; padding: 12px 16px;
+  cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pc:hover { border-color: var(--red); background: var(--hover); }
+.pc b { font-size: 17px; font-weight: 600; } .pc > span { font-size: 14px; color: var(--soft); } .pc .chip { margin-top: 6px; }
+.pc.close { border-left-color: var(--red); } .pc.met { border-left-color: var(--blue); }
+.pc.add { border-style: dashed; border-left-width: 1px; justify-content: center; }
+.before { margin-top: 18px; background: var(--bluebg); border-radius: 12px; padding: 10px 16px; font-size: 15.5px; }
+.before b { font-weight: 600; margin-right: 6px; }
+#ideas { margin-top: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px; }
+#ideas ul { margin: 6px 0 0; padding: 0; list-style: none; }
+#ideas li { padding: 8px 0; border-top: 1px solid var(--line); } #ideas li:first-child { border-top: 0; }
+#ideas li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
+.glance3 { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 0 32px; }
+.glance3 .big, .gopen p, .gask p, .fb p, textarea.goal { text-wrap: pretty; }
+.glance3 .big { font: 400 clamp(22px, 1.8vw, 28px)/1.3 var(--display); margin: 8px 0 0; }
+.ideabar { display: flex; align-items: center; gap: 20px; }
+.glance3 + .ideabar { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ideabar span { flex: 1; font-size: 15px; color: var(--soft); } .ideabar b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+.ideabar button { white-space: nowrap; }
+/* folded rows: a label, the first line of what's inside, and Open */
+.folds { margin-top: 20px; border-top: 1px solid var(--line); }
+.fold { border-bottom: 1px solid var(--line); }
+.fold > summary { list-style: none; display: flex; align-items: baseline; gap: 16px; padding: 12px 2px; cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary b { flex: none; width: 170px; font-weight: 600; font-size: 15px; }
+.fold > summary .pv { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 15px; }
+.fold > summary .go::after { content: 'Open \203A'; color: var(--blue); font-size: 14px; white-space: nowrap; }
+.fold[open] > summary .go::after { content: 'Close'; } .fold[open] > summary .pv { visibility: hidden; }
+.fold > summary:hover b { color: var(--red); }
+.fb { display: grid; padding: 0 2px 16px 188px; font-size: 15.5px; }
+.fb ul { margin: 0; padding: 0; list-style: none; } .fb li { padding: 7px 0; border-top: 1px solid var(--line); } .fb li:first-child { border-top: 0; }
+#ideas li:has(.why), .fb li:has(.why) { display: grid; }
+.fb li .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
+.fb .k { margin-top: 14px; } .fb p { margin: 0; } .fb label { margin: 0; }
+/* each person's cheat sheet (15 Dec 2026, A) */
+.ghero { display: grid; grid-template-columns: minmax(300px, 1fr) 1.6fr; gap: 26px; align-items: center; }
+.ghero.solo { grid-template-columns: 1fr; }
+.gname { font: 400 clamp(34px, 2.8vw, 48px)/1.05 var(--display); }
+.gline { font-size: 18px; margin-top: 6px; } .grole { font-size: 14.5px; color: var(--soft); margin-top: 2px; }
+.gtags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.gacts { display: inline-flex; gap: 6px; margin-left: auto; } .gacts button { padding: 5px 13px; font-size: 13px; }
+.chip { display: inline-block; border-radius: 99px; padding: 5px 12px; font: 600 11.5px/1.2 var(--text); letter-spacing: .08em; text-transform: uppercase; }
+.chip.close { background: var(--redbg); color: var(--red); } .chip.met { background: var(--bluebg); color: var(--blue); }
+.chip.new { background: var(--btn); color: var(--soft); } .chip.warn { background: #F5E6C8; color: #A86B12; }
+.gfacts { display: grid; gap: 14px; }
+.fact { background: var(--paper); border-radius: 14px; padding: 14px 18px; }
+.fact b { display: block; font: 400 clamp(30px, 2.6vw, 44px)/1 var(--display); color: var(--red); }
+.fact span { display: block; margin-top: 6px; font-size: 15px; }
+.gopen { margin-top: 22px; border-left: 5px solid var(--red); padding: 2px 0 2px 20px; } .gopen .k { color: var(--red); }
+.gopen p { margin: 6px 0 0; font: 400 clamp(22px, 1.9vw, 30px)/1.3 var(--display); }
+.gask { display: grid; gap: 14px; margin-top: 18px; }
+.gask .q { border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+.gask i { font: normal 400 30px/1 var(--display); color: var(--blue); }
+.gask p { margin: 6px 0 0; font-size: 17px; font-weight: 600; line-height: 1.35; }
+.pedit { border-bottom: 0; } .pedit .pin { padding: 4px 0 10px; }
 .held { margin-top: 18px; display: flex; align-items: center; gap: 16px; justify-content: space-between; background: var(--bluebg);
   border: 1px solid var(--blue); border-radius: 14px; padding: 12px 16px 12px 18px; }
 .held b { font-weight: 600; } .held button { white-space: nowrap; }
 /* a narrower window (dragged smaller, or beside a video call): one column */
-@media (max-width: 1100px) { #cols { grid-template-columns: 1fr; } #ideas { margin-top: 24px; }
-  .bgrid { grid-template-columns: 1fr; } .bgrid > div + div { margin-top: 14px; } .pin { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1100px) { .pin { grid-template-columns: 1fr 1fr; } .ghero { grid-template-columns: 1fr; }
+  .glance3 { grid-template-columns: 1fr; gap: 18px; } .fb { padding-left: 2px; } }
 @media (max-width: 760px) { #box { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } #left { border-right: 0;
   border-bottom: 2px solid var(--line); max-height: 40vh; } }
 </style>
@@ -1737,27 +1780,33 @@ function pane(){
     <div id="t-people">${peoplePane(c)}</div>
     <div id="t-call">${(c.held || []).map((h, n) => `<div class="held"><span>You prepped a hold: <b>${esc(h.title)}</b>${h.when ? ', ' + esc(h.when) : ''}. Bring its goal, notes, people and ideas here?</span><button class="ghost" onclick="bring(${n})">Bring that prep here</button></div>`).join('')}
     ${p.from_hold ? `<div class="drafted">Prep brought over from ${esc(p.from_hold)}. You can delete the hold from your calendar.</div>` : ''}
-    <div id="cols"><div>
-    <label class="k" for="g">What do you want from this call?</label><textarea id="g" rows="3" maxlength="2000" placeholder="e.g. find out what their team needs and whether there's paid work">${esc(p.goal)}</textarea>${drafted}
-    <label class="k" for="a">What's it about?</label><textarea id="a" rows="3" maxlength="4000">${esc(p.about)}</textarea>
-    <label class="k" for="ln">Links <span style="text-transform:none;letter-spacing:0;color:var(--soft);font-weight:400">· the meeting, their site, a doc. One per line</span></label><textarea id="ln" rows="2" maxlength="4000" placeholder="https://">${esc(p.links)}</textarea><div id="lk"></div>
-    <label class="k" for="nt">Your notes</label><textarea id="nt" rows="4" maxlength="8000">${esc(p.notes)}</textarea>
+    <div class="goalbox"><label class="k" for="g">Your goal for this call</label><textarea id="g" class="goal" rows="1" maxlength="2000" placeholder="What do you want from this call?">${esc(p.goal)}</textarea>${drafted}</div>
     ${C.focus ? `<div class="focus"><div class="k">Your focus right now</div>${esc(C.focus)}</div>` : ''}
-    </div><div id="ideas">${I ? `
-      ${I.from_before ? `<div><div class="k">From last time</div><p>${esc(I.from_before)}</p></div>` : ''}
-      <div><div class="k">Open with</div><p>${esc(I.opener)}</p></div>
-      <div><div class="k">Questions to ask</div><ul>${list(I.questions)}</ul></div>
-      <div><div class="k">Things to touch on</div><ul>${list(I.touch_on)}</ul></div>
-      <div><div class="k">Watch for</div><p>${esc(I.watch_for)}</p></div>` : `<div><div class="k">Claude's ideas</div><p style="color:var(--soft)">None yet. Draft prep, or get ideas for just this call.</p></div>`}
-      <div><button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
-    </div></div></div>`;
-  ['g', 'a', 'nt', 'ln'].forEach(id => { grow($(id)); $(id).addEventListener('input', () => { grow($(id)); save() }) });
+    ${pcards(c)}
+    ${I && I.from_before ? `<div class="before"><b>From last time</b> ${esc(I.from_before)}</div>` : ''}
+    <div id="ideas">${I ? `<div class="glance3">
+      <div><div class="k">Open with</div><p class="big">${esc(I.opener)}</p></div>
+      <div><div class="k">Ask</div><ul>${list(I.questions)}</ul></div>
+      <div><div class="k">Have ready</div><ul>${list(I.touch_on)}</ul></div></div>` : ''}
+      <div class="ideabar"><span>${I ? (I.watch_for ? `<b>Watch for</b> ${esc(I.watch_for)}` : '') : 'No ideas yet. Claude drafts an opener, questions and what to have ready, from your goal, your notes and the people on the call.'}</span>
+      <button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
+    </div>
+    <div class="folds">
+      ${callFold(c, 'about', "What it's about", p.about, `<textarea id="a" rows="3" maxlength="4000">${esc(p.about)}</textarea>`)}
+      ${callFold(c, 'notes', 'Your notes', p.notes, `<textarea id="nt" rows="4" maxlength="8000">${esc(p.notes)}</textarea>`)}
+      ${callFold(c, 'links', 'Links', urls(p.links).map(x => x.replace(/^https?:\/\/(www\.)?/, '')).join(' · '), `<div class="soft" style="font-size:13.5px;margin-bottom:6px">The meeting, their site, a doc. One per line.</div><textarea id="ln" rows="2" maxlength="4000" placeholder="https://">${esc(p.links)}</textarea><div id="lk"></div>`)}
+    </div></div>`;
+  ['g', 'a', 'nt', 'ln'].forEach(id => { grow($(id)); $(id).addEventListener('input', () => { grow($(id)); save();
+    const d = $(id).closest('details'), v = $(id).value.trim().replace(/\s+/g, ' ');   // the folded row's first line follows what's typed
+    if(d) d.querySelector('.pv').innerHTML = !v ? '<span class="soft">Nothing yet</span>'
+      : esc(id === 'ln' ? urls(v).map(x => x.replace(/^https?:\/\/(www\.)?/, '')).join(' · ') : v) }) });
   links(); show(tab); peopleWire();
 }
 // ---- the People tab (15 Dec 2026). Her: "put in linkedin and name and claude would do a search for that person,
 // referencing the purpose of the meeting ... colleagues in common, interests in common ... questions I can ask".
 let tab = 'call', looking = {}, lookErr = {}, ptimer = null, pwaiting = null, aboutYou = '', ytimer = null;
-function show(t){ tab = t; ['call', 'people'].forEach(x => { const on = x === t;
+function show(t){ tab = t; if(t === 'call' && $('pcards') && C[cur]) $('pcards').outerHTML = pcards(C[cur]);
+  ['call', 'people'].forEach(x => { const on = x === t;
   if($('t-' + x)) $('t-' + x).hidden = !on; if($('tb-' + x)) $('tb-' + x).className = on ? 'on' : '' });
   if(t === 'people') document.querySelectorAll('#t-people textarea').forEach(grow) }
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -1789,14 +1838,23 @@ function face(p){ const F = p.photo || {};
       <div class="from">${F.page && F.by !== 'you' ? `<a onclick="openPhoto('${p.id}')">${esc(from)}</a>` : esc(from)}</div>
       <button class="ghost tiny" onclick="nophoto('${p.id}')">${F.by === 'you' ? 'Remove' : 'Not them'}</button>` }
   return `<div class="drop" tabindex="0" title="Click here, then paste (Cmd-V), or drag a picture in">Drop or paste a photo</div>${fn}` }
-function card(p){
-  return `<div class="person" id="p-${p.id}"><div class="pin">
+// 15 Dec 2026, her: the brief "doesn't pass the squint test". Once someone is looked up, their card leads with the cheat
+// sheet (who, three numbers, the line to open with, three questions) and the rest folds into rows. Name, LinkedIn and
+// what helps find them fold away too, under the brief.
+function pin(p, buttons){
+  return `<div class="pin">
     <div><label class="k">Name</label><input type="text" data-id="${p.id}" data-f="name" maxlength="120" value="${esc(p.name)}" placeholder="Their full name"></div>
     <div><label class="k">LinkedIn</label><input type="text" data-id="${p.id}" data-f="linkedin" maxlength="300" value="${esc(p.linkedin)}" placeholder="https://www.linkedin.com/in/…"></div>
-    <div class="pb"><button id="lb-${p.id}" onclick="look('${p.id}')" ${looking[p.id] ? 'disabled' : ''}>${looking[p.id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up'}</button>
-      <button class="ghost x" title="Take them off this call" onclick="drop('${p.id}')">&times;</button></div>
+    ${buttons ? `<div class="pb">${acts(p)}</div>` : '<div></div>'}
     <div class="phint"><label class="k">Anything that helps find them <span class="soft">as much as you like</span></label><textarea data-id="${p.id}" data-f="hint" maxlength="4000" rows="2" placeholder="Company, role, city, shows or products they worked on, what their LinkedIn says, who introduced you…">${esc(p.hint)}</textarea></div>
-    </div><div class="brief" id="b-${p.id}">${brief(p)}</div></div>`;
+    </div>` }
+function acts(p){ return `<button id="lb-${p.id}" class="${p.look ? 'ghost' : ''}" onclick="look('${p.id}')" ${looking[p.id] ? 'disabled' : ''}>${looking[p.id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up'}</button>
+      <button class="ghost x" title="Take them off this call" onclick="drop('${p.id}')">&times;</button>` }
+function card(p){
+  const done = p.look && p.look.brief && !looking[p.id];
+  return done ? `<div class="person" id="p-${p.id}"><div class="brief" id="b-${p.id}">${brief(p)}</div>
+      <details class="fold pedit" data-k="${p.id}:edit"${openF[p.id + ':edit'] ? ' open' : ''}><summary><b>Who this is</b><span class="pv">Name, LinkedIn and what helps find them</span><span class="go"></span></summary>${pin(p, false)}</details></div>`
+    : `<div class="person" id="p-${p.id}">${pin(p, true)}<div class="brief" id="b-${p.id}">${brief(p)}</div></div>`;
 }
 // 15 Dec 2026, her: "lets put the pic here", beside the call's title, top right: each person's photo, named when
 // there's more than one, so their faces are the first thing you see on either tab.
@@ -1824,38 +1882,66 @@ function photoWire(){
       const it = [...(e.clipboardData.items || [])].find(x => /^image\//.test(x.type));
       if(it){ e.preventDefault(); takePhoto(id, it.getAsFile()) } }) }) }
 function li(a, f){ return (a || []).map(f).join('') }
+let openF = {};                                     // which folded rows are open, by person or call, across redraws
+document.addEventListener('toggle', e => { const d = e.target; if(!d.dataset || !d.dataset.k) return;
+  openF[d.dataset.k] = d.open; if(d.open) d.querySelectorAll('textarea').forEach(grow) }, true);
+function fold(k, label, pv, body){ return `<details class="fold" data-k="${esc(k)}"${openF[k] ? ' open' : ''}><summary><b>${label}</b><span class="pv">${pv}</span><span class="go"></span></summary><div class="fb">${body}</div></details>` }
+const KNEW = {'worked closely': ['close', "You've worked together"], 'likely crossed paths': ['met', "You've likely crossed paths"],
+  'probably never met': ['new', 'Probably a first meeting']};
+function chip(k){ if(!k || !k.level) return ''; const L = KNEW[k.level] || ['new', k.level]; return `<span class="chip ${L[0]}">${esc(L[1])}</span>` }
+// a lookup from before the cheat sheet (no glance): the parts it can be made from
+function glance(L){ const B = L.brief || {}, F = L.found || {};
+  return B.glance || {who: '', facts: [], opener: '', ask: (B.questions || []).slice(0, 3).map(x => x.q)} }
 function brief(p){
   if(looking[p.id]) return `<p class="soft">Searching the web for ${esc(p.name || 'them')}, then comparing what it finds with About you and this call. About a minute or two. You can keep working.</p>`;
-  if(lookErr[p.id]) return `<p class="unsure">${esc(lookErr[p.id])}</p>`;
-  const L = p.look; if(!L || !L.brief) return `<p class="soft">Add their name and LinkedIn, then Look them up. Claude searches the web for who they are, then compares it with About you and what this call is for.</p>`;
-  const F = L.found || {}, B = L.brief, when = L.at ? new Date(L.at).toLocaleDateString([], {day: 'numeric', month: 'short'}) : '';
-  return `<div class="lookedat">Looked up ${esc(when)}${F.headline ? ' · ' + esc(F.headline) : ''}${F.location ? ' · ' + esc(F.location) : ''}</div>
-    ${knew(B.know_them)}
-    <p class="sum">${esc(B.summary)}</p>
-    <div class="bgrid"><div>
-      <div class="k">In common with you</div><ul>${li(B.in_common, x => `<li>${esc(x.what)}<span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>
-      ${(B.may_both_know || []).length ? `<div class="k">People you may both know</div><ul>${li(B.may_both_know, x => `<li>${esc(x.who)}<span class="why">${esc(x.why)}</span></li>`)}</ul>` : ''}
-      ${(F.interests || []).length ? `<div class="k">Their interests</div><div class="chips">${li(F.interests, x => `<span>${esc(x)}</span>`)}</div>` : ''}
-    </div><div>
-      <div class="k">What they'll want from this call</div><ul>${li(B.they_care_about, x => `<li>${esc(x)}</li>`)}</ul>
-      <div class="k">Questions to ask</div><ul>${li(B.questions, x => `<li>${esc(x.q)}<span class="why">${esc(x.why)}</span></li>`)}</ul>
-      ${(B.bring || []).length ? `<div class="k">Worth telling them</div><ul>${li(B.bring, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
-      ${(B.careful || []).length ? `<div class="k">Careful with</div><ul>${li(B.careful, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
-    </div><div>
-      <div class="k">Their path</div><ul>${li(F.career, x => `<li>${esc(x.org)}${x.years ? ' · ' + esc(x.years) : ''}<span class="why">${esc([x.role, x.work].filter(Boolean).join('. '))}</span></li>`)}</ul>
-      ${(F.education || []).length ? `<div class="k">School</div><ul>${li(F.education, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
-      ${(F.recent || []).length ? `<div class="k">Lately</div><ul>${li(F.recent, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
-      ${(F.sources || []).length ? `<div class="k">Sources</div><div class="src">${li(F.sources, (x, n) => `<a title="${esc(x.url)}" onclick="openSrc('${p.id}', ${n})">${esc(x.title || x.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</a>`)}</div>` : ''}
-    </div></div>
-    ${B.unsure || F.identified === false ? `<div class="unsure">${esc(B.unsure || F.confidence_note)}</div>` : ''}`;
+  const L = p.look; if(!L || !L.brief) return lookErr[p.id] ? `<p class="unsure">${esc(lookErr[p.id])}</p>` : `<p class="soft">Add their name and LinkedIn, then Look them up. Claude searches the web for who they are, then compares it with About you and what this call is for.</p>`;
+  const F = L.found || {}, B = L.brief, G = glance(L), k = p.id + ':', when = L.at ? new Date(L.at).toLocaleDateString([], {day: 'numeric', month: 'short'}) : '';
+  const facts = (G.facts || []).slice(0, 3), ask = (G.ask || []).slice(0, 3), dot = a => a.map(esc).join(' · ');
+  return `${lookErr[p.id] ? `<p class="unsure">${esc(lookErr[p.id])}</p>` : ''}
+    <div class="ghero${facts.length ? '' : ' solo'}"><div class="gwho">
+      <div class="gname">${esc((p.name || F.name || '').trim())}</div>
+      ${G.who ? `<div class="gline">${esc(G.who)}</div>` : ''}
+      <div class="grole">${esc([F.headline, F.location].filter(Boolean).join(' · '))}</div>
+      <div class="gtags">${chip(B.know_them)}${F.identified === false ? '<span class="chip warn">Not sure it\'s them</span>' : ''}<span class="gacts">${acts(p)}</span></div>
+    </div>${facts.length ? `<div class="gfacts" style="grid-template-columns:repeat(${facts.length},1fr)">${li(facts, x => `<div class="fact"><b>${esc(x.big)}</b><span>${esc(x.small)}</span></div>`)}</div>` : ''}</div>
+    ${B.unsure || F.identified === false ? `<div class="unsure">${esc(B.unsure || F.confidence_note)}</div>` : ''}
+    ${G.opener ? `<div class="gopen"><div class="k">Open with</div><p>${esc(G.opener)}</p></div>` : ''}
+    ${ask.length ? `<div class="gask" style="grid-template-columns:repeat(${ask.length},1fr)">${li(ask, (x, n) => `<div class="q"><i>${n + 1}</i><p>${esc(x)}</p></div>`)}</div>` : ''}
+    <div class="folds">
+    ${B.know_them && B.know_them.why ? fold(k + 'knew', 'How you know them', esc(B.know_them.why), `<p>${esc(B.know_them.why)}</p>`) : ''}
+    ${fold(k + 'common', 'In common', (B.in_common || []).length ? dot(B.in_common.map(x => x.what)) : 'Nothing solid found',
+        `<ul>${li(B.in_common, x => `<li>${esc(x.what)}<span class="why">${esc(x.use_it)}</span></li>`) || '<li class="soft">Nothing solid found.</li>'}</ul>`)}
+    ${(B.they_care_about || []).length ? fold(k + 'care', 'They care about', dot(B.they_care_about), `<ul>${li(B.they_care_about, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
+    ${(B.questions || []).length ? fold(k + 'qs', 'All the questions', dot(B.questions.map(x => x.q)), `<ul>${li(B.questions, x => `<li>${esc(x.q)}<span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
+    ${(B.bring || []).length ? fold(k + 'bring', 'Worth telling them', dot(B.bring), `<ul>${li(B.bring, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
+    ${(B.careful || []).length ? fold(k + 'careful', 'Careful with', dot(B.careful), `<ul>${li(B.careful, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
+    ${(B.may_both_know || []).length ? fold(k + 'both', 'You may both know', dot(B.may_both_know.map(x => x.who)), `<ul>${li(B.may_both_know, x => `<li>${esc(x.who)}<span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
+    ${(F.career || []).length ? fold(k + 'path', 'Their path', dot(F.career.map(x => x.org + (x.years ? ' ' + x.years : ''))),
+        `<ul>${li(F.career, x => `<li>${esc(x.org)}${x.years ? ' · ' + esc(x.years) : ''}<span class="why">${esc([x.role, x.work].filter(Boolean).join('. '))}</span></li>`)}</ul>`) : ''}
+    ${fold(k + 'more', 'More about them', esc(B.summary), `<p>${esc(B.summary)}</p>
+        ${(F.interests || []).length ? `<div class="k">Interests</div><div class="chips">${li(F.interests, x => `<span>${esc(x)}</span>`)}</div>` : ''}
+        ${(F.education || []).length ? `<div class="k">School</div><ul>${li(F.education, x => `<li>${esc(x)}</li>`)}</ul>` : ''}
+        ${(F.recent || []).length ? `<div class="k">Lately</div><ul>${li(F.recent, x => `<li>${esc(x)}</li>`)}</ul>` : ''}`)}
+    ${(F.sources || []).length ? fold(k + 'src', 'Sources', esc(`${(F.sources || []).length} page${(F.sources || []).length === 1 ? '' : 's'}${when ? ' · looked up ' + when : ''}`),
+        `<div class="src">${li(F.sources, (x, n) => `<a title="${esc(x.url)}" onclick="openSrc('${p.id}', ${n})">${esc(x.title || x.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</a>`)}</div>`) : ''}
+    </div>`;
 }
+// 15 Dec 2026, E: the call tab at a glance. Your goal is the headline, everyone on the call is a small card with how you
+// know them (a click opens their cheat sheet), Claude's ideas sit in three columns, and about, notes and links fold away.
+function callFold(c, key, label, text, body){ const t = String(text || '').trim().replace(/\s+/g, ' ');
+  return fold((c.time || '') + '|' + (c.title || '') + ':' + key, label, t ? esc(t) : '<span class="soft">Nothing yet</span>', body) }
+function pcards(c){ const P = people(c).filter(p => (p.name || p.linkedin || '').trim());
+  const n = Math.min(P.length + 1, 4);
+  return `<div class="pcards" id="pcards" style="grid-template-columns:repeat(${n},1fr)">${P.map(p => { const L = p.look || {}, F = L.found || {}, B = L.brief || {};
+      const k = B.know_them && KNEW[B.know_them.level];
+      return `<div class="pc ${k ? k[0] : ''}" onclick="toPerson('${p.id}')"><b>${esc((p.name || F.name || 'Someone').trim())}</b>
+        <span>${esc(F.headline || (p.hint || '').slice(0, 80) || (looking[p.id] ? 'Looking them up…' : 'Not looked up yet'))}</span>
+        ${chip(B.know_them)}</div>` }).join('')}
+    <div class="pc add" onclick="show('people'); addPerson()"><b>+ Add a person</b><span>Their name and LinkedIn, for a cheat sheet on them</span></div></div>` }
+function toPerson(id){ show('people'); const el = $('p-' + id); if(el) el.scrollIntoView({behavior: 'smooth', block: 'start'}) }
 function bring(n){ const h = (C[cur].held || [])[n]; if(!h) return; flush(); post({bring: cur, key: h.key}) }
 function brought(i, prep, key, j){ C[i].prep = prep; C.forEach(c => c.held = (c.held || []).filter(h => h.key !== key));
   if(j >= 0 && C[j]) C[j].prep = {}; rows(); if(i === cur) pane() }
-function knew(k){ if(!k || !k.level) return '';
-  const L = {'worked closely': ['close', "You've worked together"], 'likely crossed paths': ['met', "You've likely crossed paths"],
-    'probably never met': ['new', 'Probably a first meeting']}[k.level] || ['new', k.level];
-  return `<div class="knew ${L[0]}"><b>${esc(L[1])}</b> ${esc(k.why)}</div>` }
 function openPhoto(id){ const p = people().find(x => x.id === id); if(p && p.photo && p.photo.page) post({open: p.photo.page}) }
 function openSrc(id, n){ const p = people().find(x => x.id === id), s = p && p.look && p.look.found && (p.look.found.sources || [])[n]; if(s) post({open: s.url}) }
 function peopleWire(){
@@ -1882,9 +1968,11 @@ function look(id){ const p = people().find(x => x.id === id); if(!p) return;
   if(!(p.name || '').trim() && !/linkedin\.com\//i.test(p.linkedin || '')){ lookErr[id] = 'Add their name or their LinkedIn link first.'; redraw(id); return }
   pwaiting = {people: cur, list: plain()}; pflush(); flush();
   delete lookErr[id]; looking[id] = true; redraw(id); post({look: cur, id: id}) }
-function redraw(id){ const p = people().find(x => x.id === id); if(!p) return;
-  if($('b-' + id)) $('b-' + id).innerHTML = brief(p);
-  const b = $('lb-' + id); if(b){ b.disabled = !!looking[id]; b.textContent = looking[id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up' } }
+function redraw(id){ const p = people().find(x => x.id === id), el = $('p-' + id); if(!p || !el) return;
+  const a = document.activeElement;                 // never rebuild a box she's typing in
+  if(el.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)){ if($('b-' + id)) $('b-' + id).innerHTML = brief(p) }
+  else { el.outerHTML = card(p); peopleWire() }
+  if(tab === 'call' && $('pcards')) $('pcards').outerHTML = pcards(C[cur]) }
 function looked(i, id, result, err){ delete looking[id]; if(!C[i]) return;
   const p = people(C[i]).find(x => x.id === id);
   if(p){ if(result){ const ph = result.photo; delete result.photo; p.look = result; if(ph){ p.photo = ph; if($('f-' + id)) $('f-' + id).innerHTML = face(p) } }

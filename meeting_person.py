@@ -77,7 +77,25 @@ FOUND = {"type": "object", "properties": {
     "required": ["identified", "confidence_note", "name", "headline", "location", "career", "education", "interests",
                  "recent", "sources", "photo"]}
 
+# 15 Dec 2026, her: the brief "doesn't pass the squint test". glance is the cheat sheet at the top of each person's card,
+# readable in the ten seconds before a call: a one-line who, three numbers, the line to open with, three short questions.
+# The full brief folds away below it.
+GLANCE = {"type": "object", "description": "the cheat sheet at the top of the card, short enough to read in ten seconds",
+          "properties": {
+    "who": {"type": "string", "description": "who they are in one line, under 12 words, e.g. 'Animator turned tools lead, "
+            "14 years at Lantern'"},
+    "facts": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "object", "properties": {
+        "big": {"type": "string", "description": "a number with its unit, under 3 words, e.g. '14 years', '9 months', '3 films'"},
+        "small": {"type": "string", "description": "what the number is, under 9 words, e.g. 'animator, then directing animator, "
+                  "at Lantern'"}}, "required": ["big", "small"]},
+        "description": "the facts that matter most for this call, each led by a number"},
+    "opener": {"type": "string", "description": "the first thing to say once hellos are done, as you'd say it, under 22 words"},
+    "ask": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"},
+            "description": "the three best questions to ask, each under 10 words"}},
+    "required": ["who", "facts", "opener", "ask"]}
+
 BRIEF = {"type": "object", "properties": {
+    "glance": GLANCE,
     "know_them": {"type": "object", "description": "how well the user most likely already knows this person, judged from "
                   "both their roles where they overlapped", "properties": {
         "level": {"type": "string", "enum": ["worked closely", "likely crossed paths", "probably never met"]},
@@ -106,7 +124,7 @@ BRIEF = {"type": "object", "properties": {
     "careful": {"type": "array", "maxItems": 3, "items": {"type": "string"},
                 "description": "anything to tread lightly on or check first, each under 20 words; empty if nothing"},
     "unsure": {"type": "string", "description": "what couldn't be confirmed, in one sentence; empty if nothing"}},
-    "required": ["know_them", "summary", "in_common", "may_both_know", "they_care_about", "questions", "bring", "careful", "unsure"]}
+    "required": ["glance", "know_them", "summary", "in_common", "may_both_know", "they_care_about", "questions", "bring", "careful", "unsure"]}
 
 
 def clean(v, limit):
@@ -159,6 +177,7 @@ def brief_prompt(person, call, found, you):
         "brief as a reconnection between colleagues, not an introduction: the summary says so, the questions pick up from "
         "their shared history and what has happened since, and nothing explains to the user things they lived through "
         "together. If the search wasn't sure it found the right person, say so in unsure and keep the rest cautious. "
+        "Then write the glance: the same brief cut to what can be read in ten seconds before the call, every line short. "
         "Speak to the user "
         "as 'you'. " + STYLE,
         UNTRUSTED, "",
