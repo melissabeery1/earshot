@@ -2350,7 +2350,8 @@ function M.menuItems()
   local waiting = {}
   if iter then
     for name in iter, dir do
-      if name:match("^%d%d%d%d%-%d%d%-%d%d") and name:sub(1, 10) >= cutoff then
+      if name:match("^%d%d%d%d%-%d%d%-%d%d") and name:sub(1, 10) >= cutoff
+         and hs.fs.attributes(MEET .. "/" .. name .. "/followups.json") then    -- reading a missing file logs an error
         local n = #waitingFollowUps(MEET .. "/" .. name)
         if n > 0 then waiting[#waiting + 1] = { name = name, n = n } end
       end
