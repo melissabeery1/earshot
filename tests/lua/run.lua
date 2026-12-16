@@ -148,6 +148,20 @@ check("the first-use choice is saved, and follow-ups ask first on a new Mac", fu
   done()
 end)
 
+check("follow-ups waiting for you are offered at the top of the menu, from the last two weeks only", function()
+  fresh({ choice = "on" })
+  local today = os.date("%Y-%m-%d")
+  local new = call(today .. " 1000 made-up", '{"local_only": false}')
+  write(new .. "/followups.json", '{"items": [{"id": "a1", "title": "Made-up task"}, {"id": "a2", "title": "Done one", "in_reminders": true}]}')
+  local old = call("2020-01-01 1000 old", '{"local_only": false}')
+  write(old .. "/followups.json", '{"items": [{"id": "b1", "title": "Long ago"}]}')
+  local M = load("meetings.lua")
+  local hits = {}
+  for _, x in ipairs(M.menuItems()) do if x.title:find("^Choose follow%-ups") then hits[#hits + 1] = x.title end end
+  eq(#hits, 1, "only the recent call"); assert(hits[1]:find("(1)", 1, true), hits[1])
+  done()
+end)
+
 check("audio cleanup removes old recordings but never follows a link", function()
   fresh({ choice = "on" })
   local outside = root .. "/outside"

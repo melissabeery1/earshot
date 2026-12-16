@@ -2343,6 +2343,25 @@ function M.menuItems()
   add(active and { title = "● Recording a meeting · click to stop", fn = M.stop }
     or { title = "Record a meeting now", fn = function() ask(M.start, false) end })
   if active then add({ title = "Set this call's goal", fn = M.setGoal }) end
+  -- 15 Dec 2026, her: "i have never seen this work". Follow-ups waiting for you to choose were only a notification and
+  -- then three menus deep, so the calls from the last two weeks with some waiting are offered here, at the top.
+  local iter, dir = hs.fs.dir(MEET)
+  local cutoff = os.date("%Y-%m-%d", os.time() - 14 * 86400)
+  local waiting = {}
+  if iter then
+    for name in iter, dir do
+      if name:match("^%d%d%d%d%-%d%d%-%d%d") and name:sub(1, 10) >= cutoff then
+        local n = #waitingFollowUps(MEET .. "/" .. name)
+        if n > 0 then waiting[#waiting + 1] = { name = name, n = n } end
+      end
+    end
+  end
+  table.sort(waiting, function(a, b) return a.name > b.name end)
+  for _, w in ipairs(waiting) do
+    local d = os.time({ year = tonumber(w.name:sub(1, 4)), month = tonumber(w.name:sub(6, 7)), day = tonumber(w.name:sub(9, 10)), hour = 12 })
+    add({ title = "Choose follow-ups from " .. os.date("%a ", d) .. tonumber(os.date("%d", d)) .. os.date(" %b", d) .. "'s call (" .. w.n .. ")",
+          fn = function() M.followUpsPanel(MEET .. "/" .. w.name) end })
+  end
   add({ title = "Pitch timer during calls: " .. (pitch.enabled() and "on" or "off"), fn = pitch.toggle })
   add({ title = "Upcoming calls: prep", menu = upcomingMenu() })
   add({ title = "Recent meetings", menu = recent() })
