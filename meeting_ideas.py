@@ -36,9 +36,14 @@ SCHEMA = {"type": "object", "properties": {
         "required": ["point", "why", "link"]}},
     "questions": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"},
                   "description": "open questions to ask them, each under 20 words"},
+    # 15 Dec 2026, her: "the smaller context ... under the questions that you came up with for me to ask". Kept beside the
+    # questions, not inside them, so everything that reads the questions as plain text (the Morning page) still works.
+    "question_notes": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"},
+                       "description": "for each question, in the same order, what asking it does for the user, under 12 "
+                       "words, e.g. 'Lets you place yourself as the bridge.'"},
     "watch_for": {"type": "string", "description": "their own habit most likely to show up on this call, and what to do instead, under 30 words"},
     "from_before": {"type": "string", "description": "if a past call with these people is given, one sentence on what to pick up from it; else empty"}},
-    "required": ["goal", "opener", "touch_on", "questions", "watch_for", "from_before"]}
+    "required": ["goal", "opener", "touch_on", "questions", "question_notes", "watch_for", "from_before"]}
 
 
 def who(people):
@@ -147,6 +152,9 @@ def main():
             if isinstance(t, dict):
                 u = str(t.get("link") or "").strip()
                 t["link"] = u if URL.fullmatch(u) and u.rstrip("/.,;") in known else ""
+    if out:                       # one note per question, in step with them
+        qs, notes = out.get("questions") or [], out.get("question_notes") or []
+        out["question_notes"] = [str(notes[i]) if i < len(notes) and isinstance(notes[i], str) else "" for i in range(len(qs))]
     if not out:
         msg = (run.stdout or run.stderr or "")[-300:] if run else ""
         print(json.dumps({"error": "Claude didn't send ideas back. " + msg.strip()}))

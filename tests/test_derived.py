@@ -94,6 +94,10 @@ class Derived(unittest.TestCase):
         links = [t["link"] for t in json.loads(r.stdout)["touch_on"]]
         self.assertEqual(links, ["https://made-up.example/real", "", ""])
 
+    def test_each_question_gets_its_note(self):
+        out = json.loads(self.ideas({"title": "Anything", "people": []}).stdout)
+        self.assertEqual(out["question_notes"], ["n1", "", ""])     # one per question; a broken one left blank
+
     def test_one_time_send_stays_out_of_learnings_sent(self):
         self.sb.run("meeting_history.py", "--patterns")
         before = len(self.sb.requests())

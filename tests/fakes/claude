@@ -55,7 +55,7 @@ elif "in_common" in props:                            # meeting_person.py, the b
            "they_may_ask": [{"q": "Made-up ask?", "answer": "A made-up answer."}] * 3, "bring": [], "careful": [], "unsure": ""}
 elif "opener" in props:
     out = {"opener": "hi", "touch_on": [{"point": "p", "why": "w", "link": "https://made-up.example/real"}, {"point": "p", "why": "w", "link": "https://made-up.example/invented"}, {"point": "p", "why": "w", "link": ""}], "questions": ["q1", "q2", "q3"],
-           "watch_for": "w", "from_before": ""}
+           "question_notes": ["n1", 7], "watch_for": "w", "from_before": ""}
 else:
     out = {}
 print(json.dumps({"is_error": False, "result": "", "structured_output": out}))

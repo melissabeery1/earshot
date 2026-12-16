@@ -359,7 +359,7 @@ function showIdeas(d) {
   box.appendChild(el('p', 'q', 'Things to touch on'));
   (d.touch_on || []).forEach(function (x) { line(box, x.point, x.why); });
   box.appendChild(el('p', 'q', 'Questions to ask'));
-  (d.questions || []).forEach(function (x) { line(box, x); });
+  (d.questions || []).forEach(function (x, n) { line(box, x, (d.question_notes || [])[n]); });
   box.appendChild(el('p', 'q', 'Watch for')); line(box, d.watch_for);
   window.scrollTo(0, document.body.scrollHeight);
 }
@@ -1830,7 +1830,8 @@ function pane(){
     ${I && I.from_before ? `<div class="before"><b>From last time</b> ${esc(I.from_before)}</div>` : ''}
     <div id="ideas">${I ? `<div class="glance3">
       <div><div class="k">Open with</div><p class="big">${esc(I.opener)}</p></div>
-      <div><div class="k">Ask <span class="tick">tick to use</span></div><ul>${li(I.questions, q => `<li class="pq">${pk(q, '')}<span>${esc(q)}</span></li>`)}</ul></div>
+      <div><div class="k">Ask <span class="tick">tick to use</span></div><ul>${li(I.questions, (q, n) => { const why = (I.question_notes || [])[n] || '';
+        return `<li class="pq">${pk(q, '', why)}<span><span>${esc(q)}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</span></li>` })}</ul></div>
       <div><div class="k">Have ready</div><ul>${list(I.touch_on)}</ul></div></div>` : ''}
       <div class="ideabar"><span>${I ? (I.watch_for ? `<b>Watch for</b> ${esc(I.watch_for)}` : '') : 'No ideas yet. Claude drafts an opener, questions and what to have ready, from your goal, your notes and the people on the call.'}</span>
       <button class="ghost" onclick="one()" ${busy[cur] === 'busy' ? 'disabled' : ''}>${busy[cur] === 'busy' ? 'Drafting… about 20 seconds' : I ? 'Get fresh ideas' : 'Get ideas for this call'}</button></div>
