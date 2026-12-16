@@ -1441,9 +1441,14 @@ textarea { resize: vertical; min-height: 52px; overflow-y: auto; }
 .you textarea { margin-top: 10px; }
 .person { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--red);
   border-radius: 14px; padding: 16px 20px 18px; }
-.person { display: grid; grid-template-columns: 132px 1fr; gap: 20px; align-items: start; }
-.person.over { border-color: var(--red); background: var(--hover); }
-.pmain { min-width: 0; }
+.head { display: flex; gap: 28px; align-items: flex-end; border-bottom: 2px solid var(--line); padding-bottom: 14px; }
+.head .ht { flex: 1; min-width: 0; }
+#right .head .when { border-bottom: 0; padding-bottom: 0; }
+.faces { display: flex; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
+.faces .fc { width: 132px; }
+.faces .fn { font-size: 14px; font-weight: 600; margin-top: 6px; line-height: 1.3; }
+.faces .fn:empty { display: none; }
+.face.over .drop, .person.over { border-color: var(--red); background: var(--hover); }
 .face img { width: 132px; height: 132px; object-fit: cover; object-position: 50% 25%; border-radius: 12px; display: block;
   border: 1px solid var(--line); background: var(--btn); }
 .face .from { font-size: 12.5px; color: var(--soft); margin-top: 6px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -1540,7 +1545,8 @@ function pane(){
   if(!c){ $('pane').innerHTML = '<p class="empty">Pick a call on the left.</p>'; return }
   const p = c.prep || {}, I = p.ideas;
   const drafted = I && p.goal && p.goal === I.goal ? '<div class="drafted">Drafted by Claude. Change it to your own words.</div>' : '';
-  $('pane').innerHTML = `<div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when" id="cwho">${whoLine(c)}</div>
+  $('pane').innerHTML = `<div class="head"><div class="ht"><div class="k">${esc(c.time)}</div><h2>${esc(c.title)}</h2><div class="when" id="cwho">${whoLine(c)}</div></div>
+    <div class="faces" id="faces">${faces(c)}</div></div>
     <div id="tabs"><button id="tb-call" onclick="show('call')">The call</button><button id="tb-people" onclick="show('people')"><span id="ptab">${esc(tabName(c))}</span><span class="n" id="pn"></span></button></div>
     <div id="t-people">${peoplePane(c)}</div>
     <div id="t-call">${(c.held || []).map((h, n) => `<div class="held"><span>You prepped a hold: <b>${esc(h.title)}</b>${h.when ? ', ' + esc(h.when) : ''}. Bring its goal, notes, people and ideas here?</span><button class="ghost" onclick="bring(${n})">Bring that prep here</button></div>`).join('')}
@@ -1581,7 +1587,8 @@ function tabName(c){ const N = named(c);
   return !N.length ? 'People' : N.length === 1 ? N[0] : N.length === 2 ? N.join(' & ') : `${N[0]} + ${N.length - 1} more` }
 function count(){ const c = C[cur], n = people().filter(p => (p.name || p.linkedin || '').trim()).length;
   if($('pn')) $('pn').textContent = n && !named(c).length ? n : '';
-  if($('ptab')) $('ptab').textContent = tabName(c); if($('cwho')) $('cwho').innerHTML = whoLine(c) }
+  if($('ptab')) $('ptab').textContent = tabName(c); if($('cwho')) $('cwho').innerHTML = whoLine(c);
+  people(c).forEach(p => { if($('fn-' + p.id)) $('fn-' + p.id).textContent = (p.name || '').trim() }) }
 function peoplePane(c){
   const P = people(c);
   return `<details class="you"${aboutYou.trim() ? '' : ' open'}><summary class="k">About you<span>Claude compares each person with this, for every call. Your roles, companies, years, shows, school, interests.</span></summary>
@@ -1590,20 +1597,26 @@ function peoplePane(c){
     <div style="margin-top:16px"><button class="ghost" onclick="addPerson()">+ Add a person</button></div>`;
 }
 function face(p){ const F = p.photo || {};
+  const fn = people().length > 1 ? `<div class="fn" id="fn-${p.id}">${esc((p.name || '').trim())}</div>` : '';
   if(F.src){ let from = 'Your photo'; try { if(F.by !== 'you') from = F.page ? 'From ' + new URL(F.page).hostname.replace(/^www\./, '') : 'From the search' } catch(e){}
-    return `<img src="${F.src}" alt="">
+    return `<img src="${F.src}" alt="">${fn}
       <div class="from">${F.page && F.by !== 'you' ? `<a onclick="openPhoto('${p.id}')">${esc(from)}</a>` : esc(from)}</div>
       <button class="ghost tiny" onclick="nophoto('${p.id}')">${F.by === 'you' ? 'Remove' : 'Not them'}</button>` }
-  return `<div class="drop" tabindex="0" title="Click here, then paste (Cmd-V), or drag a picture in">Drop or paste a photo</div>` }
+  return `<div class="drop" tabindex="0" title="Click here, then paste (Cmd-V), or drag a picture in">Drop or paste a photo</div>${fn}` }
 function card(p){
-  return `<div class="person" id="p-${p.id}"><div class="face" id="f-${p.id}">${face(p)}</div><div class="pmain"><div class="pin">
+  return `<div class="person" id="p-${p.id}"><div class="pin">
     <div><label class="k">Name</label><input type="text" data-id="${p.id}" data-f="name" maxlength="120" value="${esc(p.name)}" placeholder="Their full name"></div>
     <div><label class="k">LinkedIn</label><input type="text" data-id="${p.id}" data-f="linkedin" maxlength="300" value="${esc(p.linkedin)}" placeholder="https://www.linkedin.com/in/…"></div>
     <div class="pb"><button id="lb-${p.id}" onclick="look('${p.id}')" ${looking[p.id] ? 'disabled' : ''}>${looking[p.id] ? 'Looking…' : p.look ? 'Look again' : 'Look them up'}</button>
       <button class="ghost x" title="Take them off this call" onclick="drop('${p.id}')">&times;</button></div>
     <div class="phint"><label class="k">Anything that helps find them <span class="soft">as much as you like</span></label><textarea data-id="${p.id}" data-f="hint" maxlength="4000" rows="2" placeholder="Company, role, city, shows or products they worked on, what their LinkedIn says, who introduced you…">${esc(p.hint)}</textarea></div>
-    </div><div class="brief" id="b-${p.id}">${brief(p)}</div></div></div>`;
+    </div><div class="brief" id="b-${p.id}">${brief(p)}</div></div>`;
 }
+// 15 Dec 2026, her: "lets put the pic here", beside the call's title, top right: each person's photo, named when
+// there's more than one, so their faces are the first thing you see on either tab.
+function faces(c){ const P = people(c);
+  return P.map(p => `<div class="fc"><div class="face" id="f-${p.id}" data-id="${p.id}">${face(p)}</div></div>`).join('') }
+function refreshFaces(){ if($('faces')){ $('faces').innerHTML = faces(C[cur]); photoWire() } }
 function nophoto(id){ const p = people().find(x => x.id === id); if(!p || !p.photo) return;
   const was = p.photo; p.photo = was.by === 'you' ? null : {no: was.src};
   post(was.by === 'you' ? {photo: cur, id: id} : {photo: cur, id: id, no: was.src}); $('f-' + id).innerHTML = face(p) }
@@ -1616,7 +1629,7 @@ function takePhoto(id, file){ if(!file || !/^image\//.test(file.type)) return; c
     p.photo = {src: src, by: 'you'}; post({photo: cur, id: id, src: src}); $('f-' + id).innerHTML = face(p) }; img.src = r.result };
   r.readAsDataURL(file) }
 function photoWire(){
-  document.querySelectorAll('#t-people .person').forEach(el => { if(el._wired) return; el._wired = true; const id = el.id.slice(2);
+  document.querySelectorAll('#t-people .person, #faces .face').forEach(el => { if(el._wired) return; el._wired = true; const id = el.dataset.id || el.id.slice(2);
     el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over') });
     el.addEventListener('dragleave', () => el.classList.remove('over'));
     el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over');
@@ -1675,10 +1688,10 @@ function savePeople(){ pwaiting = {people: cur, list: plain()}; $('status').text
 function pflush(){ clearTimeout(ptimer); ptimer = null; if(pwaiting){ post(pwaiting); pwaiting = null; saved() }
   if(ytimer){ clearTimeout(ytimer); ytimer = null; post({aboutme: aboutYou}) } }
 function addPerson(){ const p = {id: newId(), name: '', linkedin: '', hint: ''}; people().push(p);
-  $('plist').insertAdjacentHTML('beforeend', card(p)); peopleWire(); savePeople();
+  $('plist').insertAdjacentHTML('beforeend', card(p)); refreshFaces(); peopleWire(); savePeople();
   const el = document.querySelector(`#p-${p.id} input`); if(el) el.focus() }
 function drop(id){ const P = people(), i = P.findIndex(x => x.id === id); if(i < 0) return;
-  P.splice(i, 1); const el = $('p-' + id); if(el) el.remove(); savePeople(); count() }
+  P.splice(i, 1); const el = $('p-' + id); if(el) el.remove(); refreshFaces(); savePeople(); count() }
 function look(id){ const p = people().find(x => x.id === id); if(!p) return;
   if(!(p.name || '').trim() && !/linkedin\.com\//i.test(p.linkedin || '')){ lookErr[id] = 'Add their name or their LinkedIn link first.'; redraw(id); return }
   pwaiting = {people: cur, list: plain()}; pflush(); flush();
