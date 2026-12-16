@@ -134,12 +134,18 @@ BRIEF = {"type": "object", "properties": {
         "q": {"type": "string", "description": "an open question to ask them, under 25 words"},
         "why": {"type": "string", "description": "what it does for the user's goal, under 15 words"}},
         "required": ["q", "why"]}},
+    "they_may_ask": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "object", "properties": {
+        "q": {"type": "string", "description": "a question this person is likely to ask the user in this call, given who "
+              "they are and its purpose, under 20 words"},
+        "answer": {"type": "string", "description": "how the user can answer it well, from ABOUT THE USER: one or two "
+                   "sentences naming a real show, role or tool of theirs, never a placeholder"}},
+        "required": ["q", "answer"]}},
     "bring": {"type": "array", "maxItems": 3, "items": {"type": "string"},
               "description": "the parts of the user's own story most worth telling this person, given the purpose, each under 22 words"},
     "careful": {"type": "array", "maxItems": 3, "items": {"type": "string"},
                 "description": "anything to tread lightly on or check first, each under 20 words; empty if nothing"},
     "unsure": {"type": "string", "description": "what couldn't be confirmed, in one sentence; empty if nothing"}},
-    "required": ["glance", "know_them", "summary", "in_common", "may_both_know", "they_care_about", "questions", "bring", "careful", "unsure"]}
+    "required": ["glance", "know_them", "summary", "in_common", "may_both_know", "they_care_about", "questions", "they_may_ask", "bring", "careful", "unsure"]}
 
 
 def clean(v, limit):

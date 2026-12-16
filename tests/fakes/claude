@@ -52,7 +52,7 @@ elif "identified" in props:                           # meeting_person.py, the w
 elif "in_common" in props:                            # meeting_person.py, the brief
     out = {"glance": {"who": "Made-up producer", "facts": [{"big": "4 years", "small": "at Made Up Studio"}, {"big": "2 shows", "small": "made up"}], "opener": "Made-up opener.", "ask": [{"q": "Made-up one?", "why": "m"}, {"q": "Made-up two?", "why": "m"}, {"q": "Made-up three?", "why": "m"}]}, "know_them": {"level": "likely crossed paths", "why": "made up"}, "summary": "Sam is made up.", "in_common": [{"what": "Made Up Studio, 2010-2014", "use_it": "made up"}],
            "may_both_know": [], "they_care_about": ["a", "b"], "questions": [{"q": "q1", "why": "w"}] * 4,
-           "bring": [], "careful": [], "unsure": ""}
+           "they_may_ask": [{"q": "Made-up ask?", "answer": "A made-up answer."}] * 3, "bring": [], "careful": [], "unsure": ""}
 elif "opener" in props:
     out = {"opener": "hi", "touch_on": [{"point": "p", "why": "w", "link": "https://made-up.example/real"}, {"point": "p", "why": "w", "link": "https://made-up.example/invented"}, {"point": "p", "why": "w", "link": ""}], "questions": ["q1", "q2", "q3"],
            "watch_for": "w", "from_before": ""}

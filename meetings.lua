@@ -1717,10 +1717,10 @@ li.pq .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 
   border-radius: 99px; padding: 4px 9px; margin-left: 12px; vertical-align: middle; }
 .sgoal { margin-top: 22px; font-size: 16px; color: var(--soft); } .sgoal .k { margin-right: 10px; }
 .sg { margin-top: 26px; } .sg ol { list-style: none; margin: 8px 0 0; padding: 0; }
-.sg li { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--line); }
-.sg li b { font: 400 40px/1 var(--display); color: var(--red); }
-.sg li p { margin: 0; font: 400 clamp(24px, 2vw, 32px)/1.3 var(--display); text-wrap: pretty; }
-.sg li p .swhy { display: block; font: 15px/1.4 var(--text); color: var(--soft); margin-top: 4px; }
+.sg li { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.sg li b { font: 400 24px/1 var(--display); color: var(--red); }
+.sg li p { margin: 0; font: 400 20px/1.35 var(--display); text-wrap: pretty; }
+.sg li p .swhy { display: block; font: 14px/1.4 var(--text); color: var(--soft); margin-top: 4px; }
 .gask .q .why { display: block; font-size: 13.5px; color: var(--soft); margin-top: 6px; }
 .sg .sb { display: inline-flex; gap: 4px; opacity: .3; } .sg li:hover .sb { opacity: 1; }
 .sg .sb button { padding: 3px 10px; }
@@ -1963,6 +1963,7 @@ function brief(p){
     ${(B.they_care_about || []).length ? fold(k + 'care', 'They care about', dot(B.they_care_about), `<ul>${li(B.they_care_about, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.questions || []).length ? fold(k + 'qs', 'All the questions', dot(B.questions.map(x => x.q)), `<ul>${li(B.questions, x => `<li class="pq">${pk(x.q, who, x.why)}<span><span>${esc(x.q)}</span><span class="why">${esc(x.why)}</span></span></li>`)}</ul>`) : ''}
     ${(B.bring || []).length ? fold(k + 'bring', 'Worth telling them', dot(B.bring), `<ul>${li(B.bring, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
+    ${(B.they_may_ask || []).length ? fold(k + 'mayask', 'They may ask you', dot(B.they_may_ask.map(x => x.q)), `<ul>${li(B.they_may_ask, x => `<li class="pq">${pk(x.q, (who || 'They') + ' may ask you', x.answer)}<span><span>${esc(x.q)}</span><span class="why">${esc(x.answer)}</span></span></li>`)}</ul>`) : ''}
     ${(B.careful || []).length ? fold(k + 'careful', 'Careful with', dot(B.careful), `<ul>${li(B.careful, x => `<li>${esc(x)}</li>`)}</ul>`) : ''}
     ${(B.may_both_know || []).length ? fold(k + 'both', 'You may both know', dot(B.may_both_know.map(x => x.who)), `<ul>${li(B.may_both_know, x => `<li><span>${esc(x.who)}${ln(x.link)}</span><span class="why">${esc(x.why)}</span></li>`)}</ul>`) : ''}
     ${(F.career || []).length ? fold(k + 'path', 'Their path', dot(F.career.map(x => x.org + (x.years ? ' ' + x.years : ''))),
